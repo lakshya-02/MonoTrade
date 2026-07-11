@@ -1,0 +1,357 @@
+import { toDiceTransform } from '../utils/diceOrientationMap.js';
+
+let rollCallback = null;
+let die1El = null;
+let die2El = null;
+let rollBtnEl = null;
+let resultEl = null;
+let availabilityEl = null;
+let statusEl = null;
+let styleInjected = false;
+
+const DOT_MAP = {
+  1: ['mc'],
+  2: ['tr', 'bl'],
+  3: ['tr', 'mc', 'bl'],
+  4: ['tl', 'tr', 'bl', 'br'],
+  5: ['tl', 'tr', 'mc', 'bl', 'br'],
+  6: ['tl', 'tr', 'ml', 'mr', 'bl', 'br'],
+};
+
+function injectStyles() {
+  if (styleInjected) return;
+  styleInjected = true;
+
+  const style = document.createElement('style');
+  style.textContent = `
+    .dice-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-width: 190px;
+      user-select: none;
+    }
+
+    .dice-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      min-height: 70px;
+    }
+
+    .die-perspective {
+      width: 60px;
+      height: 60px;
+      perspective: 680px;
+      filter: drop-shadow(0 12px 10px rgba(0, 0, 0, 0.34));
+    }
+
+    .die-cube {
+      position: relative;
+      width: 60px;
+      height: 60px;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .die-face {
+      position: absolute;
+      width: 60px;
+      height: 60px;
+      box-sizing: border-box;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 8px;
+      border: 1px solid rgba(167, 155, 255, 0.74);
+      border-radius: 11px;
+      background: linear-gradient(145deg, #27233b, #11101b 72%);
+      box-shadow:
+        inset 4px 4px 10px rgba(255, 255, 255, 0.08),
+        inset -5px -6px 12px rgba(0, 0, 0, 0.34);
+      backface-visibility: hidden;
+    }
+
+    .die-face[data-val="1"] { transform: rotateY(0deg) translateZ(30px); }
+    .die-face[data-val="2"] { transform: rotateY(90deg) translateZ(30px); }
+    .die-face[data-val="3"] { transform: rotateX(-90deg) translateZ(30px); }
+    .die-face[data-val="4"] { transform: rotateX(90deg) translateZ(30px); }
+    .die-face[data-val="5"] { transform: rotateY(-90deg) translateZ(30px); }
+    .die-face[data-val="6"] { transform: rotateY(180deg) translateZ(30px); }
+
+    .die-dot {
+      display: none;
+      width: 9px;
+      height: 9px;
+      align-self: center;
+      justify-self: center;
+      border-radius: 50%;
+      background: #f7f5ff;
+      box-shadow: 0 0 7px rgba(139, 124, 255, 0.72);
+    }
+
+    .die-dot.visible { display: block; }
+    .die-dot.pos-tl { grid-area: 1 / 1; }
+    .die-dot.pos-tc { grid-area: 1 / 2; }
+    .die-dot.pos-tr { grid-area: 1 / 3; }
+    .die-dot.pos-ml { grid-area: 2 / 1; }
+    .die-dot.pos-mc { grid-area: 2 / 2; }
+    .die-dot.pos-mr { grid-area: 2 / 3; }
+    .die-dot.pos-bl { grid-area: 3 / 1; }
+    .die-dot.pos-bc { grid-area: 3 / 2; }
+    .die-dot.pos-br { grid-area: 3 / 3; }
+
+    .dice-result {
+      min-height: 22px;
+      color: #e7e5ef;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .dice-result .doubles {
+      margin-left: 8px;
+      color: #f3c969;
+    }
+
+    .dice-roll-btn {
+      min-width: 142px;
+      min-height: 44px;
+      padding: 0 22px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      background: #7467e8;
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(58, 49, 144, 0.3);
+      font: 750 15px/1 'Inter', 'Segoe UI', sans-serif;
+      cursor: pointer;
+      transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .dice-roll-btn:hover:not(:disabled) {
+      background: #8578f1;
+      box-shadow: 0 10px 24px rgba(58, 49, 144, 0.38);
+      transform: translateY(-1px);
+    }
+
+    .dice-roll-btn:active:not(:disabled) { transform: translateY(0); }
+    .dice-roll-btn:focus-visible {
+      outline: 3px solid rgba(92, 196, 255, 0.45);
+      outline-offset: 3px;
+    }
+
+    .dice-roll-btn:disabled {
+      border-color: rgba(255, 255, 255, 0.06);
+      background: #242332;
+      color: #77758a;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .dice-availability {
+      max-width: 230px;
+      min-height: 16px;
+      color: #8f8da0;
+      font-size: 11px;
+      line-height: 1.35;
+      text-align: center;
+    }
+
+    .dice-status-sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .dice-roll-btn { transition: none; }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function createFace(value) {
+  const face = document.createElement('div');
+  face.className = 'die-face';
+  face.dataset.val = String(value);
+
+  ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'].forEach((position) => {
+    const dot = document.createElement('span');
+    dot.className = `die-dot pos-${position}`;
+    if (DOT_MAP[value].includes(position)) dot.classList.add('visible');
+    face.appendChild(dot);
+  });
+
+  return face;
+}
+
+function createSingleDie(label) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'die-perspective';
+  wrapper.setAttribute('aria-label', label);
+
+  const cube = document.createElement('div');
+  cube.className = 'die-cube';
+  cube.style.transform = toDiceTransform(1);
+  for (let value = 1; value <= 6; value += 1) {
+    cube.appendChild(createFace(value));
+  }
+
+  wrapper.appendChild(cube);
+  return { wrapper, cube };
+}
+
+export function createDice(container) {
+  injectStyles();
+
+  const area = document.createElement('div');
+  area.className = 'dice-area';
+
+  const row = document.createElement('div');
+  row.className = 'dice-row';
+  const firstDie = createSingleDie('First die');
+  const secondDie = createSingleDie('Second die');
+  die1El = firstDie.cube;
+  die2El = secondDie.cube;
+  row.append(firstDie.wrapper, secondDie.wrapper);
+
+  resultEl = document.createElement('div');
+  resultEl.className = 'dice-result';
+  resultEl.setAttribute('aria-live', 'polite');
+
+  rollBtnEl = document.createElement('button');
+  rollBtnEl.type = 'button';
+  rollBtnEl.className = 'dice-roll-btn';
+  rollBtnEl.textContent = 'Roll';
+  rollBtnEl.setAttribute('aria-describedby', 'dice-availability');
+  rollBtnEl.addEventListener('click', () => {
+    if (!rollBtnEl.disabled && rollCallback) rollCallback();
+  });
+
+  availabilityEl = document.createElement('div');
+  availabilityEl.id = 'dice-availability';
+  availabilityEl.className = 'dice-availability';
+
+  statusEl = document.createElement('div');
+  statusEl.className = 'dice-status-sr';
+  statusEl.setAttribute('role', 'status');
+  statusEl.setAttribute('aria-live', 'assertive');
+
+  area.append(row, resultEl, rollBtnEl, availabilityEl, statusEl);
+  container.appendChild(area);
+  return area;
+}
+
+function renderResult(v1, v2) {
+  if (!resultEl) return;
+  const total = v1 + v2;
+  resultEl.replaceChildren();
+  resultEl.append(`Total: ${total}`);
+
+  if (v1 === v2) {
+    const doubles = document.createElement('span');
+    doubles.className = 'doubles';
+    doubles.textContent = 'Doubles';
+    resultEl.appendChild(doubles);
+  }
+
+  if (statusEl) {
+    statusEl.textContent = `Dice result: ${v1} and ${v2}, total ${total}${v1 === v2 ? ', doubles' : ''}.`;
+  }
+}
+
+function animateDie(element, value, delay, reverse = false) {
+  const finalTransform = toDiceTransform(value);
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (reduceMotion || typeof element.animate !== 'function') {
+    element.style.transform = finalTransform;
+    return Promise.resolve();
+  }
+
+  const direction = reverse ? -1 : 1;
+  const tumble = toDiceTransform(value, { x: 2, y: 3 * direction, z: direction });
+  const settle = toDiceTransform(value, { x: 0, y: direction, z: 0 });
+  const animation = element.animate(
+    [
+      { transform: `${toDiceTransform(1)} translateY(0)`, offset: 0 },
+      { transform: `${tumble} translateY(-20px)`, offset: 0.38 },
+      { transform: `${settle} translateY(3px)`, offset: 0.78 },
+      { transform: `${finalTransform} translateY(-2px)`, offset: 0.9 },
+      { transform: `${finalTransform} translateY(0)`, offset: 1 },
+    ],
+    {
+      duration: 620,
+      delay,
+      easing: 'cubic-bezier(.2,.75,.25,1)',
+      fill: 'none',
+    },
+  );
+
+  return Promise.race([
+    animation.finished.catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, 760 + delay)),
+  ]).finally(() => {
+    animation.cancel();
+    element.style.transform = finalTransform;
+  });
+}
+
+export async function rollDice(v1, v2) {
+  const first = Number(v1);
+  const second = Number(v2);
+  const result = {
+    v1: first,
+    v2: second,
+    total: first + second,
+    isDoubles: first === second,
+  };
+
+  if (!die1El || !die2El) return result;
+  if (resultEl) resultEl.textContent = '';
+  if (statusEl) statusEl.textContent = 'Dice rolling.';
+
+  await Promise.all([
+    animateDie(die1El, first, 0),
+    animateDie(die2El, second, 60, true),
+  ]);
+  renderResult(first, second);
+  return result;
+}
+
+export function showDiceResult(v1, v2) {
+  if (!die1El || !die2El) return;
+  die1El.style.transform = toDiceTransform(v1);
+  die2El.style.transform = toDiceTransform(v2);
+  renderResult(Number(v1), Number(v2));
+}
+
+export function setRollCallback(callback) {
+  rollCallback = callback;
+}
+
+export function setRollButtonState({ enabled, pending = false, reason = '', label, hidden = false } = {}) {
+  if (!rollBtnEl) return;
+  rollBtnEl.classList.toggle('hidden', hidden);
+  rollBtnEl.disabled = !enabled || pending;
+  rollBtnEl.textContent = label || (pending ? 'Rolling...' : 'Roll');
+  rollBtnEl.setAttribute('aria-busy', pending ? 'true' : 'false');
+  rollBtnEl.title = reason || '';
+  if (availabilityEl) availabilityEl.textContent = reason;
+}
+
+export function enableRollButton(enabled) {
+  setRollButtonState({ enabled });
+}
+
+export function setDiceStatus(message) {
+  if (statusEl) statusEl.textContent = message || '';
+}

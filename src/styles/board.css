@@ -1,0 +1,1008 @@
+/* =================================================================
+   board.css — Premium Holographic Monopoly Board Styles
+   ================================================================= */
+
+/* ── Board Wrapper for Zooming ────────────────────────────────── */
+.monopoly-board-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(180px * (var(--board-zoom, 1.0) - 1));
+  transition: transform 0.2s cubic-bezier(0.25, 1, 0.5, 1), padding 0.2s cubic-bezier(0.25, 1, 0.5, 1);
+  transform: scale(var(--board-zoom, 1.0));
+  transform-origin: center center;
+  will-change: transform, padding;
+  flex-shrink: 0;
+}
+
+/* ── Board Container ─────────────────────────────────────────── */
+.monopoly-board {
+  --board-pad: 5px;
+  --board-gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  grid-template-rows:    repeat(11, minmax(0, 1fr));
+  gap: var(--board-gap);
+  padding: var(--board-pad);
+/* Responsive square layout with clamp support */
+  width:  clamp(300px, min(calc(100vh - 140px), calc(100vw - 640px)), 860px);
+  height: clamp(300px, min(calc(100vh - 140px), calc(100vw - 640px)), 860px);
+  min-width: 300px;
+  min-height: 300px;
+  flex-shrink: 0;
+  background:
+    linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.015) 1px, transparent 1px),
+    radial-gradient(circle at 50% 50%, #16122a 0%, #0d0a17 70%);
+  background-size: 28px 28px, 28px 28px, auto;
+  border-radius: var(--radius-lg);
+  border: 1.5px solid rgba(124, 111, 247, 0.28);
+  box-shadow: var(--shadow-card), 0 0 40px rgba(124, 111, 247, 0.22);
+  font-family: var(--font-body);
+  position: relative;
+}
+
+@media (max-width: 1250px) {
+  .monopoly-board {
+    width:  clamp(300px, min(calc(100vh - 140px), calc(100vw - 360px)), 860px);
+    height: clamp(300px, min(calc(100vh - 140px), calc(100vw - 360px)), 860px);
+  }
+}
+
+@media (max-width: 900px) {
+  .monopoly-board {
+    width:  clamp(280px, min(calc(100vh - 140px), calc(100vw - 32px)), 860px);
+    height: clamp(280px, min(calc(100vh - 140px), calc(100vw - 32px)), 860px);
+  }
+}
+
+/* ── Tile Base ───────────────────────────────────────────────── */
+.board-tile {
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, #1c1830 0%, #141122 100%);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  box-sizing: border-box;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  cursor: pointer;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.board-tile:hover {
+  background: linear-gradient(180deg, #28224a 0%, #1a1632 100%);
+  border-color: rgba(124, 111, 247, 0.75);
+  transform: translateY(-1px) scale(1.03);
+  box-shadow: 0 8px 18px rgba(124, 111, 247, 0.28);
+  z-index: 5;
+}
+
+/* ── Edge Padding Adjustments ────────────────────────────────── */
+.board-tile[data-edge="top"]:not(.corner) {
+  padding-top: 4px;
+  padding-bottom: 14px;
+}
+.board-tile[data-edge="bottom"]:not(.corner) {
+  padding-top: 14px;
+  padding-bottom: 4px;
+}
+.board-tile[data-edge="left"]:not(.corner) {
+  padding-left: 4px;
+  padding-right: 14px;
+}
+.board-tile[data-edge="right"]:not(.corner) {
+  padding-left: 14px;
+  padding-right: 4px;
+}
+
+/* ── Color Band (Property Group) — Solid Inset Pills ───────── */
+.tile-color-band {
+  position: absolute;
+  background: var(--group-color, transparent);
+  border-radius: 3px;
+  z-index: 2;
+}
+
+.board-tile[data-edge="top"] .tile-color-band {
+  bottom: 4px; left: 4px; right: 4px; height: 10px;
+}
+.board-tile[data-edge="bottom"] .tile-color-band {
+  top: 4px; left: 4px; right: 4px; height: 10px;
+}
+.board-tile[data-edge="left"] .tile-color-band {
+  right: 4px; top: 4px; bottom: 4px; width: 10px;
+}
+.board-tile[data-edge="right"] .tile-color-band {
+  left: 4px; top: 4px; bottom: 4px; width: 10px;
+}
+
+/* Thematic Landmark Badge */
+.tile-badge {
+  width: 20px;
+  height: 20px;
+  background: rgba(124, 111, 247, 0.15);
+  border: 1px solid rgba(124, 111, 247, 0.3);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  margin-bottom: 4px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Tile content container (supports 90deg sideways rotations) */
+.tile-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  transition: transform var(--transition-fast);
+}
+
+/* Padding offsets to avoid overlapping color bands */
+.board-tile[data-edge="top"]:not(.corner) .tile-content {
+  padding-bottom: 14px;
+}
+.board-tile[data-edge="bottom"]:not(.corner) .tile-content {
+  padding-top: 14px;
+}
+.board-tile[data-edge="left"]:not(.corner) .tile-content {
+  padding-right: 14px;
+}
+.board-tile[data-edge="right"]:not(.corner) .tile-content {
+  padding-left: 14px;
+}
+
+/* Sideway rotations for left and right columns */
+.board-tile[data-edge="left"]:not(.corner) .tile-content {
+  transform: rotate(90deg);
+}
+.board-tile[data-edge="right"]:not(.corner) .tile-content {
+  transform: rotate(-90deg);
+}
+
+/* Mortgaged property styling */
+.board-tile.mortgaged {
+  filter: grayscale(0.85) brightness(0.5);
+}
+.board-tile.mortgaged::after {
+  content: 'MORTGAGED';
+  position: absolute;
+  font-size: 7px;
+  font-weight: 800;
+  color: #ff5964;
+  background: rgba(13, 17, 25, 0.95);
+  border: 1px solid rgba(255, 89, 100, 0.35);
+  padding: 1px 4px;
+  border-radius: 3px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 10;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+}
+
+/* ── Tile Typography & Labels ─────────────────────────────────── */
+.tile-name {
+  font-size: clamp(7px, 1.05vw, 9px);
+  font-weight: 700;
+  color: #f8fafc;
+  text-align: center;
+  line-height: 1.1;
+  max-width: 98%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  word-break: break-word;
+  z-index: 1;
+  letter-spacing: -0.15px;
+}
+
+body.light-theme .tile-name {
+  color: #0f172a;
+}
+
+.tile-price {
+  font-size: 8.5px;
+  color: #c0b9e8;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  margin-top: 2px;
+  z-index: 1;
+}
+
+.tile-icon {
+  font-size: 16px;
+  z-index: 1;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.board-svg-icon {
+  width: 18px;
+  height: 18px;
+  margin-bottom: 2px;
+  display: inline-block;
+  vertical-align: middle;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+}
+
+/* Corner Tiles visual hardening */
+.board-tile.corner {
+  background: linear-gradient(145deg, #1a2035 0%, #121827 100%);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+.board-tile.corner:hover {
+  background: linear-gradient(145deg, #222b45 0%, #171e32 100%);
+}
+.board-tile.corner .tile-icon {
+  font-size: 22px;
+}
+.board-tile.corner .board-svg-icon {
+  width: 22px;
+  height: 22px;
+}
+.board-tile.corner .tile-name {
+  font-size: clamp(7px, 0.95vw, 9px);
+  font-weight: 800;
+  font-family: var(--font-heading);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.board-tile[data-type="go"] {
+  border-color: rgba(52, 211, 153, 0.35);
+  box-shadow: inset 0 0 18px rgba(52, 211, 153, 0.08);
+}
+.board-tile[data-type="go-to-jail"],
+.board-tile[data-type="gotojail"] {
+  border-color: rgba(255, 92, 92, 0.3);
+}
+.board-tile[data-type="jail"] {
+  border-color: rgba(148, 163, 184, 0.28);
+}
+.board-tile[data-type="free-parking"],
+.board-tile[data-type="parking"] {
+  border-color: rgba(56, 189, 248, 0.28);
+}
+
+/* ── Ownership & Glowing Rings ───────────────────────────────── */
+.tile-owner-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  border: 1.5px solid transparent;
+  transition: opacity 0.4s var(--transition-timing), box-shadow 0.4s var(--transition-timing);
+}
+
+.tile-owner-glow.owned {
+  opacity: 1;
+}
+
+/* ── Buildings (Houses / Hotels) ─────────────────────────────── */
+.tile-houses {
+  display: flex;
+  gap: 2px;
+  position: absolute;
+  z-index: 2;
+}
+
+.board-tile[data-edge="top"] .tile-houses    { top: 2px; }
+.board-tile[data-edge="bottom"] .tile-houses { bottom: 2px; }
+.board-tile[data-edge="left"] .tile-houses   { left: 2px; flex-direction: column; }
+.board-tile[data-edge="right"] .tile-houses  { right: 2px; flex-direction: column; }
+
+.house-dot {
+  width: 10px;
+  height: 10px;
+  background: #10b981;
+  clip-path: polygon(50% 0%, 100% 40%, 100% 100%, 0% 100%, 0% 40%);
+  display: inline-block;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+}
+
+.hotel-dot {
+  width: 12px;
+  height: 12px;
+  background: #ff5c5c;
+  clip-path: polygon(50% 0%, 100% 40%, 100% 100%, 0% 100%, 0% 40%);
+  display: inline-block;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+}
+
+/* ── Player Tokens & Movement Layers ────────────────────────── */
+.board-tokens-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.player-token {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  position: absolute;
+  transition: left 0.15s cubic-bezier(0.25, 1, 0.5, 1),
+              top 0.15s cubic-bezier(0.25, 1, 0.5, 1),
+              transform 0.15s cubic-bezier(0.25, 1, 0.5, 1);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  z-index: 5;
+}
+
+/* Cute Slime Eyes */
+.token-eyes {
+  display: flex;
+  gap: 2px;
+  justify-content: center;
+  align-items: center;
+}
+
+.token-eye {
+  width: 5px;
+  height: 5px;
+  background: #ffffff;
+  border-radius: 50%;
+  position: relative;
+}
+
+.token-eye::after {
+  content: '';
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: #000000;
+  border-radius: 50%;
+  top: 1px;
+  left: 1.5px;
+}
+.player-token.player-token-svg {
+  border-radius: 0 !important;
+  border: none !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  width: 28px;
+  height: 28px;
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,0.6));
+}
+
+.player-token.current-player {
+  z-index: 6;
+  transform: scale(1.1);
+}
+
+.player-token.player-token-svg.current-player {
+  animation: svgPulse 1.5s ease-in-out infinite !important;
+  border: none !important;
+}
+
+@keyframes svgPulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 2px var(--token-color)) drop-shadow(0 3px 5px rgba(0,0,0,0.6));
+    transform: scale(1.1);
+  }
+  50% {
+    filter: drop-shadow(0 0 8px var(--token-color)) drop-shadow(0 3px 5px rgba(0,0,0,0.6));
+    transform: scale(1.2);
+  }
+}
+
+.player-token.landing {
+  animation: tokenBounce 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@keyframes tokenBounce {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.6) translateY(-10px); }
+  100% { transform: scale(1.1); }
+}
+
+/* ── Holographic Center Projection area ──────────────────────── */
+.board-center {
+  grid-column: 2 / 11;
+  grid-row: 2 / 11;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: radial-gradient(circle at center, rgba(124, 111, 247, 0.18) 0%, rgba(13, 10, 23, 0.85) 80%);
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1.5px solid rgba(124, 111, 247, 0.25);
+  box-shadow: inset 0 0 20px rgba(124, 111, 247, 0.15);
+}
+
+body.light-theme .board-center {
+  background: radial-gradient(circle at center, rgba(124, 111, 247, 0.06) 0%, rgba(241, 245, 249, 0.96) 90%);
+}
+
+body.light-theme .board-center-title {
+  text-shadow: 0 0 12px rgba(124, 111, 247, 0.2);
+}
+
+body.light-theme .board-center::before {
+  border-color: rgba(124, 111, 247, 0.18);
+}
+
+body.light-theme .board-center::after {
+  border-color: rgba(13, 148, 136, 0.12);
+}
+
+body.light-theme .board-center-hologrid {
+  background-image: 
+    linear-gradient(rgba(15, 23, 42, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.02) 1px, transparent 1px);
+  opacity: 0.85;
+}
+
+.board-center-status {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  z-index: 2;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.board-center-status .your-turn {
+  color: #00d4aa;
+  text-shadow: 0 0 8px rgba(0, 212, 170, 0.4);
+  background: rgba(0, 212, 170, 0.08);
+  padding: 3px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 212, 170, 0.25);
+}
+
+.board-center-title {
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  font-weight: 950;
+  font-family: var(--font-heading);
+  background: linear-gradient(135deg, var(--neon-emerald), var(--neon-blue), var(--neon-purple));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 5px;
+  text-transform: uppercase;
+  text-shadow: 0 0 15px rgba(124, 111, 247, 0.3);
+  margin: 4px 0 0 0;
+  z-index: 2;
+}
+
+.board-center-sub {
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  z-index: 2;
+  margin-top: -2px;
+}
+
+.board-center-dice {
+  margin-top: 8px;
+  z-index: 2;
+}
+
+.board-center-event {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  z-index: 2;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  max-width: 90%;
+  text-align: center;
+  line-height: 1.35;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  margin-top: 4px;
+}
+
+/* Sci-fi tech ring rotation overlay backgrounds */
+.board-center::before {
+  content: '';
+  position: absolute;
+  width: 90%;
+  height: 90%;
+  border: 1.5px dashed rgba(139, 92, 246, 0.12);
+  border-radius: 50%;
+  animation: hologramSpin 40s linear infinite;
+  pointer-events: none;
+}
+
+.board-center::after {
+  content: '';
+  position: absolute;
+  width: 78%;
+  height: 78%;
+  border: 1px double rgba(0, 240, 255, 0.08);
+  border-radius: 50%;
+  animation: hologramSpinReverse 30s linear infinite;
+  pointer-events: none;
+}
+
+.board-center-hologrid {
+  position: absolute;
+  inset: 0;
+  background-image: 
+    linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-position: center;
+  pointer-events: none;
+  opacity: 0.65;
+}
+
+/* ── Special tile icons ───────────────────────────────────────── */
+.tile--tax .tile__icon,
+.tile--chance .tile__icon,
+.tile--chest .tile__icon {
+  font-size: 18px;
+}
+
+/* ── Tile Tooltips ────────────────────────────────────────────── */
+.board-tile[data-tooltip]:hover::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  z-index: 999;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #0a0814;
+  border: 1px solid rgba(124, 111, 247, 0.3);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s, visibility 0.2s;
+}
+
+.board-tile[data-tooltip]:hover::after {
+  opacity: 1;
+  visibility: visible;
+}
+
+.board-tile--top[data-tooltip]:hover::after,
+.board-tile.corner[data-tooltip]:hover::after {
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.board-tile--bottom[data-tooltip]:hover::after {
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.board-tile--left[data-tooltip]:hover::after {
+  left: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.board-tile--right[data-tooltip]:hover::after {
+  right: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* ── Responsive Scaling overrides ────────────────────────────── */
+@media (max-width: 900px) {
+  .monopoly-board {
+    width:  clamp(280px, 90vw, 520px);
+    height: clamp(280px, 90vw, 520px);
+  }
+  .board-center-title {
+    font-size: 1.8rem;
+  }
+  .tile-name {
+    font-size: 8px;
+  }
+}
+
+@media (max-width: 600px) {
+  .monopoly-board {
+    width:  clamp(280px, 95vw, 360px);
+    height: clamp(280px, 95vw, 360px);
+  }
+  .board-center-title {
+    font-size: 1.3rem;
+  }
+  .board-center-sub {
+    font-size: 7px;
+  }
+  .tile-name {
+    font-size: 7px;
+  }
+  .tile-price {
+    display: none;
+  }
+  .player-token {
+    width: 14px;
+    height: 14px;
+    font-size: 8px;
+  }
+}
+
+/* ── Float Zoom Controls ────────────────────────────────────────── */
+.zoom-controls {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 100;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 4px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+body.light-theme .zoom-controls {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+}
+
+.zoom-controls button {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, transform 0.15s, border-color 0.2s;
+}
+body.light-theme .zoom-controls button {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.05);
+  color: #1e293b;
+}
+
+.zoom-controls button:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+  transform: scale(1.05);
+}
+body.light-theme .zoom-controls button:hover {
+  background: rgba(0, 0, 0, 0.08);
+  border-color: rgba(0, 0, 0, 0.12);
+}
+
+.zoom-controls button:active {
+  transform: scale(0.95);
+}
+
+@media (max-width: 900px) {
+  .zoom-controls {
+    top: auto;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    flex-direction: row;
+  }
+}
+
+/* ── Monotrade Vector System ────────────────────────────────── */
+
+/* -----------------------------------------------------------------
+   Main game board stabilization
+   ----------------------------------------------------------------- */
+.game-board-area .monopoly-board-wrapper {
+  --board-zoom: 1;
+  --rotate-x: 25deg;
+  --rotate-z: 0deg;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 100%);
+  aspect-ratio: 1 / 1;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  flex: 0 0 auto;
+  perspective: 1200px;
+  transform: scale(var(--board-zoom, 1)) rotateX(var(--rotate-x)) rotateZ(var(--rotate-z));
+  transform-style: preserve-3d;
+  transition: width 0.18s ease, height 0.18s ease, transform 0.1s linear;
+  will-change: transform;
+  cursor: grab;
+}
+.game-board-area .monopoly-board-wrapper:active {
+  cursor: grabbing;
+}
+
+.game-board-area .monopoly-board {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  gap: 4px;
+  padding: 4px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.06), transparent 42%),
+    linear-gradient(rgba(255, 255, 255, 0.014) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.014) 1px, transparent 1px),
+    linear-gradient(135deg, #100d1b 0%, #161229 46%, #0d0b16 100%);
+  background-size: auto, 24px 24px, 24px 24px, auto;
+  border: 1px solid rgba(156, 146, 255, 0.38);
+  border-radius: 12px;
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.42),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 0 42px rgba(0, 0, 0, 0.22);
+  transform-origin: center;
+  transition: transform 0.18s ease;
+}
+
+.game-board-area .board-tile {
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: auto;
+  padding: 3px;
+  border-radius: 5px;
+  border-color: rgba(172, 163, 255, 0.2);
+  background:
+    linear-gradient(180deg, rgba(36, 33, 58, 0.98), rgba(19, 17, 32, 0.98)),
+    #171426;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.055),
+    inset 0 -10px 18px rgba(0, 0, 0, 0.13);
+}
+
+.game-board-area .board-tile:hover {
+  transform: none;
+  z-index: 30;
+  border-color: rgba(124, 111, 247, 0.92);
+  background: linear-gradient(180deg, rgba(48, 44, 78, 0.98), rgba(29, 25, 49, 1));
+  box-shadow: 0 0 0 2px rgba(124, 111, 247, 0.16), 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.game-board-area .tile-content {
+  gap: 2px;
+  overflow: hidden;
+}
+
+.game-board-area .board-tile[data-edge="top"]:not(.corner),
+.game-board-area .board-tile[data-edge="bottom"]:not(.corner),
+.game-board-area .board-tile[data-edge="left"]:not(.corner),
+.game-board-area .board-tile[data-edge="right"]:not(.corner) {
+  padding: 3px;
+}
+
+.game-board-area .board-tile[data-edge="top"]:not(.corner) .tile-content {
+  padding-bottom: 12px;
+}
+
+.game-board-area .board-tile[data-edge="bottom"]:not(.corner) .tile-content {
+  padding-top: 12px;
+}
+
+.game-board-area .board-tile[data-edge="left"]:not(.corner) .tile-content {
+  padding-right: 12px;
+  transform: rotate(90deg);
+}
+
+.game-board-area .board-tile[data-edge="right"]:not(.corner) .tile-content {
+  padding-left: 12px;
+  transform: rotate(-90deg);
+}
+
+.game-board-area .tile-color-band {
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.18) inset,
+    0 0 10px color-mix(in srgb, var(--group-color, #7c6ff7) 38%, transparent);
+}
+
+.game-board-area .board-tile[data-edge="top"] .tile-color-band,
+.game-board-area .board-tile[data-edge="bottom"] .tile-color-band {
+  left: 4px;
+  right: 4px;
+  height: 8px;
+}
+
+.game-board-area .board-tile[data-edge="left"] .tile-color-band,
+.game-board-area .board-tile[data-edge="right"] .tile-color-band {
+  top: 4px;
+  bottom: 4px;
+  width: 8px;
+}
+
+.game-board-area .tile-name {
+  font-size: clamp(8px, calc(var(--board-size, 720px) / 75), 12px);
+  line-height: 1.15;
+  letter-spacing: 0.2px;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+}
+
+.game-board-area .tile-price {
+  font-size: clamp(8px, calc(var(--board-size, 720px) / 85), 10px);
+  margin-top: 2px;
+  color: #e4defd;
+  opacity: 0.92;
+}
+
+.game-board-area .tile-icon {
+  width: clamp(18px, calc(var(--board-size, 720px) / 30), 27px);
+  height: clamp(18px, calc(var(--board-size, 720px) / 30), 27px);
+  border-radius: 7px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025)),
+    rgba(7, 10, 23, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.game-board-area .board-svg-icon {
+  width: clamp(12px, calc(var(--board-size, 720px) / 43), 17px);
+  height: clamp(12px, calc(var(--board-size, 720px) / 43), 17px);
+  margin-bottom: 0;
+  filter:
+    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.12))
+    drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+}
+
+.game-board-area .board-tile.corner .tile-icon {
+  width: clamp(36px, calc(var(--board-size, 720px) / 11.5), 56px);
+  height: clamp(36px, calc(var(--board-size, 720px) / 11.5), 56px);
+  border-radius: 10px;
+}
+
+.game-board-area .board-tile.corner .board-svg-icon {
+  width: clamp(24px, calc(var(--board-size, 720px) / 16), 40px);
+  height: clamp(24px, calc(var(--board-size, 720px) / 16), 40px);
+}
+
+.game-board-area .board-tile.corner .tile-name {
+  font-size: clamp(8px, calc(var(--board-size, 720px) / 70), 12px);
+}
+
+.game-board-area .board-center {
+  gap: clamp(5px, calc(var(--board-size, 720px) / 90), 10px);
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(31, 209, 214, 0.08) 0%, rgba(38, 31, 66, 0.24) 42%, rgba(10, 8, 18, 0.98) 84%),
+    linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.014) 1px, transparent 1px),
+    #100d1b;
+  background-size: auto, 42px 42px, 42px 42px, auto;
+  border-color: rgba(133, 123, 228, 0.24);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.025),
+    inset 0 0 80px rgba(12, 10, 22, 0.58),
+    inset 0 0 0 999px rgba(8, 6, 14, 0.06);
+}
+
+.game-board-area .board-center-title {
+  font-size: clamp(1.05rem, calc(var(--board-size, 720px) / 28), 1.9rem);
+  letter-spacing: clamp(2px, calc(var(--board-size, 720px) / 230), 4px);
+  opacity: .92;
+}
+
+.game-board-area .board-center-status {
+  height: auto;
+  min-height: 22px;
+  font-size: clamp(9px, calc(var(--board-size, 720px) / 72), 12px);
+}
+
+.game-board-area .board-center-event {
+  font-size: clamp(9px, calc(var(--board-size, 720px) / 78), 11px);
+  max-width: 72%;
+  min-height: 26px;
+}
+
+.game-board-area .player-token.player-token-sprite,
+.game-board-area .player-token {
+  width: clamp(18px, calc(var(--board-size, 720px) / 30), 26px);
+  height: clamp(18px, calc(var(--board-size, 720px) / 30), 26px);
+}
+
+.game-board-area .player-token.player-token-svg {
+  width: clamp(24px, calc(var(--board-size, 720px) / 24), 36px);
+  height: clamp(24px, calc(var(--board-size, 720px) / 24), 36px);
+  filter:
+    drop-shadow(0 0 8px color-mix(in srgb, var(--token-color, #7c6ff7) 48%, transparent))
+    drop-shadow(0 4px 8px rgba(0, 0, 0, 0.56));
+}
+
+.game-board-area .token-svg--badge {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.game-board-area .house-dot,
+.game-board-area .hotel-dot {
+  width: clamp(8px, calc(var(--board-size, 720px) / 60), 12px);
+  height: clamp(8px, calc(var(--board-size, 720px) / 60), 12px);
+}
+
+.game-board-area .zoom-controls {
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 10px;
+  z-index: 80;
+}
+
+.game-board-area .zoom-controls button {
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+}
+
+.board-tile[data-edge="top"][data-tooltip]:hover::after,
+.board-tile.corner[data-tooltip]:hover::after {
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.board-tile[data-edge="bottom"][data-tooltip]:hover::after {
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.board-tile[data-edge="left"][data-tooltip]:hover::after {
+  left: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.board-tile[data-edge="right"][data-tooltip]:hover::after {
+  right: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+}
