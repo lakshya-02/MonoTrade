@@ -9,6 +9,7 @@
 
 import { clearReconnectToken, getReconnectToken, saveReconnectToken, state, navigate, toggleTheme } from '../main.js';
 import { PLAYER_COLORS as SHARED_PLAYER_COLORS, getTokenSvg } from '../utils/playerIdentity.js';
+import { getBrandLockup } from '../utils/brand.js';
 
 /* ── Emoji avatar options ─────────────────────────────────────── */
 const AVATARS = ['🚀', '🛸', '👾', '💎', '👑'];
@@ -321,22 +322,14 @@ function buildInitialState() {
             />
           </div>
           
-          <div class="pedestal-section" style="margin-top: 16px;">
-            <label class="lobby-label">Selected Token</label>
-            <div class="token-pedestal-container">
-              <div class="pedestal-glow"></div>
-              <div class="pedestal-3d">
-                <div class="pedestal-top"></div>
-                <div class="pedestal-side"></div>
-              </div>
-              <div class="floating-token-3d animate-float" id="current-token-preview">
+          <div class="token-select-section">
+            <label class="lobby-label">Your Token</label>
+            <div class="token-preview-row">
+              <div class="token-preview-circle" id="current-token-preview">
                 ${getAvatarSVG(state.currentPlayer.emoji || '🚀', '#7c6ff7')}
               </div>
+              <div class="token-preview-name">${AVATAR_NAMES[AVATARS.indexOf(state.currentPlayer.emoji)] || 'Rocket'}</div>
             </div>
-          </div>
-
-          <div class="lobby-emoji-picker" id="emoji-picker" style="margin-top: 10px;">
-            <label class="lobby-label">Change Token</label>
             <div class="lobby-emoji-grid">
               ${renderTokenButtons()}
             </div>
@@ -349,19 +342,11 @@ function buildInitialState() {
         <div class="panel-3d-inner">
           <div class="lobby-logo">
             <div class="lobby-logo-mark" aria-hidden="true">🎲</div>
-            <div class="lobby-logo-vector">
-              <svg viewBox="0 0 300 60" width="240" height="48" role="img" aria-label="Monotrade">
-                <defs>
-                  <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="#a78bfa"/>
-                    <stop offset="55%" stop-color="#7c6ff7"/>
-                    <stop offset="100%" stop-color="#38bdf8"/>
-                  </linearGradient>
-                </defs>
-                <text x="0" y="42" font-family="'Outfit', sans-serif" font-weight="950" font-size="34" fill="url(#logoGrad)" letter-spacing="2">MONOTRADE</text>
-                <circle cx="265" cy="34" r="6" fill="#7c6ff7" />
-              </svg>
-            </div>
+            ${getBrandLockup({
+              className: 'lobby-brand-lockup',
+              stacked: true,
+              tagline: 'Real-time multiplayer property trading'
+            })}
             <p class="lobby-subtitle">Real-time multiplayer property trading</p>
             <div class="lobby-connection ${isSocketReady() ? 'is-online' : 'is-offline'}" id="lobby-connection" style="margin-top: 14px;">
               <span class="lobby-connection-dot"></span>
@@ -420,22 +405,14 @@ function buildJoinState() {
             />
           </div>
           
-          <div class="pedestal-section" style="margin-top: 16px;">
-            <label class="lobby-label">Selected Token</label>
-            <div class="token-pedestal-container">
-              <div class="pedestal-glow"></div>
-              <div class="pedestal-3d">
-                <div class="pedestal-top"></div>
-                <div class="pedestal-side"></div>
-              </div>
-              <div class="floating-token-3d animate-float" id="current-token-preview">
+          <div class="token-select-section">
+            <label class="lobby-label">Your Token</label>
+            <div class="token-preview-row">
+              <div class="token-preview-circle" id="current-token-preview">
                 ${getAvatarSVG(state.currentPlayer.emoji || '🚀', '#7c6ff7')}
               </div>
+              <div class="token-preview-name">${AVATAR_NAMES[AVATARS.indexOf(state.currentPlayer.emoji)] || 'Rocket'}</div>
             </div>
-          </div>
-
-          <div class="lobby-emoji-picker" id="emoji-picker" style="margin-top: 10px;">
-            <label class="lobby-label">Change Token</label>
             <div class="lobby-emoji-grid">
               ${renderTokenButtons()}
             </div>
@@ -447,12 +424,7 @@ function buildJoinState() {
       <div class="lobby-panel-3d action-console">
         <div class="panel-3d-inner">
           <div class="lobby-logo lobby-logo--small">
-            <div class="lobby-logo-vector lobby-logo-vector--small">
-              <svg viewBox="0 0 300 60" width="160" height="32">
-                <text x="0" y="42" font-family="'Outfit', sans-serif" font-weight="950" font-size="34" fill="#ffffff" letter-spacing="2">MONOTRADE</text>
-                <circle cx="265" cy="34" r="6" fill="#7c6ff7" />
-              </svg>
-            </div>
+            ${getBrandLockup({ className: 'lobby-brand-lockup lobby-brand-lockup--small', compact: true })}
             <h1 class="lobby-title-3d lobby-title-3d--sm" style="margin-top: 10px;">JOIN A GAME</h1>
             <p class="lobby-subtitle">Enter the room code to play online</p>
           </div>
@@ -704,6 +676,12 @@ function bindLobbyEvents() {
       if (preview) {
         preview.innerHTML = getAvatarSVG(state.currentPlayer.emoji, '#7c6ff7');
       }
+      // Update the token name label
+      const nameLabel = document.querySelector('.token-preview-name');
+      if (nameLabel) {
+        const idx = AVATARS.indexOf(state.currentPlayer.emoji);
+        nameLabel.textContent = idx >= 0 ? AVATAR_NAMES[idx] : '';
+      }
     });
   });
 
@@ -865,8 +843,8 @@ function bindWaitingEvents() {
         });
       }
 
-      // Refresh start button state and layout
-      refreshCard();
+      // Update just the start button without full re-render to avoid re-pop
+      updateStartButton();
     };
 
     startingMoneySelect?.addEventListener('change', onSettingChange);
@@ -1245,11 +1223,30 @@ function refreshCard() {
   const card = document.getElementById('lobby-card');
   if (card) {
     const isWaiting = lobbyState === 'waiting';
-    card.className = isWaiting ? 'lobby-card glass-card lobby-card--waiting animate-scale-in' : 'lobby-card lobby-card--initial animate-scale-in';
+    card.className = isWaiting ? 'lobby-card glass-card lobby-card--waiting' : 'lobby-card lobby-card--initial';
     card.innerHTML = buildStateContent();
     bindLobbyEvents();
     initTiltEffect();
   }
+}
+
+/** Update only the start button text/state without rebuilding the entire UI */
+function updateStartButton() {
+  const btnStart = document.getElementById('btn-start-game');
+  if (!btnStart) return;
+
+  const canStart = state.currentPlayer.isHost && (state.players.length >= 2 || state.lobbySettings.soloMode);
+  let startBtnText = '🚀 Start Game';
+  if (state.currentPlayer.isHost && state.players.length < 2 && state.lobbySettings.soloMode) {
+    startBtnText = '🚀 Start Solo Play';
+  } else if (state.currentPlayer.isHost && state.players.length < 2) {
+    startBtnText = `⏳ Need 2+ players (${state.players.length}/2)`;
+  }
+
+  btnStart.disabled = !canStart;
+  btnStart.classList.toggle('btn-3d-pulse', canStart);
+  const front = btnStart.querySelector('.btn-3d-front');
+  if (front) front.textContent = startBtnText;
 }
 
 function validateName() {

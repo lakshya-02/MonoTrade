@@ -16,6 +16,7 @@ import {
   positionToGrid,
   sortPlayersForMarkers,
 } from '../utils/boardPositionMap.js';
+import { getBrandMarkSvg } from '../utils/brand.js';
 
 // Shared identity palette imported from utils/playerIdentity.js.
 const PLAYER_AVATARS = ['🚀', '🛸', '👾', '💎', '👑'];
@@ -400,7 +401,12 @@ export function createBoard(container, gameState, clickCallback) {
 
   const title = document.createElement('div');
   title.className = 'board-center-title';
-  title.textContent = 'Monotrade';
+  title.innerHTML = `
+    <div class="board-center-brand">
+      ${getBrandMarkSvg({ className: 'board-center-brand__mark', title: 'Monotrade board mark' })}
+      <span>Monotrade</span>
+    </div>
+  `;
   centerEl.appendChild(title);
 
   const sub = document.createElement('div');

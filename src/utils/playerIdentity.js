@@ -67,12 +67,16 @@ export function getTokenSvg(avatar, accentColor = PLAYER_COLORS[0], options = {}
   const className = options.className || 'token-svg token-svg--badge';
   const label = options.label || `${type} token`;
   const path = ICON_PATHS[type] || ICON_PATHS.rocket;
+  const shineColor = options.shineColor || '#f8fafc';
   return `
-    <svg class="${className}" viewBox="0 0 32 32" role="img" aria-label="${label}">
-      <circle class="token-base" cx="16" cy="16" r="13.6" fill="#111827"/>
-      <circle class="token-accent-ring" cx="16" cy="16" r="13.6" fill="none" stroke="${accentColor}" stroke-width="3"/>
-      <circle cx="16" cy="16" r="10.6" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.24)" stroke-width="1"/>
-      <g fill="none" stroke="#f8fafc" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round" transform="translate(4 4)">
+    <svg class="${className}" viewBox="0 0 40 40" role="img" aria-label="${label}">
+      <circle class="token-shadow" cx="20" cy="21.5" r="16.5" fill="#050816" opacity=".74"/>
+      <circle class="token-base" cx="20" cy="19" r="16" fill="#111827"/>
+      <circle cx="20" cy="19" r="14.1" fill="${accentColor}" opacity=".18"/>
+      <path d="M8.2 17.5c2.6-7.6 11.4-11.8 19.2-8.9 4.2 1.5 7.2 4.6 8.5 8.3" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="3.2" stroke-linecap="round"/>
+      <circle class="token-accent-ring" cx="20" cy="19" r="15.7" fill="none" stroke="${accentColor}" stroke-width="3.1"/>
+      <circle cx="20" cy="19" r="11.2" fill="#111827" stroke="rgba(255,255,255,.2)" stroke-width="1.2"/>
+      <g fill="none" stroke="${shineColor}" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" transform="translate(8 7)">
         ${path}
       </g>
     </svg>

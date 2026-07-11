@@ -24,6 +24,7 @@ import { showAuctionModal, updateAuction, closeAuction } from '../components/auc
 import { showPropertyCard, hidePropertyCard } from '../components/propertyCard.js';
 import { SoundManager } from '../audio/soundManager.js';
 import { showCardDrawModal } from '../components/cardModal.js';
+import { getBrandLockup } from '../utils/brand.js';
 import { showDeedToast } from '../components/deedToast.js';
 import {
   GROUP_COLORS,
@@ -836,7 +837,7 @@ export function render(container, roomCode) {
   rightHeader.className = 'right-sidebar-header';
   rightHeader.innerHTML = `
     <div class="left-sidebar-brand-row">
-      <div class="left-sidebar-logo">MONO<span>TRADE</span></div>
+      ${getBrandLockup({ className: 'game-brand-lockup', compact: true })}
       <div class="left-sidebar-tools">
         <button class="tool-btn btn-gamepad" title="Game Controls">${uiIcon('gamepad')}</button>
         <button class="tool-btn btn-help" title="Rules & How to Play">${uiIcon('help')}</button>
@@ -877,6 +878,9 @@ export function render(container, roomCode) {
         <div class="topbar-turn-label">Current turn</div>
         <div class="topbar-player-name">Synchronizing</div>
       </div>
+    </div>
+    <div class="topbar-brand">
+      ${getBrandLockup({ className: 'game-brand-lockup game-brand-lockup--topbar', compact: true })}
     </div>
     <div class="topbar-controls"></div>
   `;
