@@ -125,3 +125,12 @@ test('public room summaries exclude private, started, and full rooms', () => {
     maxPlayers: 4,
   });
 });
+
+test('matchmaking prefers the fullest open room, then the oldest', () => {
+  const rooms = new Map();
+  for (const [code, count] of [['first', 1], ['second', 3], ['third', 3]]) {
+    const room = createRoom(Array.from({ length: count }, (_, id) => ({ id })));
+    rooms.set(code, { ...room, code, visibility: 'public' });
+  }
+  assert.deepEqual(getPublicRoomSummaries(rooms).map(room => room.code), ['second', 'third', 'first']);
+});

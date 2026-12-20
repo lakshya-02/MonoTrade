@@ -64,3 +64,31 @@ test('bankruptcy clears pending liquidation and resolves winner', () => {
   assert.equal(engine.gameOver, true);
   assert.equal(engine.winner, 'b');
 });
+
+test('only the recipient accepts, and cash moves exactly once', () => {
+  const engine = createEngine();
+  const { tradeId } = engine.proposeTrade('a', 'b', { money: 25 }, {});
+  assert.ok(engine.respondTrade('a', tradeId, true).error);
+  assert.ok(engine.respondTrade('b', tradeId, 'false').error);
+  assert.ok(engine.respondTrade('b', tradeId, true).success);
+  assert.ok(engine.respondTrade('b', tradeId, true).error);
+  assert.equal(engine.players.get('a').money, 1475);
+  assert.equal(engine.players.get('b').money, 1525);
+});
+
+test('a pass before the first bid leaves the last bidder time to act', () => {
+  const engine = createEngine();
+  engine.startAuction(1);
+  engine.passAuction('a');
+  engine.passAuction('b');
+  assert.ok(engine.placeBid('c', 50).success);
+  assert.equal(engine.resolveAuctionByTimeout().winnerId, 'c');
+});
+
+test('a refresh of every player does not recursively bankrupt the room', () => {
+  const engine = createEngine();
+  for (const id of engine.playerOrder) engine.handleDisconnect(id);
+  engine.endTurn();
+  assert.equal(engine.gameOver, false);
+  assert.ok([...engine.players.values()].every(player => !player.isBankrupt));
+});

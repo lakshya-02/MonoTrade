@@ -6,10 +6,10 @@
 
 let audioCtx = null;
 let masterGain = null;
-let muted = false;
+let muted = typeof localStorage !== 'undefined' && localStorage.getItem('monotrade_muted') === 'true';
 let noiseBuffer = null;
 
-const MASTER_VOLUME = 0.3;
+let volume = Number(localStorage.getItem('monotrade_volume') ?? 60);
 
 /* ── helpers ───────────────────────────────────────────────────────────────── */
 
@@ -18,7 +18,7 @@ function init() {
   try {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     masterGain = audioCtx.createGain();
-    masterGain.gain.value = muted ? 0 : MASTER_VOLUME;
+    masterGain.gain.value = muted ? 0 : volume / 200;
     masterGain.connect(audioCtx.destination);
     return true;
   } catch (_) {
@@ -302,10 +302,22 @@ export const SoundManager = {
     buttonClick();
   },
 
+  volume() { return muted ? 0 : volume; },
+
+  setVolume(value) {
+    if (value > 0) {
+      volume = value;
+      localStorage.setItem('monotrade_volume', String(volume));
+    }
+    if (muted !== (value === 0)) this.toggleMute();
+    if (masterGain) masterGain.gain.value = muted ? 0 : volume / 200;
+  },
+
   toggleMute() {
     muted = !muted;
+    localStorage.setItem('monotrade_muted', String(muted));
     if (masterGain) {
-      masterGain.gain.setValueAtTime(muted ? 0 : MASTER_VOLUME, audioCtx.currentTime);
+      masterGain.gain.setValueAtTime(muted ? 0 : volume / 200, audioCtx.currentTime);
     }
     return muted;
   },

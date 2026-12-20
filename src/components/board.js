@@ -4,7 +4,6 @@
 
 import { GROUP_COLORS, getShortTileName } from '../utils/gameRulesView.js';
 import {
-  PLAYER_COLORS,
   getPlayerAvatar,
   getPlayerColor,
   getTokenSvg,
@@ -18,102 +17,10 @@ import {
 } from '../utils/boardPositionMap.js';
 import { getBrandMarkSvg } from '../utils/brand.js';
 
-// Shared identity palette imported from utils/playerIdentity.js.
-const PLAYER_AVATARS = ['🚀', '🛸', '👾', '💎', '👑'];
+import { getTileIcon } from '../utils/tileIcons.js';
+import '../styles/tiles.css';
+import '../styles/table-layout.css';
 
-const AVATAR_MAP = {
-  '🚀': 'rocket',
-  '🛸': 'ufo',
-  '👾': 'robot',
-  '💎': 'diamond',
-  '👑': 'crown'
-};
-
-function getVectorTokenSVG(avatarStr, color = '#7c6ff7') {
-  return getTokenSvg(avatarStr, color, { label: `${getTokenType(avatarStr)} token` });
-  const type = AVATAR_MAP[avatarStr] || avatarStr;
-  const iconPaths = {
-    rocket: `<circle cx="12" cy="7.5" r="2.8"/><path d="M8.2 19c.7-4 2-6.1 3.8-6.1s3.1 2.1 3.8 6.1"/><path d="M7.4 19.4h9.2"/>`,
-    ufo: `<path d="M5 12.5c1.8-3 12.2-3 14 0"/><path d="M4 13.5c1.2 2 14.8 2 16 0"/><path d="M8 15.5h.01M12 16h.01M16 15.5h.01"/>`,
-    robot: `<rect x="7" y="7" width="10" height="9" rx="2"/><path d="M12 7V4"/><path d="M9.5 11h.01M14.5 11h.01"/><path d="M10 14h4"/>`,
-    diamond: `<path d="M6 8h12l-6 11Z"/><path d="m6 8 3-4h6l3 4"/><path d="M9 8 12 4l3 4"/>`,
-    crown: `<path d="m5 8 4 4 3-6 3 6 4-4-2 9H7Z"/><path d="M7 20h10"/>`
-  };
-  const path = iconPaths[type] || iconPaths.rocket;
-  return `
-    <svg class="token-svg token-svg--badge" viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="tokenGlow-${String(type).replace(/[^a-z0-9_-]/gi, '')}" x1="6" y1="4" x2="26" y2="28" gradientUnits="userSpaceOnUse">
-          <stop stop-color="#ffffff" stop-opacity=".28"/>
-          <stop offset="1" stop-color="#000000" stop-opacity=".12"/>
-        </linearGradient>
-      </defs>
-      <circle cx="16" cy="16" r="13.2" fill="${color}"/>
-      <circle cx="16" cy="16" r="13.2" fill="url(#tokenGlow-${String(type).replace(/[^a-z0-9_-]/gi, '')})"/>
-      <circle cx="16" cy="16" r="13.2" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="2.2"/>
-      <g fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 0)">
-        ${path}
-      </g>
-    </svg>
-  `;
-  
-  if (type === 'rocket') {
-    return `
-      <svg class="token-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:100%; height:100%;">
-        <path d="M4.5 16.5c-1.5 1.26-2.5 3.19-2.5 5.5h20c0-2.31-1-4.24-2.5-5.5" stroke="#fff" />
-        <path d="M12 2C7.5 2 4 10 4 16h16c0-6-3.5-14-8-14Z" fill="${color}" stroke="#fff" />
-        <circle cx="12" cy="9" r="2" fill="#fff" />
-      </svg>
-    `;
-  }
-  if (type === 'ufo') {
-    return `
-      <svg class="token-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:100%; height:100%;">
-        <path d="M2 13c0-3.5 4.5-6.5 10-6.5s10 3 10 6.5" fill="${color}" stroke="#fff" />
-        <ellipse cx="12" cy="14" rx="10" ry="3" fill="${color}" stroke="#fff" stroke-width="1.5" />
-        <circle cx="7" cy="14" r="1" fill="#fff" />
-        <circle cx="12" cy="14" r="1" fill="#fff" />
-        <circle cx="17" cy="14" r="1" fill="#fff" />
-        <path d="M9 17l-2 3" stroke="#fff" />
-        <path d="M15 17l2 3" stroke="#fff" />
-      </svg>
-    `;
-  }
-  if (type === 'robot') {
-    return `
-      <svg class="token-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:100%; height:100%;">
-        <rect x="5" y="7" width="14" height="12" rx="2" fill="${color}" stroke="#fff" />
-        <circle cx="9" cy="11" r="1" fill="#fff" />
-        <circle cx="15" cy="11" r="1" fill="#fff" />
-        <path d="M9 15h6" stroke="#fff" stroke-width="1.5" />
-        <path d="M12 7V3" stroke="#fff" />
-        <circle cx="12" cy="3" r="1" fill="#fff" />
-        <path d="M5 12H3" stroke="#fff" />
-        <path d="M21 12h-2" stroke="#fff" />
-      </svg>
-    `;
-  }
-  if (type === 'diamond') {
-    return `
-      <svg class="token-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:100%; height:100%;">
-        <path d="M6 3h12l4 6-10 12L2 9z" fill="${color}" stroke="#fff" stroke-width="1.5" />
-        <path d="M11 3 8 9l4 12 4-12-3-6" stroke="#fff" />
-        <path d="M2 9h20" stroke="#fff" />
-      </svg>
-    `;
-  }
-  if (type === 'crown') {
-    return `
-      <svg class="token-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:100%; height:100%;">
-        <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z" fill="${color}" stroke="#fff" stroke-width="1.5" />
-        <path d="M3 20h18" stroke="#fff" stroke-width="2" />
-      </svg>
-    `;
-  }
-  return `<span class="fallback-token-emoji">${avatarStr}</span>`;
-}
-
-/* ── Default 40-space board (matches server Indian map) ── */
 const DEFAULT_BOARD = [
   { position: 0,  name: 'GO',                 type: 'go',              group: null },
   { position: 1,  name: 'Kochi Fort',         type: 'property',        price: 60,  group: 'brown' },
@@ -138,7 +45,7 @@ const DEFAULT_BOARD = [
   { position: 20, name: 'Free Parking',       type: 'free-parking',    group: null },
   { position: 21, name: 'Goa Panaji',         type: 'property',        price: 220, group: 'red' },
   { position: 22, name: 'Chance',             type: 'chance',          group: null },
-  { position: 23, name: 'Kochi Marine',       type: 'property',        price: 220, group: 'red' },
+  { position: 23, name: 'Jodhpur',            type: 'property',        price: 220, group: 'red' },
   { position: 24, name: 'Mumbai Bandra',      type: 'property',        price: 240, group: 'red' },
   { position: 25, name: 'Delhi Metro',        type: 'railroad',        price: 200, group: 'railroad' },
   { position: 26, name: 'Agra',               type: 'property',        price: 260, group: 'yellow' },
@@ -147,9 +54,9 @@ const DEFAULT_BOARD = [
   { position: 29, name: 'Amritsar',           type: 'property',        price: 280, group: 'yellow' },
   { position: 30, name: 'Go to Jail',         type: 'go-to-jail',      group: null },
   { position: 31, name: 'New Delhi',          type: 'property',        price: 300, group: 'green' },
-  { position: 32, name: 'Mumbai Point',       type: 'property',        price: 300, group: 'green' },
+  { position: 32, name: 'Surat',              type: 'property',        price: 300, group: 'green' },
   { position: 33, name: 'Community Chest',    type: 'community-chest', group: null },
-  { position: 34, name: 'Bengaluru Tech',     type: 'property',        price: 320, group: 'green' },
+  { position: 34, name: 'Nagpur',             type: 'property',        price: 320, group: 'green' },
   { position: 35, name: 'Vande Bharat',       type: 'railroad',        price: 200, group: 'railroad' },
   { position: 36, name: 'Chance',             type: 'chance',          group: null },
   { position: 37, name: 'Kashmir Valley',     type: 'property',        price: 350, group: 'dark-blue' },
@@ -163,102 +70,6 @@ function resolveBoardSpaces(gameState) {
 }
 
 const GROUP_HEX = GROUP_COLORS;
-
-function getTileIcon(space) {
-  switch (space.type) {
-    case 'go':
-      return `
-        <svg viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" class="board-svg-icon">
-          <path d="M5 12h12"></path>
-          <path d="m13 7 5 5-5 5"></path>
-          <path d="M5 6v12"></path>
-        </svg>
-      `;
-    case 'jail':
-      return `
-        <svg viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="board-svg-icon">
-          <rect x="3" y="3" width="18" height="18" rx="2"></rect>
-          <line x1="9" y1="3" x2="9" y2="21"></line>
-          <line x1="15" y1="3" x2="15" y2="21"></line>
-          <line x1="3" y1="9" x2="21" y2="9"></line>
-          <line x1="3" y1="15" x2="21" y2="15"></line>
-        </svg>
-      `;
-    case 'parking':
-    case 'free-parking':
-      return `
-        <svg viewBox="0 0 24 24" fill="none" class="board-svg-icon" aria-hidden="true">
-          <rect x="5" y="4" width="14" height="16" rx="3" fill="rgba(56,189,248,.08)" stroke="#38bdf8" stroke-width="1.8"></rect>
-          <path d="M9.5 17V7.5H13a3 3 0 0 1 0 6H9.5" stroke="#e0f2fe" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"></path>
-        </svg>
-      `;
-    case 'gotojail':
-    case 'go-to-jail':
-      return `
-        <svg viewBox="0 0 24 24" fill="none" stroke="#ff5c5c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="board-svg-icon">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-        </svg>
-      `;
-    case 'community':
-    case 'community-chest':
-      return `
-        <svg viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="board-svg-icon">
-          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-        </svg>
-      `;
-    case 'chance':
-      return `
-        <svg viewBox="0 0 24 24" fill="none" stroke="#f472b6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="board-svg-icon">
-          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-          <line x1="12" y1="17" x2="12.01" y2="17"></line>
-        </svg>
-      `;
-    case 'tax':
-      if (space.name.toLowerCase().includes('income')) {
-        return `
-          <svg viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="board-svg-icon">
-            <line x1="12" y1="1" x2="12" y2="23"></line>
-            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-          </svg>
-        `;
-      } else {
-        return `
-          <svg viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="board-svg-icon">
-            <path d="M6 3h12l4 6-10 12L2 9z"></path>
-            <path d="M11 3 8 9l4 12 4-12-3-6"></path>
-            <path d="M2 9h20"></path>
-          </svg>
-        `;
-      }
-    case 'railroad':
-      return `
-        <svg viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="board-svg-icon">
-          <rect x="4" y="3" width="16" height="14" rx="2"></rect>
-          <path d="M4 11h16M12 3v8M8 17l-2 4M16 17l2 4"></path>
-          <circle cx="8" cy="14" r="1" fill="currentColor"></circle>
-          <circle cx="16" cy="14" r="1" fill="currentColor"></circle>
-        </svg>
-      `;
-    case 'utility':
-      if (space.name.toLowerCase().includes('water')) {
-        return `
-          <svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="board-svg-icon">
-            <path d="M7 10h10M12 6V3M8 3h8M12 10v6a3 3 0 0 0 3 3h3"></path>
-          </svg>
-        `;
-      } else {
-        return `
-          <svg viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="board-svg-icon">
-            <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A5 5 0 0 0 8 8c0 1.3.5 2.6 1.5 3.5.8.8 1.3 1.5 1.5 2.5"></path>
-            <path d="M9 18h6M10 22h4"></path>
-          </svg>
-        `;
-      }
-    case 'property':
-    default:
-      return `<svg class="board-svg-icon" viewBox="0 0 24 24" fill="none" stroke="var(--group-color, #a78bfa)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.85;"><path d="M3 21h18M9 21V9a3 3 0 0 1 6 0v12M4 9h4M16 9h4M4 14h4M16 14h4"/></svg>`;
-  }
-}
 
 let boardEl = null;
 let tileRefs = {};   // position -> { el, tokenContainer, ownerGlow, housesEl }
@@ -276,7 +87,8 @@ function injectStyles() {
 
 /* ── Build a single tile element ─────────────────────────────── */
 function buildTile(space, edge) {
-  const tile = document.createElement('div');
+  const tile = document.createElement('button');
+  tile.type = 'button';
   tile.className = 'board-tile';
   tile.setAttribute('data-pos', space.position);
   tile.setAttribute('data-edge', edge);
@@ -284,6 +96,7 @@ function buildTile(space, edge) {
   // Use custom CSS tooltip instead of native title tooltip
   const tooltipText = space.price ? `${space.name} ($${space.price})` : space.name;
   tile.setAttribute('data-tooltip', tooltipText);
+  tile.setAttribute('aria-label', tooltipText);
 
   const isCorner = [0, 10, 20, 30].includes(space.position);
   if (isCorner) tile.classList.add('corner');
@@ -301,13 +114,10 @@ function buildTile(space, edge) {
   const content = document.createElement('div');
   content.className = 'tile-content';
 
-  // Normal property tiles use text and color strips; special spaces keep icons.
-  if (space.type !== 'property') {
-    const icon = document.createElement('div');
-    icon.className = 'tile-icon';
-    icon.innerHTML = getTileIcon(space);
-    content.appendChild(icon);
-  }
+  const icon = document.createElement('div');
+  icon.className = 'tile-icon';
+  icon.innerHTML = getTileIcon(space);
+  content.appendChild(icon);
 
   // Name
   const name = document.createElement('div');
@@ -403,8 +213,8 @@ export function createBoard(container, gameState, clickCallback) {
   title.className = 'board-center-title';
   title.innerHTML = `
     <div class="board-center-brand">
-      ${getBrandMarkSvg({ className: 'board-center-brand__mark', title: 'Monotrade board mark' })}
-      <span>Monotrade</span>
+      ${getBrandMarkSvg({ className: 'board-center-brand__mark', title: 'MonoTrade board mark' })}
+      <span>Mono<strong>Trade</strong></span>
     </div>
   `;
   centerEl.appendChild(title);
@@ -447,10 +257,13 @@ export function createBoard(container, gameState, clickCallback) {
     lastBoardSide = side;
     boardEl.style.setProperty('--board-size', `${side}px`);
     if (lastBoardState) {
-      // Re-run token layout after board geometry settles
-      requestAnimationFrame(() => {
-        if (lastBoardState) updateBoard(lastBoardState);
-      });
+      // Snap to the resized tile immediately. Only game moves should animate.
+      updateBoard(lastBoardState);
+      for (const token of Object.values(playerTokens)) {
+        for (const animation of token.getAnimations()) {
+          if (['left', 'top'].includes(animation.transitionProperty)) animation.finish();
+        }
+      }
     }
   };
   if (boardResizeObserver) boardResizeObserver.disconnect();
@@ -487,7 +300,7 @@ export function updateBoard(gameState) {
         if (currentTurnId === myId) {
           statusEl.innerHTML = `<span class="your-turn">Your turn</span>`;
         } else {
-          statusEl.innerHTML = `<span>${activePlayer.name}'s turn</span>`;
+          statusEl.textContent = `${activePlayer.name}'s turn`;
         }
       } else {
         statusEl.innerHTML = `<span>Synchronizing...</span>`;
@@ -518,8 +331,7 @@ export function updateBoard(gameState) {
       posPlayers.forEach((player, idx) => {
         activePlayerIds.add(player.id);
 
-        const avatarStr = player.emoji || player.avatar || '🚀';
-        const type = AVATAR_MAP[avatarStr] || 'rocket';
+        const avatarStr = getPlayerAvatar(player);
 
         let token = playerTokens[player.id];
         if (!token) {
@@ -528,15 +340,14 @@ export function updateBoard(gameState) {
           playerTokens[player.id] = token;
         }
 
-        const colorIdx = player.colorIndex ?? player.color ?? 0;
-        const pcolor = PLAYER_COLORS[colorIdx] || PLAYER_COLORS[0];
+        const pcolor = getPlayerColor(player);
 
         // Reset and set class/styles depending on token type
         token.className = 'player-token player-token-svg';
         token.style.setProperty('--token-color', pcolor);
         token.style.background = ''; // Clear inline background
 
-        token.innerHTML = getVectorTokenSVG(avatarStr, pcolor);
+        token.innerHTML = getTokenSvg(avatarStr, pcolor, { label: getTokenType(avatarStr) + " token" });
 
         token.title = player.username || player.name || 'Player';
         token.tabIndex = 0;
@@ -635,17 +446,13 @@ export function updateBoard(gameState) {
         const content = ref.el.querySelector('.tile-content');
         if (content) {
           let iconEl = content.querySelector('.tile-icon');
-          if (spaceData.type !== 'property') {
-            if (!iconEl) {
-              iconEl = document.createElement('div');
-              iconEl.className = 'tile-icon';
-              content.insertBefore(iconEl, content.firstChild);
-            }
-            if (typeChanged || nameChanged) {
-              iconEl.innerHTML = getTileIcon(spaceData);
-            }
-          } else if (iconEl) {
-            iconEl.remove();
+          if (!iconEl) {
+            iconEl = document.createElement('div');
+            iconEl.className = 'tile-icon';
+            content.insertBefore(iconEl, content.firstChild);
+          }
+          if (typeChanged || nameChanged) {
+            iconEl.innerHTML = getTileIcon(spaceData);
           }
 
           const nameEl = content.querySelector('.tile-name');
@@ -670,6 +477,7 @@ export function updateBoard(gameState) {
 
         const tooltipText = spaceData.price ? `${spaceData.name} ($${spaceData.price})` : spaceData.name;
         ref.el.setAttribute('data-tooltip', tooltipText);
+        ref.el.setAttribute('aria-label', tooltipText);
         ref.el.title = spaceData.name;
 
         const bandColor = GROUP_HEX[spaceData.group];
@@ -695,11 +503,10 @@ export function updateBoard(gameState) {
     if (propData && propData.ownerId) {
       // Find owner's color
       const owner = players.find(p => p.id === propData.ownerId);
-      const colorIdx = owner ? (owner.colorIndex ?? owner.color ?? 0) : 0;
-      const ownerColor = PLAYER_COLORS[colorIdx];
+      const ownerColor = getPlayerColor(owner);
 
       ref.ownerGlow.classList.add('owned');
-      ref.ownerGlow.style.boxShadow = `inset 0 0 12px ${ownerColor}44, 0 0 6px ${ownerColor}33`;
+      ref.ownerGlow.style.setProperty('--owner-color', ownerColor);
 
       // Houses
       ref.housesEl.innerHTML = '';
@@ -720,7 +527,7 @@ export function updateBoard(gameState) {
       }
     } else {
       ref.ownerGlow.classList.remove('owned');
-      ref.ownerGlow.style.boxShadow = '';
+      ref.ownerGlow.style.removeProperty('--owner-color');
       ref.housesEl.innerHTML = '';
     }
   }

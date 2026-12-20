@@ -11,3 +11,11 @@ test('server roll gate rejects duplicate and overlapping requests', () => {
   assert.equal(gate.accept('ROOM', 'player', 'two', 1200).accepted, false);
   assert.equal(gate.accept('ROOM', 'player', 'two', 1700).accepted, true);
 });
+
+test('a new turn allows an immediate roll but rejects the previous request ID', () => {
+  const gate = new RollRequestGate();
+  gate.accept('ROOM', 'player', 'one', 1000);
+  gate.finishTurn('ROOM', 'player');
+  assert.equal(gate.accept('ROOM', 'player', 'one', 1100).accepted, false);
+  assert.equal(gate.accept('ROOM', 'player', 'two', 1100).accepted, true);
+});

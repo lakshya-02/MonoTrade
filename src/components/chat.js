@@ -634,7 +634,6 @@ export function toggleChat(open) {
     hasUnreadPrivate = false;
     syncBadge();
     scrollToBottom();
-    setTimeout(() => inputField && inputField.focus(), 350);
   }
 }
 

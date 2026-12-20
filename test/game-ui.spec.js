@@ -11,6 +11,8 @@ const targetSizes = [
   [1366, 768],
   [1280, 720],
   [1024, 768],
+  [390, 844],
+  [360, 640],
 ];
 
 fs.mkdirSync(evidenceDir, { recursive: true });
@@ -49,21 +51,54 @@ async function closeOptionalDecision(page) {
 }
 
 test.describe('Monotrade gameplay UI', () => {
-  test('board camera stays framed at every target resolution', async ({ page }) => {
+  test('practice shortcut starts a private match with Pip', async ({page}) => {
+    await page.goto(baseURL);
+    await page.locator('#btn-practice').click();
+    await expect(page.locator('.player-token')).toHaveCount(2);
+    await expect(page.locator('.sidebar-players')).toContainText('Pip (bot)');
+    await expect(page.locator('#right-votekick-btn')).toBeHidden();
+    await expect(page.locator('.dice-roll-btn')).toBeEnabled();
+  });
+
+  test('theme selection persists from lobby to board and after reload', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto(baseURL);
+    const body = page.locator('body');
+    const toggle = page.locator('.theme-switch');
+    await expect(body).toHaveClass(/dark-theme/);
+    await toggle.click();
+    await expect(body).toHaveClass(/light-theme/);
+    await startSoloGame(page);
+    await expect(body).toHaveClass(/light-theme/);
+    await toggle.click();
+    await expect(body).toHaveClass(/dark-theme/);
+    await page.reload();
+    await expect(page.locator('.monopoly-board')).toBeVisible();
+    await expect(body).toHaveClass(/dark-theme/);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('monopoly_theme'))).toBe('dark');
+  });
+
+  test('board and roll button stay framed at every target resolution', async ({ page }) => {
     const errors = watchErrors(page);
     await startSoloGame(page);
 
     for (const [width, height] of targetSizes) {
       await page.setViewportSize({ width, height });
-      await page.evaluate(() => document.body.classList.remove('game-sidebar-open'));
-      await page.waitForTimeout(160);
+      await expect(page.locator('.dice-roll-btn')).toBeInViewport({ ratio: 1 });
 
+      await expect.poll(() => page.evaluate(() => {
+        const go = document.querySelector('.board-tile[data-pos="0"]').getBoundingClientRect();
+        const token = document.querySelector('.player-token').getBoundingClientRect();
+        return token.width > 0 && token.left + token.width/2 >= go.left &&
+          token.right - token.width/2 <= go.right && token.top + token.height/2 >= go.top &&
+          token.bottom - token.height/2 <= go.bottom;
+      })).toBe(true);
       const layout = await page.evaluate(() => {
         const board = document.querySelector('.monopoly-board');
         const visual = board.getBoundingClientRect();
         const tiles = [...document.querySelectorAll('.board-tile')];
         const sidebar = document.querySelector('.game-sidebar');
-        const controls = document.querySelector('.board-camera-controls').getBoundingClientRect();
+        const positions = new Set(tiles.map(tile => tile.dataset.pos));
         return {
           layoutWidth: board.offsetWidth,
           layoutHeight: board.offsetHeight,
@@ -74,31 +109,24 @@ test.describe('Monotrade gameplay UI', () => {
           textOverflow: tiles.filter(tile => {
             const text = tile.querySelector('.tile-name');
             return text && (text.scrollWidth > text.clientWidth + 1 || text.scrollHeight > text.clientHeight + 1);
-          }).length,
+          }).map(tile => tile.querySelector('.tile-name').textContent),
           horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
           sidebarVisible: getComputedStyle(sidebar).visibility !== 'hidden'
             && sidebar.getBoundingClientRect().left < innerWidth,
-          resetVisible: Boolean(document.querySelector('#btn-zoom-reset')?.offsetParent),
-          controlsOverlapBoard: !(
-            controls.right <= visual.left
-            || controls.left >= visual.right
-            || controls.bottom <= visual.top
-            || controls.top >= visual.bottom
-          ),
+          positions: positions.size,
         };
       });
 
       expect(Math.abs(layout.layoutWidth - layout.layoutHeight)).toBeLessThanOrEqual(1);
-      expect(layout.layoutWidth).toBeGreaterThan(500);
+      expect(layout.layoutWidth).toBeGreaterThan(Math.min(500, width * 0.88));
       expect(layout.visual.left).toBeGreaterThanOrEqual(-1);
       expect(layout.visual.top).toBeGreaterThanOrEqual(-1);
       expect(layout.visual.right).toBeLessThanOrEqual(width + 1);
       expect(layout.visual.bottom).toBeLessThanOrEqual(height + 1);
       expect(layout.bottomVisible).toBe(true);
-      expect(layout.textOverflow).toBe(0);
+      expect(layout.textOverflow, `Tile labels at ${width}x${height}`).toEqual([]);
       expect(layout.horizontalOverflow).toBe(false);
-      expect(layout.resetVisible).toBe(true);
-      expect(layout.controlsOverlapBoard).toBe(false);
+      expect(layout.positions).toBe(40);
       expect(layout.sidebarVisible).toBe(width > 1100);
 
       await page.screenshot({ path: path.join(evidenceDir, `e2e-game-${width}x${height}.png`) });
@@ -107,27 +135,10 @@ test.describe('Monotrade gameplay UI', () => {
     expect(errors).toEqual([]);
   });
 
-  test('camera drag, reset, and confirmed roll are deterministic', async ({ page }) => {
+  test('double-clicking Roll sends one request and displays the result', async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await startSoloGame(page);
-
-    const initialRotation = await page.locator('.monopoly-board-wrapper')
-      .evaluate(element => element.style.getPropertyValue('--board-rotation'));
-    await page.mouse.move(430, 250);
-    await page.mouse.down();
-    await page.mouse.move(530, 290, { steps: 8 });
-    await page.mouse.up();
-    await page.waitForTimeout(350);
-    const draggedRotation = await page.locator('.monopoly-board-wrapper')
-      .evaluate(element => element.style.getPropertyValue('--board-rotation'));
-    expect(draggedRotation).not.toBe(initialRotation);
-
-    await page.locator('#btn-zoom-reset').click();
-    await page.waitForTimeout(450);
-    const resetRotation = parseFloat(await page.locator('.monopoly-board-wrapper')
-      .evaluate(element => element.style.getPropertyValue('--board-rotation')));
-    expect(Math.abs(resetRotation)).toBeLessThan(0.2);
 
     await page.evaluate(() => {
       window.__rollEmitCount = 0;
@@ -140,9 +151,7 @@ test.describe('Monotrade gameplay UI', () => {
     });
 
     await page.locator('.dice-roll-btn').dblclick({ delay: 20 });
-    await expect(page.locator('.game-board-area')).toHaveClass(/is-camera-locked/);
     await expect(page.locator('.dice-result')).toContainText('Total:', { timeout: 6000 });
-    await page.waitForFunction(() => !document.querySelector('.game-board-area').classList.contains('is-camera-locked'));
 
     expect(await page.evaluate(() => window.__rollEmitCount)).toBe(1);
     expect(await page.locator('.player-token').count()).toBe(1);
@@ -189,6 +198,24 @@ test.describe('Monotrade gameplay UI', () => {
     await expect(page.locator('#chat-input')).toBeVisible();
     await expect(page.locator('.chat-send-btn')).toBeVisible();
     await page.screenshot({ path: path.join(evidenceDir, 'e2e-drawer-1024x600.png') });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.game-sidebar')).not.toBeInViewport();
+    expect(errors).toEqual([]);
+  });
+
+  test('phone navigation reaches each panel in portrait and landscape', async ({ page }) => {
+    const errors = watchErrors(page);
+    await startSoloGame(page);
+    for (const [width, height] of [[390, 844], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator('.dice-roll-btn')).toBeInViewport({ ratio: 1 });
+      for (const tab of ['players', 'properties', 'chat', 'log']) {
+        await page.locator(`[data-tab="${tab}"]`).click();
+        const content = tab === 'players' ? '.game-sidebar .sidebar-players' : '#tab-pane-' + tab;
+        await expect(page.locator(content)).toBeInViewport();
+        await page.locator('.drawer-header button').click();
+      }
+    }
     expect(errors).toEqual([]);
   });
 
@@ -203,8 +230,48 @@ test.describe('Monotrade gameplay UI', () => {
 
     await page.evaluate(() => window.state.socket.connect());
     await page.waitForFunction(() => window.state.socket.connected);
-    await page.waitForTimeout(800);
-    await expect(page.locator('.topbar-player-name')).not.toHaveText('Synchronizing');
+    await expect(page.locator('.dice-roll-btn')).toBeEnabled();
+  });
+
+  test('public countdown stops on disconnect and resumes after refresh', async ({ page: host, context }) => {
+    test.setTimeout(45000);
+    const guest = await context.newPage();
+    const errors = watchErrors(host);
+    const guestErrors = watchErrors(guest);
+    await guest.setViewportSize({ width: 390, height: 844 });
+    await host.goto(baseURL);
+    await host.locator('#username-input').fill('PublicHost');
+    await host.locator('#btn-public-rooms').click();
+    await host.locator('#btn-create-public').click();
+    const code = (await host.locator('.lobby-room-code').innerText()).trim();
+
+    await guest.goto(baseURL);
+    await guest.locator('#username-input').fill('PublicGuest');
+    await guest.locator('#btn-public-rooms').click();
+    await guest.locator(`#public-list button[data-room-code="${code}"]`).click();
+    await expect(guest.locator('.lobby-room-code')).toHaveText(code);
+    const countdown = host.locator('#public-countdown');
+    await expect(countdown).toHaveAttribute('data-active', 'true');
+    await guest.evaluate(() => window.state.socket.disconnect());
+    await expect(countdown).toHaveAttribute('data-active', 'false');
+    await guest.reload();
+    await expect(guest.locator('.lobby-room-code')).toHaveText(code);
+    await expect(countdown).toHaveAttribute('data-active', 'true');
+    await expect(host.locator('.monopoly-board')).toBeVisible({ timeout: 22000 });
+    await expect(guest.locator('.player-token')).toHaveCount(2);
+    expect([...errors, ...guestErrors]).toEqual([]);
+  });
+
+  test('Quick Play opens a public lobby on a phone', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto(baseURL);
+    await expect(page.locator('#btn-quick-play')).toBeInViewport();
+    await page.locator('#btn-quick-play').click();
+    await expect(page.locator('.lobby-room-code')).toBeVisible();
+    await expect(page.locator('#public-countdown')).toBeVisible();
+    await page.locator('#btn-leave-lobby').click();
+    await expect(page.locator('#btn-quick-play')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -253,11 +320,26 @@ test.describe('Monotrade gameplay UI', () => {
     await host.screenshot({ path: path.join(evidenceDir, 'e2e-two-player-game.png') });
     await guest.reload({ waitUntil: 'networkidle' });
     await guest.locator('.monopoly-board').waitFor({ state: 'visible' });
+    await expect(guest.locator('.player-token')).toHaveCount(2);
     const refreshed = await guest.evaluate(() => window.gameState.players.map(player => ({
       avatar: player.avatar,
       color: player.color,
     })));
     expect(refreshed).toEqual(identities.map(({ avatar, color }) => ({ avatar, color })));
+    await host.locator('.topbar-trade-btn').click();
+    await host.locator('.trade-player-card').click();
+    await host.locator('#trade-offer-money').fill('25');
+    await host.locator('#trade-send-btn').click();
+    await expect(host.locator('#trade-pending-overlay')).toBeVisible();
+    await guest.locator('.trade-btn-accept').click();
+    await expect(host.locator('.trade-overlay')).toHaveCount(0);
+    await expect.poll(() => guest.evaluate(() => window.gameState.players.map(p => p.money))).toEqual([1475, 1525]);
+    guest.once('dialog', dialog => dialog.accept());
+    await guest.locator('#topbar-quit-btn').click();
+    await expect(host.locator('.victory-overlay')).toHaveCount(1);
+    await host.locator('#btn-victory-lobby').click();
+    await host.locator('#btn-create-private').click();
+    await expect(host.locator('.lobby-room-code')).not.toHaveText(roomCode);
     expect([...hostErrors, ...guestErrors]).toEqual([]);
 
     await hostContext.close();

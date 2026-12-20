@@ -1,0 +1,9 @@
+output/
+test-results/
+docs/
+*.png
+*.log
+*.md
+.claude/
+.vscode/
+test/

@@ -662,84 +662,12 @@ body.light-theme .board-center-hologrid {
   }
 }
 
-/* ── Float Zoom Controls ────────────────────────────────────────── */
-.zoom-controls {
-  position: absolute;
-  top: 50%;
-  left: 14px;
-  transform: translateY(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  z-index: 100;
-  background: rgba(15, 23, 42, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 4px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-}
-body.light-theme .zoom-controls {
-  background: rgba(255, 255, 255, 0.85);
-  border-color: rgba(0, 0, 0, 0.08);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-}
-
-.zoom-controls button {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.04);
-  color: #e2e8f0;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s, transform 0.15s, border-color 0.2s;
-}
-body.light-theme .zoom-controls button {
-  background: rgba(0, 0, 0, 0.03);
-  border-color: rgba(0, 0, 0, 0.05);
-  color: #1e293b;
-}
-
-.zoom-controls button:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.18);
-  transform: scale(1.05);
-}
-body.light-theme .zoom-controls button:hover {
-  background: rgba(0, 0, 0, 0.08);
-  border-color: rgba(0, 0, 0, 0.12);
-}
-
-.zoom-controls button:active {
-  transform: scale(0.95);
-}
-
-@media (max-width: 900px) {
-  .zoom-controls {
-    top: auto;
-    left: 50%;
-    bottom: 10px;
-    transform: translateX(-50%);
-    flex-direction: row;
-  }
-}
-
 /* ── Monotrade Vector System ────────────────────────────────── */
 
 /* -----------------------------------------------------------------
    Main game board stabilization
    ----------------------------------------------------------------- */
 .game-board-area .monopoly-board-wrapper {
-  --board-zoom: 1;
-  --rotate-x: 25deg;
-  --rotate-z: 0deg;
   position: relative;
   display: grid;
   place-items: center;
@@ -749,15 +677,7 @@ body.light-theme .zoom-controls button:hover {
   max-height: 100%;
   padding: 0;
   flex: 0 0 auto;
-  perspective: 1200px;
-  transform: scale(var(--board-zoom, 1)) rotateX(var(--rotate-x)) rotateZ(var(--rotate-z));
-  transform-style: preserve-3d;
-  transition: width 0.18s ease, height 0.18s ease, transform 0.1s linear;
-  will-change: transform;
-  cursor: grab;
-}
-.game-board-area .monopoly-board-wrapper:active {
-  cursor: grabbing;
+  transition: width 0.18s ease, height 0.18s ease;
 }
 
 .game-board-area .monopoly-board {
@@ -859,7 +779,8 @@ body.light-theme .zoom-controls button:hover {
 }
 
 .game-board-area .tile-name {
-  font-size: clamp(8px, calc(var(--board-size, 720px) / 75), 12px);
+  font-size: clamp(9px, calc(var(--board-size, 720px) / 62), 13px);
+  font-weight: 700;
   line-height: 1.15;
   letter-spacing: 0.2px;
   color: #ffffff;
@@ -874,19 +795,19 @@ body.light-theme .zoom-controls button:hover {
 }
 
 .game-board-area .tile-icon {
-  width: clamp(18px, calc(var(--board-size, 720px) / 30), 27px);
-  height: clamp(18px, calc(var(--board-size, 720px) / 30), 27px);
+  width: clamp(26px, calc(var(--board-size, 720px) / 18), 44px);
+  height: clamp(26px, calc(var(--board-size, 720px) / 18), 44px);
   border-radius: 7px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025)),
-    rgba(7, 10, 23, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03)),
+    rgba(7, 10, 23, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
 .game-board-area .board-svg-icon {
-  width: clamp(12px, calc(var(--board-size, 720px) / 43), 17px);
-  height: clamp(12px, calc(var(--board-size, 720px) / 43), 17px);
+  width: clamp(17px, calc(var(--board-size, 720px) / 28), 26px);
+  height: clamp(17px, calc(var(--board-size, 720px) / 28), 26px);
   margin-bottom: 0;
   filter:
     drop-shadow(0 1px 0 rgba(255, 255, 255, 0.12))
@@ -907,6 +828,7 @@ body.light-theme .zoom-controls button:hover {
 .game-board-area .board-tile.corner .tile-name {
   font-size: clamp(8px, calc(var(--board-size, 720px) / 70), 12px);
 }
+
 
 .game-board-area .board-center {
   gap: clamp(5px, calc(var(--board-size, 720px) / 90), 10px);

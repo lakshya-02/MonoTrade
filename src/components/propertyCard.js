@@ -3,6 +3,7 @@
 // rent tiers, mortgage values, ownership status, and property actions.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { getTileIcon } from '../utils/tileIcons.js';
 import { getSocket } from '../main.js';
 import { getSafeFloatingPosition } from '../utils/floatingPosition.js';
 import {
@@ -14,7 +15,7 @@ import {
 } from '../utils/gameRulesView.js';
 
 let overlay = null;
-let escapeHandler = null;
+let resizeHandler = null;
 
 function injectStyles() {
   if (document.getElementById('property-card-styles')) return;
@@ -22,254 +23,90 @@ function injectStyles() {
   s.id = 'property-card-styles';
   s.textContent = `
     .prop-overlay {
-      position: fixed; inset: 0;
-      background: rgba(0,0,0,0.72);
-      backdrop-filter: blur(4px);
-      display: flex; align-items: center; justify-content: center;
-      z-index: 10000;
-      opacity: 0;
-      transition: opacity 0.25s ease;
-      font-family: 'Inter','Segoe UI',system-ui,sans-serif;
+      position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
+      width: 100%; height: 100dvh; max-width: none; max-height: none;
+      background: transparent;
     }
-    .prop-overlay.visible { opacity: 1; }
-
+    .prop-overlay::backdrop { background: #031e2459; }
     .prop-card {
-      width: 90vw; max-width: 380px;
-      background: rgba(22, 19, 32, 0.95);
-      backdrop-filter: blur(16px);
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 16px;
-      box-shadow: 0 20px 48px rgba(0,0,0,0.6);
-      transform: scale(0.9);
-      transition: transform 0.3s cubic-bezier(.34, 1.56, 0.64, 1);
-      overflow: hidden;
-      color: #fff;
+      --paper: #fffefa; --ink: #163935; --muted: #48625f; --wash: #eff4f1;
+      --active: #d2f7e9; --line: #d6e4df; --warning: #a42d37;
+      position: fixed; width: min(364px, calc(100vw - 24px));
+      max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
+      background: var(--paper); color: var(--ink); border-radius: 20px;
+      box-shadow: 0 16px 56px #001e2352; border: 1px solid var(--line);
+      font: 500 15px/1.35 var(--font-heading); font-variant-numeric: tabular-nums;
+      text-align: left; outline: none;
     }
-    .prop-overlay.visible .prop-card { transform: scale(1); }
-
+    body.dark-theme .prop-card {
+      --paper: #103936; --ink: #f1fcf9; --muted: #b8d5d0; --wash: #204a46;
+      --active: #176550; --line: #37605d; --warning: #ffbdbc;
+    }
     .prop-card-header {
-      height: 24px;
-      background: var(--group-color, #444);
-      width: 100%;
+      display: flex; align-items: center; gap: 14px; padding: 15px 18px;
+      background: linear-gradient(115deg, color-mix(in srgb, var(--group-color) 22%, var(--paper)), var(--paper));
+      border-bottom: 1px dashed var(--line);
     }
-
-    .prop-card-body {
-      padding: 24px 28px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
+    .prop-card-header svg {
+      flex: none; width: 76px; height: 76px;
+      filter: drop-shadow(0 4px 3px #092f3324);
     }
-
-    .prop-deed-box {
-      width: 100%;
-      border: 2px solid #fff;
-      border-radius: 4px;
-      padding: 16px;
-      background: #faf9f6;
-      color: #0d0b14;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
-      margin-bottom: 20px;
+    @media (prefers-reduced-motion: no-preference) {
+      .prop-card { animation: deal-in .23s ease-out; }
+      .prop-card-header svg { animation: stamp-in .38s cubic-bezier(.2,1.6,.5,1); }
+      @keyframes deal-in { from { opacity: 0; translate: 0 7px; } }
+      @keyframes stamp-in { from { scale: .65; rotate: -14deg; } }
     }
-
     .prop-deed-header {
-      width: 100%;
-      background: var(--group-color, #444);
-      color: #fff;
-      padding: 8px;
-      text-align: center;
-      text-transform: uppercase;
-      font-weight: 800;
-      font-size: 14px;
-      letter-spacing: 1px;
-      border-radius: 2px;
-      margin-bottom: 12px;
-      border: 1px solid #000;
+      display: flex; align-items: center; gap: 7px; color: var(--muted);
+      font-size: 12px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase;
     }
-
-    .prop-deed-title {
-      font-size: 16px;
-      font-weight: 800;
-      text-align: center;
-      margin-bottom: 10px;
-      text-transform: uppercase;
+    .prop-deed-header::before {
+      content: ""; background: var(--group-color); width: 17px; height: 9px; border-radius: 4px;
     }
-
-    .prop-deed-rent-table {
-      width: 100%;
-      font-size: 12px;
-      font-weight: 500;
-      margin-bottom: 12px;
+    .prop-deed-title { margin: 4px 0 0; font: 800 24px/1.1 var(--font-heading); color: var(--ink); }
+    .prop-card-body { display: grid; gap: 12px; padding: 14px 18px 18px; }
+    .prop-summary, .prop-deed-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
-
-    .prop-deed-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 4px 0;
-      border-bottom: 1px dashed rgba(0,0,0,0.1);
+    .prop-summary, .prop-deed-footer, .prop-owner-info {
+      font-size: 14px; color: var(--muted); overflow-wrap: anywhere;
     }
-    .prop-deed-row.active-rent {
-      background: rgba(78, 205, 196, 0.15);
-      font-weight: 700;
-      border-radius: 4px;
-      padding-left: 6px;
-      padding-right: 6px;
-      border-bottom: none;
-    }
-
-    .prop-deed-footer {
-      font-size: 10px;
-      color: #666;
-      text-align: center;
-      line-height: 1.4;
-      border-top: 1px solid rgba(0,0,0,0.1);
-      padding-top: 8px;
-      width: 100%;
-    }
-
-    .prop-owner-info {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 10px 14px;
-      background: rgba(255,255,255,0.04);
-      border: 1px solid rgba(255,255,255,0.06);
-      border-radius: 10px;
-      margin-bottom: 16px;
-      font-size: 13px;
-    }
-    .prop-owner-avatar {
-      width: 32px; height: 32px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 14px; font-weight: 700; color: #0d0b14;
-    }
-    .prop-owner-name {
-      font-weight: 600;
-    }
-
-    .prop-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      width: 100%;
-      margin-bottom: 12px;
-    }
-
+    .prop-summary strong, .prop-owner-info strong { color: var(--ink); }
+    .prop-deed-box { border-radius: 12px; background: var(--wash); padding: 6px; }
+    .prop-deed-row { border-radius: 8px; padding: 5px 9px; }
+    .prop-deed-row.active-rent { background: var(--active); font-weight: 700; }
+    .prop-deed-row small { margin-left: 6px; font-size: 12px; }
+    .prop-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .prop-btn {
-      height: 38px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      border: none;
-      transition: background 0.2s, transform 0.1s;
-      display: flex; align-items: center; justify-content: center;
-      gap: 6px;
+      border-radius: 12px; min-height: 44px; padding: 8px; cursor: pointer;
+      color: var(--ink); background: var(--wash); border: 1px solid var(--line);
+      font: 700 15px var(--font-heading);
     }
-    .prop-btn:active { transform: scale(0.97); }
-    .prop-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
-
-    .prop-btn-primary {
-      background: #4ECDC4; color: #0d0b14;
+    .prop-btn-secondary { grid-column: 1 / -1; }
+    .prop-btn-primary { background: #47deb0; color: #052926; border-color: transparent; }
+    .prop-btn-close { background: transparent; }
+    .prop-btn:enabled:hover { box-shadow: inset 0 0 0 2px currentColor; }
+    .prop-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+    .prop-btn:disabled { opacity: .58; cursor: not-allowed; }
+    .prop-warning { color: var(--warning); font-weight: 650; }
+    @media (max-height: 680px) {
+      .prop-card-header { padding: 8px 14px; }
+      .prop-card-header svg { width: 52px; height: 52px; }
+      .prop-card-body { padding: 10px 14px; gap: 8px; }
+      .prop-deed-row { padding-block: 3px; }
     }
-    .prop-btn-primary:hover:not(:disabled) { background: #5ee0d6; }
-
-    .prop-btn-danger {
-      background: #FF6B6B; color: #fff;
-    }
-    .prop-btn-danger:hover:not(:disabled) { background: #ff8585; }
-
-    .prop-btn-secondary {
-      background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.85);
-      border: 1px solid rgba(255,255,255,0.1);
-    }
-    .prop-btn-secondary:hover:not(:disabled) { background: rgba(255,255,255,0.12); }
-
-    .prop-btn-close {
-      width: 100%;
-      background: rgba(255,255,255,0.05);
-      color: rgba(255,255,255,0.5);
-      border: 1px solid rgba(255,255,255,0.08);
-    }
-    .prop-btn-close:hover { background: rgba(255,255,255,0.08); color: #fff; }
-    .prop-overlay {
-      background: rgba(2, 4, 12, 0.22);
-      backdrop-filter: none;
-      display: block;
-    }
-    .prop-card {
-      position: fixed;
-      width: min(348px, calc(100vw - 24px));
-      max-width: none;
-      max-height: calc(100dvh - 24px);
-      overflow: auto;
-      border-radius: 10px;
-      background: #10131c;
-      border-color: rgba(148, 163, 184, 0.28);
-      transform: translateY(4px);
-      transition: transform 0.18s ease;
-    }
-    .prop-overlay.visible .prop-card { transform: translateY(0); }
-    .prop-card-body { padding: 14px; }
-    .prop-card-header { height: 18px; }
-    .prop-deed-box {
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      border-radius: 8px;
-      padding: 12px 14px;
-      margin-bottom: 12px;
-    }
-    .prop-deed-header {
-      padding: 7px 8px;
-      margin-bottom: 10px;
-      font-size: 13px;
-      letter-spacing: .08em;
-    }
-    .prop-deed-title {
-      margin-bottom: 12px;
-      font-size: 15px;
-      line-height: 1.1;
-    }
-    .prop-deed-rent-table {
-      font-size: 12px;
-      margin-bottom: 10px;
-    }
-    .prop-deed-row {
-      align-items: baseline;
-      gap: 16px;
-      padding: 4px 0;
-    }
-    .prop-deed-row span:last-child {
-      min-width: 52px;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-    .prop-deed-footer {
-      padding-top: 8px;
-      font-size: 10px;
-    }
-    .prop-actions { gap: 6px; margin-bottom: 8px; }
-    .prop-btn { height: 34px; border-radius: 7px; font-size: 11px; }
-    .prop-btn-primary { background: #38bdf8; color: #04111d; }
-    .prop-btn-danger { background: #b84a5a; }
   `;
   document.head.appendChild(s);
 }
 
 export function hidePropertyCard() {
   if (!overlay) return;
-  const oldOverlay = overlay;
+  window.removeEventListener('resize', resizeHandler);
+  overlay.close();
+  overlay.remove();
   overlay = null;
-  if (escapeHandler) {
-    window.removeEventListener('keydown', escapeHandler);
-    escapeHandler = null;
-  }
-  oldOverlay.classList.remove('visible');
-  setTimeout(() => {
-    if (oldOverlay) oldOverlay.remove();
-  }, 250);
+  resizeHandler = null;
 }
 
 /**
@@ -290,125 +127,94 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
                         gameState.pendingAction.position === property.position &&
                         gameState.pendingAction.playerId === currentPlayer.id;
 
-  overlay = document.createElement('div');
+  overlay = document.createElement('dialog');
+  overlay.setAttribute('aria-label', `${property.name} details`);
   overlay.className = 'prop-overlay';
   overlay.addEventListener('click', (e) => {
     if (!isBuyDecision && e.target === overlay) hidePropertyCard();
   });
-  escapeHandler = (event) => {
-    if (!isBuyDecision && event.key === 'Escape') hidePropertyCard();
-  };
-  window.addEventListener('keydown', escapeHandler);
+  overlay.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (!isBuyDecision) hidePropertyCard();
+  });
 
   const card = document.createElement('div');
   card.className = 'prop-card';
   card.style.setProperty('--group-color', color);
-  card.setAttribute('role', 'dialog');
-  card.setAttribute('aria-label', `${property.name} details`);
 
-  // Top color band
-  const topBand = document.createElement('div');
-  topBand.className = 'prop-card-header';
-  card.appendChild(topBand);
+
+  const { type, position, price, rent } = property;
+  const isMortgaged = gameState.mortgagedProperties?.includes(position);
+  const groupCount = owner?.properties.filter(pos =>
+    gameState.board[pos]?.group === property.group && !gameState.mortgagedProperties?.includes(pos)
+  ).length || 0;
+  const houses = gameState.ownedProperties[position]?.houses || 0;
+  const category = { utility: 'Utility', railroad: 'Railroad', property: 'Title deed' }[type] || 'Board space';
+  const header = document.createElement('div');
+  header.className = 'prop-card-header';
+  header.innerHTML = `
+    ${getTileIcon(property)}
+    <div><div class="prop-deed-header">${category}</div><h2 class="prop-deed-title">${property.name}</h2></div>
+  `;
+  card.appendChild(header);
 
   const body = document.createElement('div');
   body.className = 'prop-card-body';
-  card.appendChild(body);
-
-  // Deed card container
-  const deed = document.createElement('div');
-  deed.className = 'prop-deed-box';
-
-  if (property.group && property.type === 'property') {
-    deed.innerHTML = `
-      <div class="prop-deed-header" style="background:${color}">Title Deed</div>
-      <div class="prop-deed-title">${property.name}</div>
-      <div class="prop-deed-rent-table">
-        <div class="prop-deed-row ${owner && (gameState.ownedProperties[property.position]?.houses === 0) ? 'active-rent' : ''}">
-          <span>Rent (Base)</span><span>$${property.rent[0]}</span>
-        </div>
-        <div class="prop-deed-row ${owner && (gameState.ownedProperties[property.position]?.houses === 1) ? 'active-rent' : ''}">
-          <span>With 1 House</span><span>$${property.rent[1]}</span>
-        </div>
-        <div class="prop-deed-row ${owner && (gameState.ownedProperties[property.position]?.houses === 2) ? 'active-rent' : ''}">
-          <span>With 2 Houses</span><span>$${property.rent[2]}</span>
-        </div>
-        <div class="prop-deed-row ${owner && (gameState.ownedProperties[property.position]?.houses === 3) ? 'active-rent' : ''}">
-          <span>With 3 Houses</span><span>$${property.rent[3]}</span>
-        </div>
-        <div class="prop-deed-row ${owner && (gameState.ownedProperties[property.position]?.houses === 4) ? 'active-rent' : ''}">
-          <span>With 4 Houses</span><span>$${property.rent[4]}</span>
-        </div>
-        <div class="prop-deed-row ${owner && (gameState.ownedProperties[property.position]?.houses === 5) ? 'active-rent' : ''}">
-          <span>With Hotel</span><span>$${property.rent[5]}</span>
-        </div>
-      </div>
-      <div class="prop-deed-footer">
-        Houses cost $${property.houseCost} each.<br/>
-        Hotels cost $${property.houseCost} plus 4 houses.
+  if (price) {
+    body.innerHTML = `
+      <div class="prop-summary">
+        <span>Price <strong>$${price}</strong></span>
+        <span>Your cash <strong>$${currentPlayer.money.toLocaleString()}</strong></span>
       </div>
     `;
-  } else if (property.type === 'railroad') {
-    deed.innerHTML = `
-      <div class="prop-deed-header" style="background:#222;color:#fff;">Railroad</div>
-      <div class="prop-deed-title" style="margin-top:10px;">${property.name}</div>
-      <div style="font-size:32px;margin:8px 0;">🚂</div>
-      <div class="prop-deed-rent-table" style="margin-top:10px;">
-        <div class="prop-deed-row"><span>Rent (1 owned)</span><span>$25</span></div>
-        <div class="prop-deed-row"><span>If 2 owned</span><span>$50</span></div>
-        <div class="prop-deed-row"><span>If 3 owned</span><span>$100</span></div>
-        <div class="prop-deed-row"><span>If 4 owned</span><span>$200</span></div>
-      </div>
-    `;
-  } else if (property.type === 'utility') {
-    deed.innerHTML = `
-      <div class="prop-deed-header" style="background:#555;color:#fff;">Utility</div>
-      <div class="prop-deed-title" style="margin-top:10px;">${property.name}</div>
-      <div style="font-size:32px;margin:8px 0;">⚡</div>
-      <div class="prop-deed-rent-table" style="margin-top:10px;font-size:11px;line-height:1.4;">
-        If one Utility is owned, rent is 4 times amount shown on dice.<br/>
-        If both Utilities are owned, rent is 10 times amount shown on dice.
-      </div>
-    `;
-  } else {
-    // Non-purchasable tile
-    deed.innerHTML = `
-      <div class="prop-deed-header" style="background:#111;color:#fff;">Special Space</div>
-      <div class="prop-deed-title" style="margin:20px 0;">${property.name}</div>
-      <div style="font-size:40px;margin-bottom:20px;">
-        ${property.type === 'go' ? '💰' : property.type === 'jail' ? '🔒' : property.type === 'parking' ? '🅿️' : property.type === 'gotojail' ? '👮' : '❓'}
-      </div>
-    `;
+    const deed = document.createElement('div');
+    deed.className = 'prop-deed-box';
+    deed.setAttribute('role', 'group');
+    deed.setAttribute('aria-label', 'Rent');
+    const row = (label, amount, selected) => {
+      const active = owner && !isMortgaged && selected;
+      return `<div class="prop-deed-row${active ? ' active-rent' : ''}">
+        <span>${label}${active ? ' <small>Current</small>' : ''}</span><strong>${amount}</strong>
+      </div>`;
+    };
+    let note;
+    if (type === 'utility') {
+      deed.innerHTML = row('One utility', '4 × dice total', groupCount === 1)
+        + row('Both utilities', '10 × dice total', groupCount === 2);
+      note = 'On a roll of 7, rent is $28 for one utility or $70 for both.';
+    } else if (type === 'railroad') {
+      deed.innerHTML = rent.map((amount, i) =>
+        row(i ? `${i + 1} railroads` : 'One railroad', `$${amount}`, groupCount === i + 1)
+      ).join('');
+      note = 'Rent doubles for each additional unmortgaged railroad.';
+    } else {
+      const fullSet = groupCount === property.groupSize;
+      deed.innerHTML = row('Base rent', `$${rent[0]}`, !houses && !fullSet)
+        + row('Full color set', `$${rent[0] * 2}`, !houses && fullSet)
+        + rent.slice(1).map((amount, i) =>
+          row(i === 4 ? 'Hotel' : i ? `${i + 1} houses` : '1 house', `$${amount}`, houses === i + 1)
+        ).join('');
+      note = `Each house costs $${property.houseCost}. Upgrade 4 houses to a hotel for another $${property.houseCost}.`;
+    }
+    body.appendChild(deed);
+    const footer = document.createElement('div');
+    footer.className = 'prop-deed-footer';
+    footer.textContent = note;
+    body.appendChild(footer);
   }
-  body.appendChild(deed);
-
-  // Balance Bar
-  const balanceBar = document.createElement('div');
-  balanceBar.style.cssText = 'width: 100%; display: flex; justify-content: space-between; align-items: center; background: rgba(255, 255, 255, 0.05); padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.07); margin-bottom: 14px; font-size: 13px; font-weight: 500;';
-  balanceBar.innerHTML = `
-    <span style="color: rgba(255,255,255,0.6);">Your Balance:</span>
-    <span style="color: #22c55e; font-weight: 750;">$${(currentPlayer?.money ?? 0).toLocaleString()}</span>
-  `;
-  body.insertBefore(balanceBar, deed);
-
-  // Owner Info
   if (owner) {
     const ownerCard = document.createElement('div');
     ownerCard.className = 'prop-owner-info';
-    const initial = owner.name ? owner.name.charAt(0).toUpperCase() : '?';
-    ownerCard.innerHTML = `
-      <div class="prop-owner-avatar" style="background:${owner.color || '#888'}">${initial}</div>
-      <div>
-        Owned by <span class="prop-owner-name" style="color:${owner.color || '#fff'}">${owner.name}</span>
-        ${gameState.mortgagedProperties?.includes(property.position) ? ' <span style="color:#ef4444;font-weight:700;">(MORTGAGED)</span>' : ''}
-      </div>
-    `;
+    ownerCard.textContent = 'Owned by ';
+    const name = document.createElement('strong');
+    name.textContent = owner.id === currentPlayer.id ? 'you' : owner.name;
+    ownerCard.append(name);
+    if (isMortgaged) ownerCard.append(' · Mortgaged · No rent');
     body.appendChild(ownerCard);
   }
 
   // Action Buttons
   const socket = getSocket();
-  const isMyTurn = gameState.currentTurnPlayerId === currentPlayer.id;
   const isOwner = owner && owner.id === currentPlayer.id;
   if (isBuyDecision && socket) {
     const actions = document.createElement('div');
@@ -435,7 +241,7 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
 
     if (currentPlayer.money < property.price) {
       const warningMsg = document.createElement('div');
-      warningMsg.style.cssText = 'width: 100%; padding: 10px; background: rgba(255, 89, 100, 0.1); border: 1.5px solid rgba(255, 89, 100, 0.35); border-radius: 8px; color: #ff8585; font-size: 11px; text-align: center; margin-bottom: 12px; font-weight: 600; line-height: 1.4; width: 100%;';
+      warningMsg.className = 'prop-warning';
       warningMsg.textContent = `Need $${(property.price - currentPlayer.money).toLocaleString()} more to buy.`;
       body.appendChild(warningMsg);
     }
@@ -447,11 +253,9 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
     const actions = document.createElement('div');
     actions.className = 'prop-actions';
 
-    const isMortgaged = gameState.mortgagedProperties?.includes(property.position);
 
     // House build actions (only properties)
     if (property.type === 'property') {
-      const houses = gameState.ownedProperties[property.position]?.houses || 0;
       const buildBtn = document.createElement('button');
       buildBtn.className = 'prop-btn prop-btn-primary';
       const buildState = canBuildOnProperty(gameState, currentPlayer, property);
@@ -468,7 +272,7 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
       const sellBtn = document.createElement('button');
       sellBtn.className = 'prop-btn prop-btn-danger';
       const sellState = canSellBuildingOnProperty(gameState, currentPlayer, property);
-      sellBtn.textContent = 'Sell';
+      sellBtn.textContent = houses === 5 ? 'Sell hotel' : 'Sell house';
       sellBtn.disabled = !sellState.allowed;
       sellBtn.title = sellState.reason || 'Sell building';
       sellBtn.addEventListener('click', () => {
@@ -521,6 +325,7 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
   card.appendChild(body);
   overlay.appendChild(card);
   document.body.appendChild(overlay);
+  overlay.showModal();
 
   const placeCard = () => {
     const anchorRect = options.anchorEl?.getBoundingClientRect?.();
@@ -537,9 +342,10 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
     card.setAttribute('data-placement', pos.placement);
   };
   placeCard();
-  requestAnimationFrame(placeCard);
+  resizeHandler = placeCard;
+  window.addEventListener('resize', resizeHandler);
   card.setAttribute('tabindex', '-1');
   card.focus({ preventScroll: true });
 
-  requestAnimationFrame(() => overlay.classList.add('visible'));
+
 }

@@ -3,11 +3,14 @@ const http = require('http');
 const path = require('path');
 const { Server } = require('socket.io');
 const { GameEngine } = require('./gameEngine');
+const { practiceStep, answerPracticeTrade } = require('./practice');
 const { RollRequestGate } = require('./rollPolicy');
 const {
   assignReconnectToken,
   canReconnect,
   getAvailablePlayerAvatar,
+  getPublicRoomSummaries,
+  roomSettings,
   kickPlayerFromRoom,
   removePlayerFromRoom,
   updatePlayerAvatar,
@@ -15,7 +18,7 @@ const {
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: '*', methods: ['GET', 'POST'] } });
+const io = new Server(server, { path: '/api/socket', addTrailingSlash: false, serveClient: false, transports: ['websocket'] });
 
 // ---------------------------------------------------------------------------
 // Constants & State
@@ -28,7 +31,6 @@ const voteKickTimers = new Map();
 const lobbyDisconnectTimers = new Map(); // roomCode_playerId -> timeoutId
 const gameDisconnectTimers = new Map(); // roomCode_playerId -> timeoutId
 const rollRequestGate = new RollRequestGate();
-const MAX_PLAYERS = 5;
 const TURN_TIMEOUT = 90000;
 const playerColors = ['#3b82f6', '#f97316', '#22c55e', '#ec4899', '#eab308', '#06b6d4'];
 
@@ -91,7 +93,8 @@ function startTurnTimer(roomCode) {
   clearTurnTimer(roomCode);
 
   const room = rooms.get(roomCode);
-  if (!room || !room.engine) return;
+  if (!room || !room.engine || room.engine.gameOver) return;
+  schedulePractice(room);
 
   const turnTimerSetting = room.settings?.turnTimer !== undefined ? Number(room.settings.turnTimer) : 90;
 
@@ -109,10 +112,18 @@ function startTurnTimer(roomCode) {
     if (!currentRoom || !currentRoom.engine) return;
 
     const engine = currentRoom.engine;
-    const state = engine.getState();
-    const currentPlayer = state.players[state.currentPlayerId];
-
-    if (!currentPlayer || currentPlayer.bankrupt) return;
+    if (engine.gameOver) return;
+    if (![...engine.players.values()].some(p => !p.isBankrupt && p.isConnected)) {
+      clearTurnTimer(roomCode);
+      return;
+    }
+    if (engine.auction) {
+      startTurnTimer(roomCode);
+      io.to(roomCode).emit('game-state-update', { gameState: engine.getState() });
+      return;
+    }
+    const currentPlayer = engine.getCurrentPlayer();
+    if (!currentPlayer || currentPlayer.isBankrupt) return;
 
     // Track missed turns
     if (typeof currentPlayer.missedTurns !== 'number') {
@@ -120,9 +131,15 @@ function startTurnTimer(roomCode) {
     }
     currentPlayer.missedTurns++;
 
+    const debt = engine.pendingAction?.type === 'must-liquidate' ? engine.pendingAction : null;
+    if (debt && currentPlayer.missedTurns < 2) {
+      startTurnTimer(roomCode);
+      io.to(roomCode).emit('game-state-update', { gameState: engine.getState() });
+      return;
+    }
     if (currentPlayer.missedTurns >= 2) {
       // Bankrupt the player after 2 consecutive missed turns
-      engine.bankruptPlayer(currentPlayer.id);
+      engine.bankruptPlayer(currentPlayer.id, debt?.creditorId ?? null);
       cancelPendingTradesForPlayer(currentRoom, currentPlayer.id, io);
       io.to(roomCode).emit('player-bankrupt', {
         playerId: currentPlayer.id,
@@ -143,7 +160,9 @@ function startTurnTimer(roomCode) {
     }
 
     // End the current turn and move on
+    engine.doublesCount = 0;
     engine.endTurn();
+    startTurnTimer(roomCode);
     const newState = engine.getState();
 
     io.to(roomCode).emit('turn-changed', { gameState: newState });
@@ -158,8 +177,6 @@ function startTurnTimer(roomCode) {
       return;
     }
 
-    // Restart the timer for the new player's turn
-    startTurnTimer(roomCode);
   }, timeoutMs);
 
   turnTimers.set(roomCode, timer);
@@ -205,6 +222,7 @@ function scheduleAuctionTimer(roomCode) {
 
   const room = rooms.get(roomCode);
   if (!room || !room.engine || !room.engine.auction) return;
+  schedulePractice(room);
 
   const delay = Math.max(0, room.engine.auction.endsAt - Date.now());
   const timer = setTimeout(() => {
@@ -212,6 +230,7 @@ function scheduleAuctionTimer(roomCode) {
     if (!activeRoom || !activeRoom.engine || !activeRoom.engine.auction) return;
 
     const result = activeRoom.engine.resolveAuctionByTimeout();
+    schedulePractice(activeRoom);
     auctionTimers.delete(roomCode);
 
     io.to(roomCode).emit('auction-ended', {
@@ -331,12 +350,118 @@ app.get('*', (req, res) => {
 // ---------------------------------------------------------------------------
 // Socket.IO Connection Handler
 // ---------------------------------------------------------------------------
+function schedulePractice(room, delay = 1000) {
+  const { engine, botId, code } = room;
+  if (!botId) return;
+  clearTimeout(room.botTimer);
+  if (engine.gameOver || (!engine.auction && engine.getCurrentPlayer().id !== botId)) return;
+  room.botTimer = setTimeout(() => {
+    if (rooms.get(code) !== room || !engine.players.get(room.players[0].id)?.isConnected) return;
+    const step = practiceStep(engine, botId);
+    if (!step) return;
+    const [event, payload] = step;
+    if (engine.gameOver) clearTurnTimer(code);
+    else if (engine.auction) scheduleAuctionTimer(code);
+    else if (event === 'turn-changed') startTurnTimer(code);
+    else schedulePractice(room, event === 'dice-rolled' ? 2850 : 1000);
+    const gameState = engine.getState();
+    io.to(code).emit(event, { ...payload, gameState });
+    if (engine.gameOver) io.to(code).emit('game:over', { winner: engine.winner, gameState });
+  }, delay);
+}
+
+function startGame(room) {
+  const { code: roomCode, settings } = room;
+  const participants = [...room.players];
+  // A practice opponent has no socket, host privileges or reconnect credentials.
+  if (room.botId) participants.push({
+    id: room.botId, isBot: true, name: 'Pip (bot)', color: nextPlayerColor(room),
+    avatar: getAvailablePlayerAvatar(room, '👾'),
+  });
+  const engine = new GameEngine(roomCode, participants, settings);
+  room.engine = engine;
+  room.gameStarted = true;
+
+  engine.gameStarted = true;
+  startTurnTimer(roomCode);
+  const gameState = engine.getState();
+  room.players.forEach((player) => {
+    io.to(player.socketId).emit('game-started', {
+      roomCode,
+      gameState,
+      reconnectToken: assignReconnectToken(room, player.id),
+    });
+  });
+}
+
+function updatePublicCountdown(room) {
+  if (room.visibility !== 'public' || room.gameStarted) return;
+  if (room.players.filter(p => p.connected).length < 2) {
+    clearTimeout(room.startTimer);
+    room.startsAt = null;
+  } else if (!room.startsAt) {
+    room.startsAt = Date.now() + 15000;
+    room.startTimer = setTimeout(() => {
+      room.startsAt = null;
+      for (const player of [...room.players]) {
+        if (!player.connected) removePlayerFromRoom(room, player.id);
+      }
+      if (room.players.length >= 2 && !room.gameStarted) startGame(room);
+    }, 15000);
+  }
+  io.to(room.code).emit('public-countdown', { startsAt: room.startsAt });
+}
+
+const requiresObject = new Set([
+  'quick-play', 'create-room', 'join-room', 'change-avatar', 'kick-player', 'vote-kick',
+  'update-lobby-settings', 'place-bid', 'build-house', 'sell-house', 'mortgage-property',
+  'unmortgage-property', 'propose-trade', 'respond-trade', 'auction-bid', 'send-chat'
+]);
+
 io.on('connection', (socket) => {
+  socket.use(([event, data], next) => {
+    if (requiresObject.has(event) || (data !== undefined && ['start-game', 'roll-dice'].includes(event))) {
+      if (!data || typeof data !== 'object' || Array.isArray(data)
+          || (data.settings !== undefined && (!data.settings || typeof data.settings !== 'object' || Array.isArray(data.settings)))) {
+        return socket.emit('error', { message: 'Invalid request.' });
+      }
+    }
+    if (['create-room', 'quick-play', 'join-room'].includes(event)) {
+      const name = data.username || data.playerName || 'Player';
+      if (typeof name !== 'string' || /[<>]/.test(name)
+          || (data.playerId !== undefined && (typeof data.playerId !== 'string'
+            || !/^[a-zA-Z0-9_-]{1,128}$/.test(data.playerId) || data.playerId in Object.prototype))) {
+        return socket.emit('error', { message: 'Invalid player name or ID.' });
+      }
+    }
+    next();
+  });
+  socket.on('list-public-rooms', (ack) => {
+    if (typeof ack === 'function') ack(getPublicRoomSummaries(rooms).map(
+      ({ code, playerCount, maxPlayers }) => ({ code, count: playerCount, capacity: maxPlayers })
+    ));
+  });
+
+  socket.on('quick-play', (data = {}) => {
+    const name = playerName(data).toLowerCase();
+    const match = getPublicRoomSummaries(rooms).find(({ code }) =>
+      !rooms.get(code).players.some(p => p.id === data.playerId || p.username.toLowerCase() === name));
+    if (match) joinRoom({ ...data, code: match.code });
+    else createRoom({ ...data, visibility: 'public' });
+  });
+
+  function playerName(data) {
+    return String(data?.username || data?.playerName || 'Player').trim().slice(0, 32) || 'Player';
+  }
+
   // -----------------------------------------------------------------------
   // 1. create-room
   // -----------------------------------------------------------------------
-  socket.on('create-room', (data) => {
-    const username = (data.username || data.playerName || 'Player').trim();
+  socket.on('create-room', createRoom);
+  function createRoom(data = {}) {
+    if (playerSocketMap.has(socket.id)) return socket.emit('error', { message: 'Leave your current room first.' });
+    const isPublic = data.visibility === 'public';
+    const username = playerName(data);
     const avatar = data.avatar || data.playerEmoji || '🚗';
     const playerId = data.playerId || socket.id;
     const roomCode = generateRoomCode();
@@ -356,7 +481,9 @@ io.on('connection', (socket) => {
       players: [player],
       gameStarted: false,
       engine: null,
-      settings: data.settings || {},
+      visibility: isPublic ? 'public' : 'private',
+      startsAt: null,
+      settings: roomSettings(data.settings, isPublic),
       kickedPlayerIds: new Set(),
       reconnectTokens: new Map(),
       voteKicks: new Map(),
@@ -371,19 +498,28 @@ io.on('connection', (socket) => {
       roomCode,
       player,
       players: [player],
+      settings: room.settings,
+      visibility: room.visibility,
+      startsAt: room.startsAt,
       reconnectToken,
     });
-  });
+    updatePublicCountdown(room);
+  }
 
   // -----------------------------------------------------------------------
   // 2. join-room
   // -----------------------------------------------------------------------
-  socket.on('join-room', (data) => {
+  socket.on('join-room', joinRoom);
+  function joinRoom(data = {}) {
     const code = data.code || data.roomCode;
-    const username = (data.username || data.playerName || 'Player').trim();
+    const username = playerName(data);
     const avatar = data.avatar || data.playerEmoji || '🚗';
     const playerId = data.playerId || socket.id;
     const reconnectToken = data.reconnectToken || null;
+    const current = playerSocketMap.get(socket.id);
+    if (current && (current.roomCode !== code || current.playerId !== playerId)) {
+      return socket.emit('error', { message: 'Leave your current room first.' });
+    }
 
     const room = rooms.get(code);
 
@@ -405,6 +541,12 @@ io.on('connection', (socket) => {
           return;
         }
 
+        // Mounting the board on the lobby socket only needs a fresh snapshot.
+        if (current) {
+          socket.emit('game-state-update', { gameState: room.engine.getState() });
+          return;
+        }
+
         // Clear game disconnect timer
         const timerKey = `${code}_${playerId}`;
         if (gameDisconnectTimers.has(timerKey)) {
@@ -418,6 +560,8 @@ io.on('connection', (socket) => {
 
         const playerObj = room.players.find((p) => p.id === playerId);
         if (playerObj) {
+          playerSocketMap.delete(playerObj.socketId);
+          io.sockets.sockets.get(playerObj.socketId)?.leave(code);
           playerObj.socketId = socket.id;
           playerObj.connected = true;
         }
@@ -428,9 +572,15 @@ io.on('connection', (socket) => {
         }
 
         room.engine.handleReconnect(playerId);
+        schedulePractice(room);
+        if (!turnTimers.has(code)) startTurnTimer(code);
         const nextReconnectToken = assignReconnectToken(room, playerId);
 
+        updatePublicCountdown(room);
         socket.emit('room-joined', {
+          settings: room.settings,
+          visibility: room.visibility,
+          startsAt: room.startsAt,
           roomCode: code,
           player: playerObj || { id: playerId, username, avatar },
           players: room.players,
@@ -462,13 +612,21 @@ io.on('connection', (socket) => {
         clearTimeout(lobbyDisconnectTimers.get(timerKey));
         lobbyDisconnectTimers.delete(timerKey);
       }
+      if (existingPlayer.socketId !== socket.id) {
+        playerSocketMap.delete(existingPlayer.socketId);
+        io.sockets.sockets.get(existingPlayer.socketId)?.leave(code);
+      }
       existingPlayer.socketId = socket.id;
       existingPlayer.connected = true;
 
       playerSocketMap.set(socket.id, { roomCode: code, playerId });
       socket.join(code);
 
+      updatePublicCountdown(room);
       socket.emit('room-joined', {
+        settings: room.settings,
+        visibility: room.visibility,
+        startsAt: room.startsAt,
         roomCode: code,
         player: existingPlayer,
         players: room.players,
@@ -484,7 +642,7 @@ io.on('connection', (socket) => {
     }
 
     // 3. New player join checks
-    if (room.players.length >= MAX_PLAYERS) {
+    if (room.players.length >= room.settings.maxPlayers) {
       socket.emit('error', { message: 'Room is full.' });
       return;
     }
@@ -508,7 +666,11 @@ io.on('connection', (socket) => {
     playerSocketMap.set(socket.id, { roomCode: code, playerId });
     socket.join(code);
 
+    updatePublicCountdown(room);
     socket.emit('room-joined', {
+      settings: room.settings,
+      visibility: room.visibility,
+      startsAt: room.startsAt,
       roomCode: code,
       player,
       players: room.players,
@@ -519,7 +681,7 @@ io.on('connection', (socket) => {
       player,
       players: room.players,
     });
-  });
+  }
 
   // -----------------------------------------------------------------------
   // change-avatar
@@ -561,7 +723,7 @@ io.on('connection', (socket) => {
 
     const hostPlayer = room.players.find((p) => p.isHost);
     const mapping = playerSocketMap.get(socket.id);
-    if (!hostPlayer || !mapping || hostPlayer.id !== mapping.playerId) {
+    if (room.visibility === 'public' || !hostPlayer || !mapping || mapping.roomCode !== code || hostPlayer.id !== mapping.playerId) {
       socket.emit('error', { message: 'Only the host can kick players.' });
       return;
     }
@@ -778,14 +940,14 @@ io.on('connection', (socket) => {
 
     const hostPlayer = room.players.find((p) => p.isHost);
     const mapping = playerSocketMap.get(socket.id);
-    if (!hostPlayer || !mapping || hostPlayer.id !== mapping.playerId) {
-      return;
-    }
-
-    room.settings = settings;
-    
-    // Broadcast settings to all other players in lobby
-    socket.to(code).emit('lobby-settings-updated', { settings });
+    if (!hostPlayer || !mapping || mapping.roomCode !== code || hostPlayer.id !== mapping.playerId || room.gameStarted) return;
+    // Keep matchmaking rules fixed once another player has joined.
+    if (room.visibility === 'public' && room.players.length > 1) return;
+    const isPublic = room.players.length === 1 && settings.privateRoom === false;
+    room.visibility = isPublic ? 'public' : 'private';
+    room.settings = roomSettings(settings, isPublic, room.players.length);
+    io.to(code).emit('lobby-settings-updated', { settings: room.settings, visibility: room.visibility });
+    updatePublicCountdown(room);
   });
 
   // -----------------------------------------------------------------------
@@ -802,30 +964,26 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // Retrieve custom starting settings
-    const settings = data?.settings || room.settings || {};
-    room.settings = settings;
+    if (room.gameStarted || room.visibility === 'public') return;
+    const settings = room.settings;
 
-    const minPlayers = settings.soloMode ? 1 : 2;
+    const practice = data?.practiceOpponent === true;
+    if (practice && room.players.length !== 1) {
+      return socket.emit('error', { message: 'Bot practice requires an empty private room.' });
+    }
+    const minPlayers = settings.soloMode || practice ? 1 : 2;
+    if (room.players.some(p => !p.connected)) {
+      socket.emit('error', { message: 'Waiting for a player to reconnect. Try again in a few seconds.' });
+      return;
+    }
     if (room.players.length < minPlayers) {
       socket.emit('error', { message: `Need at least ${minPlayers} player(s) to start.` });
       return;
     }
 
-    const engine = new GameEngine(roomCode, room.players, settings);
-    room.engine = engine;
-    room.gameStarted = true;
-
-    const gameState = engine.getState();
-    room.players.forEach((player) => {
-      io.to(player.socketId).emit('game-started', {
-        roomCode,
-        gameState,
-        reconnectToken: assignReconnectToken(room, player.id),
-      });
-    });
-
-    startTurnTimer(roomCode);
+    if (practice) room.botId = require('node:crypto').randomUUID();
+    if (room.players.length > 1 || practice) settings.soloMode = false;
+    startGame(room);
   });
 
   // -----------------------------------------------------------------------
@@ -906,25 +1064,17 @@ io.on('connection', (socket) => {
     }
 
     const state = engine.getState();
-    console.log('--- SERVER DEBUG --- buy-property event received');
-    console.log('Socket ID:', socket.id);
-    console.log('Player ID from context:', playerId);
-    console.log('Pending Action:', state.pendingAction);
-    if (!state.pendingAction || state.pendingAction.type !== 'buy-decision') {
-      console.log('Error: No pending buy action!');
+    if (state.gameOver || state.currentPlayerId !== playerId || state.pendingAction?.playerId !== playerId || state.pendingAction.type !== 'buy-decision') {
       socket.emit('error', { message: 'No pending buy action.' });
       return;
     }
 
     const result = engine.buyProperty(playerId, state.pendingAction.position);
-    console.log('Engine buyProperty result:', result);
     if (result.error) {
-      console.log('Purchase Error:', result.error);
       socket.emit('error', { message: result.error });
       return;
     }
 
-    console.log('Purchase Success! Emitting property-bought event');
     io.to(roomCode).emit('property-bought', {
       playerId,
       result,
@@ -946,7 +1096,7 @@ io.on('connection', (socket) => {
     }
 
     const state = engine.getState();
-    if (!state.pendingAction || state.pendingAction.type !== 'buy-decision') {
+    if (state.gameOver || state.currentPlayerId !== playerId || state.pendingAction?.playerId !== playerId || state.pendingAction.type !== 'buy-decision') {
       socket.emit('error', { message: 'No pending buy action.' });
       return;
     }
@@ -1010,6 +1160,7 @@ io.on('connection', (socket) => {
 
     if (result.result === 'sold' || result.result === 'no-buyer') {
       clearAuctionTimer(roomCode);
+      schedulePractice(ctx.room);
       io.to(roomCode).emit('auction-ended', {
         result,
         gameState: engine.getState(),
@@ -1145,12 +1296,22 @@ io.on('connection', (socket) => {
       return;
     }
 
+    if (!engine.players.get(toPlayerId)?.isConnected) {
+      socket.emit('error', { message: 'That player is offline.' });
+      return;
+    }
     const result = engine.proposeTrade(playerId, toPlayerId, offer, request);
     if (result.error) {
       socket.emit('error', { message: result.error });
       return;
     }
 
+    if (room.botId && toPlayerId === room.botId) {
+      socket.emit('trade-sent', { trade: result.trade, gameState: engine.getState() });
+      const response = answerPracticeTrade(engine, result.trade);
+      io.to(roomCode).emit('trade-resolved', { ...response, gameState: engine.getState() });
+      return;
+    }
     // Send to the target player's current socket ID
     const targetPlayer = room.players.find((p) => p.id === toPlayerId);
     const targetSocketId = targetPlayer ? targetPlayer.socketId : toPlayerId;
@@ -1216,52 +1377,40 @@ io.on('connection', (socket) => {
   // 15. end-turn
   // -----------------------------------------------------------------------
   socket.on('end-turn', () => {
-    console.log('--- SERVER DEBUG --- end-turn received');
     const ctx = getContext(socket);
     if (!ctx) {
-      console.log('--- SERVER DEBUG --- end-turn: no context');
       return;
     }
     const { engine, roomCode, playerId } = ctx;
-    console.log(`--- SERVER DEBUG --- end-turn: roomCode=${roomCode}, playerId=${playerId}`);
 
     if (!engine) {
-      console.log('--- SERVER DEBUG --- end-turn: no engine');
       socket.emit('error', { message: 'Game has not started.' });
       return;
     }
 
     const state = engine.getState();
     const currentPlayer = state.players[state.currentPlayerId];
-    console.log(`--- SERVER DEBUG --- end-turn: currentPlayerId=${state.currentPlayerId}, turnPhase=${state.turnPhase}`);
 
     if (currentPlayer.id !== playerId) {
-      console.log(`--- SERVER DEBUG --- end-turn: not turn owner (currentPlayer.id=${currentPlayer.id}, playerId=${playerId})`);
       socket.emit('error', { message: 'It is not your turn.' });
       return;
     }
     if (state.turnPhase !== 'end-turn') {
-      console.log(`--- SERVER DEBUG --- end-turn: turnPhase is not end-turn (turnPhase=${state.turnPhase})`);
       socket.emit('error', { message: 'You cannot end your turn right now.' });
       return;
     }
 
-    // Reset missed turns on intentional action
-    if (typeof currentPlayer.missedTurns === 'number') {
-      currentPlayer.missedTurns = 0;
-    }
+    engine.getCurrentPlayer().missedTurns = 0;
+    rollRequestGate.finishTurn(roomCode, playerId);
 
-    console.log('--- SERVER DEBUG --- calling engine.endTurn()');
     engine.endTurn();
     resetTurnTimer(roomCode);
 
     const newState = engine.getState();
-    console.log(`--- SERVER DEBUG --- end-turn finished: newState.gameOver=${newState.gameOver}`);
     io.to(roomCode).emit('turn-changed', { gameState: newState });
 
     // Check game over
     if (newState.gameOver) {
-      console.log('--- SERVER DEBUG --- game over detected, emitting game:over');
       clearTurnTimer(roomCode);
       io.to(roomCode).emit('game:over', {
         winner: newState.winner,
@@ -1341,6 +1490,10 @@ io.on('connection', (socket) => {
       return;
     }
 
+    if (!room.players.some(player => player.id === playerId && player.socketId === socket.id)) {
+      playerSocketMap.delete(socket.id);
+      return;
+    }
     if (room.gameStarted && room.engine) {
       // Handle in-game disconnection
       const engine = room.engine;
@@ -1365,8 +1518,15 @@ io.on('connection', (socket) => {
       }
 
       const disconnectTimeout = setTimeout(() => {
-        handleGameDisconnectTimeout(roomCode, playerId);
         gameDisconnectTimers.delete(timerKey);
+        handleGameDisconnectTimeout(roomCode, playerId);
+        if (rooms.get(roomCode) === room && room.players.every(p =>
+          !engine.players.get(p.id)?.isConnected && !gameDisconnectTimers.has(roomCode + '_' + p.id))) {
+          clearTurnTimer(roomCode);
+          clearAuctionTimer(roomCode);
+          for (const player of room.players) rollRequestGate.clear(roomCode, player.id);
+          rooms.delete(roomCode);
+        }
       }, 60000);
       gameDisconnectTimers.set(timerKey, disconnectTimeout);
 
@@ -1397,6 +1557,7 @@ io.on('connection', (socket) => {
       if (playerIndex !== -1) {
         const player = room.players[playerIndex];
         player.connected = false;
+        updatePublicCountdown(room);
 
         io.to(roomCode).emit('player-status-changed', {
           playerId,
@@ -1416,6 +1577,7 @@ io.on('connection', (socket) => {
           const idx = currentRoom.players.findIndex((p) => p.id === playerId);
           if (idx !== -1 && !currentRoom.players[idx].connected) {
             const result = removePlayerFromRoom(currentRoom, playerId);
+            updatePublicCountdown(currentRoom);
 
             io.to(roomCode).emit('player-left', {
               playerId,
@@ -1491,6 +1653,7 @@ io.on('connection', (socket) => {
     }
     if (result.result === 'sold' || result.result === 'no-buyer') {
       clearAuctionTimer(ctx.roomCode);
+      schedulePractice(ctx.room);
       io.to(ctx.roomCode).emit('auction-ended', {
         result,
         gameState: ctx.engine.getGameState()
@@ -1619,6 +1782,6 @@ io.on('connection', (socket) => {
 // Server Start
 // ---------------------------------------------------------------------------
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Monopoly server running on port ${PORT}`));
+if (!process.env.VERCEL) server.listen(PORT, () => console.log(`MonoTrade server running on port ${PORT}`));
 
 module.exports = { app, server, io };

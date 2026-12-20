@@ -1,0 +1,54 @@
+/* Pale enamel center with group-colored edges keeps the silhouette readable. */
+body.game-active .game-board-area .board-tile[data-type="property"] .tile-icon {
+  background: linear-gradient(90deg, var(--group-color) 15%, transparent 15% 85%, var(--group-color) 85%),
+    color-mix(in srgb, var(--group-color) 22%, white);
+}
+
+body.game-active .game-board-area .board-tile[data-type] .tile-icon .tile-art {
+  width: 100%;
+  height: 100%;
+  filter: none;
+}
+body.game-active .game-board-area .board-tile:not([data-type="property"]) .tile-icon {
+  width: 75%;
+}
+body.game-active .game-board-area .board-tile.corner .tile-icon {
+  height: min(6cqmin, 75%);
+}
+body.game-active .game-board-area .board-tile:is([data-type="chance"],[data-type="community-chest"],[data-type="tax"]) .tile-icon {
+  height: min(5.3cqmin, 70%);
+}
+
+/* The landmark faces the board interior. Prices face the outside edge. */
+body.game-active .game-board-area .board-tile[data-edge="top"]:has(.tile-price) .tile-content {
+  flex-direction: column-reverse;
+}
+body.game-active .game-board-area .board-tile:is([data-edge="left"],[data-edge="right"]):has(.tile-price) .tile-content {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto;
+  align-content: center;
+  justify-items: center;
+  gap: .45cqmin 0;
+}
+body.game-active .game-board-area .board-tile:is([data-edge="left"],[data-edge="right"]) .tile-name {
+  grid-row: 1;
+  grid-column: 1 / -1;
+}
+body.game-active .game-board-area .board-tile[data-edge="left"]:has(.tile-price) .tile-icon { order: 1 }
+body.game-active .game-board-area .board-tile:is([data-edge="left"],[data-edge="right"]):has(.tile-price) .tile-icon {
+  width: 95%;
+  height: min(4cqmin, 34px);
+  background: color-mix(in srgb, var(--group-color, #bedbe4) 24%, white);
+  border-bottom: max(2px, .5cqmin) solid var(--group-color, transparent);
+}
+@container (max-width: 530px) or (max-height: 530px) {
+  body.game-active .game-board-area .board-tile:is([data-edge="left"],[data-edge="right"]):has(.tile-price) .tile-content {
+    display: flex;
+  }
+  body.game-active .game-board-area .board-tile[data-edge="left"]:has(.tile-price) .tile-icon { order: 0 }
+}
+body.game-active .game-board-area .board-tile .tile-owner-glow.owned {
+  border: clamp(2px, .4cqmin, 4px) solid var(--owner-color);
+  border-radius: inherit;
+}

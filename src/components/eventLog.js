@@ -243,11 +243,12 @@ export function addEvent(text, type = 'info') {
     entries[0].remove();
   }
 
-  // Detailed event history belongs in the Event Log tab, not under the dice.
   const centerEventEl = document.getElementById('board-center-recent-event');
   if (centerEventEl) {
-    centerEventEl.textContent = '';
-    centerEventEl.removeAttribute('style');
+    const row = document.createElement('div');
+    row.append(icon.firstElementChild.cloneNode(true), txt.cloneNode(true));
+    centerEventEl.prepend(row);
+    if (centerEventEl.childElementCount > 4) centerEventEl.lastElementChild.remove();
   }
 }
 

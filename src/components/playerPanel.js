@@ -20,32 +20,6 @@ const AVATAR_TYPES = {
 
 function getGameAvatarBadgeSVG(avatarStr, color = '#7c6ff7') {
   return getTokenSvg(avatarStr, color, { label: `${getTokenType(avatarStr)} token` });
-  const type = AVATAR_TYPES[avatarStr] || avatarStr || 'rocket';
-  const iconPaths = {
-    rocket: `<circle cx="12" cy="7.5" r="2.8"/><path d="M8.2 19c.7-4 2-6.1 3.8-6.1s3.1 2.1 3.8 6.1"/><path d="M7.4 19.4h9.2"/>`,
-    ufo: `<path d="M5 12.5c1.8-3 12.2-3 14 0"/><path d="M4 13.5c1.2 2 14.8 2 16 0"/><path d="M8 15.5h.01M12 16h.01M16 15.5h.01"/>`,
-    robot: `<rect x="7" y="7" width="10" height="9" rx="2"/><path d="M12 7V4"/><path d="M9.5 11h.01M14.5 11h.01"/><path d="M10 14h4"/>`,
-    diamond: `<path d="M6 8h12l-6 11Z"/><path d="m6 8 3-4h6l3 4"/><path d="M9 8 12 4l3 4"/>`,
-    crown: `<path d="m5 8 4 4 3-6 3 6 4-4-2 9H7Z"/><path d="M7 20h10"/>`
-  };
-  const safeType = String(type).replace(/[^a-z0-9_-]/gi, '');
-  const path = iconPaths[type] || iconPaths.rocket;
-  return `
-    <svg class="token-svg token-svg--badge" viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="panelToken-${safeType}" x1="6" y1="4" x2="26" y2="28" gradientUnits="userSpaceOnUse">
-          <stop stop-color="#ffffff" stop-opacity=".3"/>
-          <stop offset="1" stop-color="#000000" stop-opacity=".14"/>
-        </linearGradient>
-      </defs>
-      <circle cx="16" cy="16" r="13.2" fill="${color}"/>
-      <circle cx="16" cy="16" r="13.2" fill="url(#panelToken-${safeType})"/>
-      <circle cx="16" cy="16" r="13.2" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="2.2"/>
-      <g fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-        ${path}
-      </g>
-    </svg>
-  `;
 }
 
 let panelContainer = null;

@@ -20,6 +20,12 @@ class RollRequestGate {
     return { accepted: true };
   }
 
+  finishTurn(roomCode, playerId) {
+    // A new turn may start immediately with reduced motion. Keep the last ID for retries.
+    const previous = this.requests.get(`${roomCode}:${playerId}`);
+    if (previous) previous.acceptedAt = -Infinity;
+  }
+
   clear(roomCode, playerId) {
     this.requests.delete(`${roomCode}:${playerId}`);
   }

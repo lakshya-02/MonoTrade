@@ -7,6 +7,7 @@
  */
 
 import './styles/index.css';
+import { io } from 'socket.io-client';
 import { renderLobby, destroyLobby } from './pages/lobby.js';
 
 /* ------------------------------------------------------------------ */
@@ -74,15 +75,10 @@ export function clearReconnectToken(roomCode) {
 function initSocket() {
   if (state.socket) return;
 
-  // socket.io client is loaded globally via <script> in index.html
-  if (typeof io === 'undefined') {
-    console.warn('[main] socket.io client not loaded — retrying in 500ms');
-    setTimeout(initSocket, 500);
-    return;
-  }
-
   state.socket = io({
-    transports: ['websocket', 'polling'],
+    path: '/api/socket',
+    addTrailingSlash: false,
+    transports: ['websocket'],
     reconnectionAttempts: 5,
     reconnectionDelay: 1000
   });
@@ -112,7 +108,7 @@ const routes = {
   },
   game: {
     render: async (roomCode) => {
-      // Dynamic import — game page will be created in a later phase
+      state.gameStarted = true;
       try {
         const { renderGame, destroyGame } = await import('./pages/game.js');
         routes.game.destroy = destroyGame;
@@ -126,7 +122,7 @@ const routes = {
             <h1 style="font-family:var(--font-heading);font-size:2rem;color:var(--accent-primary);">
               🎲 Game Loading…
             </h1>
-            <p style="color:var(--text-secondary);">Room: ${roomCode || 'unknown'}</p>
+            <p style="color:var(--text-secondary);">Room: ${String(roomCode || 'unknown').replace(/[^a-z0-9]/gi, '')}</p>
             <button onclick="location.hash='#lobby'"
               style="padding:10px 28px;border-radius:12px;background:var(--accent-primary);color:#0d0b14;font-weight:600;border:none;cursor:pointer;">
               Back to Lobby
@@ -152,7 +148,7 @@ function routeTo({ page, param }) {
 
   currentPage = page;
 
-  if (routes[page]) {
+  if (Object.hasOwn(routes, page)) {
     routes[page].render(param);
   } else {
     // Unknown route → fallback to lobby
@@ -175,13 +171,9 @@ function boot() {
   initTheme();
   initSocket();
 
-  // PWA Service Worker Registration (Phase 7)
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js')
-        .then((reg) => console.log('[PWA] Service Worker registered successfully:', reg.scope))
-        .catch((err) => console.warn('[PWA] Service Worker registration failed:', err));
-    });
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js')
+      .catch(err => console.warn('[PWA] Service worker registration failed:', err));
   }
 
   // Listen for hash changes
@@ -192,29 +184,40 @@ function boot() {
 }
 
 /* ── Theme Manager ────────────────────────────────────────────────── */
+function applyTheme(dark) {
+  document.body.classList.toggle('dark-theme', dark);
+  document.body.classList.toggle('light-theme', !dark);
+}
+
 export function initTheme() {
-  if (typeof window === 'undefined') return;
-  const savedTheme = localStorage.getItem('monopoly_theme') || 'dark';
-  if (savedTheme === 'dark') {
-    document.body.classList.add('dark-theme');
-    document.body.classList.remove('light-theme');
-  } else {
-    document.body.classList.remove('dark-theme');
-    document.body.classList.add('light-theme');
-  }
+  const saved = localStorage.getItem('monopoly_theme');
+  applyTheme(saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
 }
 
 export function toggleTheme() {
-  if (typeof window === 'undefined') return 'light';
-  const hasDark = document.body.classList.toggle('dark-theme');
-  if (hasDark) {
-    document.body.classList.remove('light-theme');
-  } else {
-    document.body.classList.add('light-theme');
-  }
-  const newTheme = hasDark ? 'dark' : 'light';
-  localStorage.setItem('monopoly_theme', newTheme);
-  return newTheme;
+  const dark = !document.body.classList.contains('dark-theme');
+  applyTheme(dark);
+  const theme = dark ? 'dark' : 'light';
+  localStorage.setItem('monopoly_theme', theme);
+  return theme;
+}
+
+export function createThemeSwitch() {
+  const button = document.createElement('button');
+  button.className = 'tool-btn theme-switch';
+  button.setAttribute('aria-label', 'Dark mode');
+  const update = () => {
+    const dark = document.body.classList.contains('dark-theme');
+    button.setAttribute('aria-pressed', String(dark));
+    button.title = dark ? 'Use light mode' : 'Use dark mode';
+    button.innerHTML = `<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      ${dark ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>'
+        : '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/><path d="M18 3v5m-2.5-2.5h5"/>'}
+    </svg>`;
+  };
+  update();
+  button.onclick = () => { toggleTheme(); update(); };
+  return button;
 }
 
 // Start when DOM is ready

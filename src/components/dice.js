@@ -278,27 +278,26 @@ function animateDie(element, value, delay, reverse = false) {
   }
 
   const direction = reverse ? -1 : 1;
-  const tumble = toDiceTransform(value, { x: 2, y: 3 * direction, z: direction });
-  const settle = toDiceTransform(value, { x: 0, y: direction, z: 0 });
+  const duration = 990;
+  const landing = toDiceTransform(value, { x: 2, y: 2 * direction });
   const animation = element.animate(
     [
-      { transform: `${toDiceTransform(1)} translateY(0)`, offset: 0 },
-      { transform: `${tumble} translateY(-20px)`, offset: 0.38 },
-      { transform: `${settle} translateY(3px)`, offset: 0.78 },
-      { transform: `${finalTransform} translateY(-2px)`, offset: 0.9 },
-      { transform: `${finalTransform} translateY(0)`, offset: 1 },
+      { transform: element.style.transform, translate: '0 0', offset: 0, easing: 'ease-out' },
+      { translate: '0 -24px', offset: 0.35, easing: 'ease-in' },
+      { transform: landing, translate: '0 0', offset: 0.76, easing: 'ease-out' },
+      { translate: '0 -5px', offset: 0.87, easing: 'ease-in' },
+      { transform: landing, translate: '0 0', offset: 1 },
     ],
     {
-      duration: 620,
+      duration,
       delay,
-      easing: 'cubic-bezier(.2,.75,.25,1)',
       fill: 'none',
     },
   );
 
   return Promise.race([
     animation.finished.catch(() => undefined),
-    new Promise((resolve) => setTimeout(resolve, 760 + delay)),
+    new Promise((resolve) => setTimeout(resolve, duration + delay + 100)),
   ]).finally(() => {
     animation.cancel();
     element.style.transform = finalTransform;

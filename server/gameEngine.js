@@ -15,6 +15,7 @@ class GameEngine {
       this.players.set(p.id, {
         id: p.id,
         name: p.username || p.name || 'Player',
+        isBot: p.isBot === true,
         avatar: p.avatar,
         color: p.color,
         position: 0,
@@ -46,7 +47,7 @@ class GameEngine {
     this.winner = null;
     this.pendingAction = null;
     this.auction = null;
-    this.auctionDurationMs = 6000;
+    this.auctionDurationMs = (settings.auctionSeconds ?? 6) * 1000;
     this.trades = new Map();
     this.tradeIdCounter = 0;
     this.actionLog = [];
@@ -460,8 +461,8 @@ class GameEngine {
       return { error: 'No active auction' };
     }
 
-    const bidAmount = parseInt(amount, 10);
-    if (isNaN(bidAmount) || bidAmount <= 0) {
+    const bidAmount = amount;
+    if (!Number.isSafeInteger(bidAmount) || bidAmount <= 0) {
       return { error: 'Invalid bid amount' };
     }
 
@@ -510,7 +511,7 @@ class GameEngine {
 
     const remaining = this.auction.participants.filter(p => !p.passed);
 
-    if (remaining.length <= 1) {
+    if (!remaining.length || (remaining.length === 1 && remaining[0].id === this.auction.currentBidder)) {
       return this._resolveAuction();
     }
 
@@ -781,10 +782,19 @@ class GameEngine {
       return { error: 'Cannot trade with bankrupt player' };
     }
 
-    const offerProps = offer?.properties || [];
-    const requestProps = request?.properties || [];
-    const offerMoney = Number(offer?.money || 0);
-    const requestMoney = Number(request?.money || 0);
+    const offerProps = offer?.properties ?? [];
+    const requestProps = request?.properties ?? [];
+    const offerMoney = offer?.money ?? 0;
+    const requestMoney = request?.money ?? 0;
+    if (fromId === toId || !Number.isSafeInteger(offerMoney) || !Number.isSafeInteger(requestMoney)) {
+      return { error: 'Invalid trade' };
+    }
+    for (const properties of [offerProps, requestProps]) {
+      if (!Array.isArray(properties) || !properties.every(Number.isSafeInteger)
+        || new Set(properties).size !== properties.length) {
+        return { error: 'Invalid trade properties' };
+      }
+    }
 
     // Validate offered properties belong to fromPlayer
     for (const pos of offerProps) {
@@ -833,6 +843,14 @@ class GameEngine {
       return { error: 'Target player does not have enough money' };
     }
 
+    if (!offerProps.length && !requestProps.length && !offerMoney && !requestMoney) {
+      return { error: 'A trade needs cash or property' };
+    }
+    for (const trade of this.trades.values()) {
+      if (trade.status === 'pending' && [fromId, toId].some(id => id === trade.fromId || id === trade.toId)) {
+        return { error: 'Finish the pending trade first' };
+      }
+    }
     const tradeId = this.tradeIdCounter++;
     const trade = {
       id: tradeId,
@@ -861,7 +879,8 @@ class GameEngine {
   }
 
   respondTrade(playerId, tradeId, accepted) {
-    const trade = this.trades.get(parseInt(tradeId, 10));
+    if (typeof accepted !== 'boolean' || !Number.isSafeInteger(tradeId)) return { error: 'Invalid trade response' };
+    const trade = this.trades.get(tradeId);
     if (!trade) {
       return { error: 'Trade not found' };
     }
@@ -878,6 +897,7 @@ class GameEngine {
       return { error: 'You are not part of this trade' };
     }
 
+    if (accepted && trade.toId !== playerId) return { error: 'Only the recipient can accept a trade' };
     if (!accepted) {
       trade.status = 'rejected';
       if (playerId === trade.fromId) {
@@ -1276,11 +1296,7 @@ class GameEngine {
 
     // Handle disconnected players
     const nextPlayer = this.getCurrentPlayer();
-    if (!nextPlayer.isConnected) {
-      nextPlayer.missedTurns++;
-      if (nextPlayer.missedTurns >= 3) {
-        this.bankruptPlayer(nextPlayer.id, null);
-      }
+    if (!nextPlayer.isConnected && activePlayers.some(id => this.players.get(id).isConnected)) {
       this.turnPhase = 'waiting';
       return this.endTurn();
     }

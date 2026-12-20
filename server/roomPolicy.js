@@ -108,18 +108,35 @@ function getPublicRoomSummaries(rooms) {
     .filter(room => {
       const maxPlayers = Number(room.settings?.maxPlayers || 5);
       return !room.gameStarted
-        && !room.settings?.privateRoom
+        && (room.visibility === 'public' || (!room.visibility && room.settings?.privateRoom === false))
+        && room.players.some(player => player.connected !== false)
         && room.players.length < maxPlayers;
     })
     .map(room => ({
       code: room.code,
       hostName: room.players.find(player => player.isHost)?.username || room.players[0]?.username || 'Host',
-      playerCount: room.players.length,
+      playerCount: room.players.filter(player => player.connected !== false).length,
       maxPlayers: Number(room.settings?.maxPlayers || 5),
-    }));
+    }))
+    // Stable sort preserves creation order from the rooms Map for ties.
+    .sort((a, b) => b.playerCount - a.playerCount);
+}
+
+function roomSettings(input = {}, isPublic = false, occupied = 1) {
+  const maxPlayers = [2, 3, 4, 5].includes(input.maxPlayers) ? input.maxPlayers : 5;
+  const rules = isPublic ? {} : input;
+  return {
+    privateRoom: !isPublic,
+    maxPlayers: Math.max(occupied, maxPlayers),
+    startingMoney: [1000, 1500, 2000, 2500, 5000].includes(rules.startingMoney) ? rules.startingMoney : 1500,
+    turnTimer: [30, 60, 90, 120, 99999].includes(rules.turnTimer) ? rules.turnTimer : 90,
+    auctionSeconds: [6, 10, 15].includes(rules.auctionSeconds) ? rules.auctionSeconds : 6,
+    soloMode: rules.soloMode === true,
+  };
 }
 
 module.exports = {
+  roomSettings,
   assignReconnectToken,
   canReconnect,
   getAvailablePlayerAvatar,

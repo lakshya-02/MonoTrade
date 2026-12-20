@@ -24,3 +24,19 @@ Notes:
 2026-07-11: Started brand/logo redesign pass. Added a shared Monotrade SVG mark/lockup helper, switched lobby/game/board brand surfaces toward the shared identity, refreshed favicon/manifest metadata, and upgraded token badges to polished coin-style SVGs. Visual QA is in progress.
 
 2026-07-11: Completed brand/logo redesign QA. Production build and 16 unit tests pass. Captured lobby, waiting room, and solo game screenshots under output/ui-qa/brand-*-final/fixed-1366x768.png with no browser console errors. The skill web_game_playwright_client was attempted but could not resolve its own Playwright dependency, so project Playwright with Chrome channel was used for visual QA.
+
+2026-12-19 — MonoTrade tabletop refresh
+
+Requested a simpler tabletop game with public play, private invites and a responsive interface. Preserved the in-progress flat board, replaced the lobby, added local illustrations and fonts, consolidated the sidebar, and implemented public matching and countdowns. Fixed turn deadlines, buyer authorization, auction and trade decisions, and returning to the lobby. Updated the production service worker.
+
+Verified 27 unit tests, 9 Chrome scenarios and a production build. Additional local Chrome checks covered a five-player match ending through surrender and an isolated fixed-roll purchase and auction. The production dice source is unchanged. Physical phones, long-running public load, and deployment were outside these checks.
+
+2026-12-19 — Lobby motion and tabletop artwork
+
+Added original token illustrations, city and utility icons, a house-and-dice logo, local Fredoka and Nunito fonts and a saved light/dark preference. Animated the two islands, coins, flag, windows, clouds and background dice. The board uses a quieter skyline with a balloon. The roll now settles over 1.05 seconds and End turn waits for token movement. Property cards explain rent and use the same artwork.
+
+The build, 27 unit checks and 10 Chrome scenarios passed. Additional checks covered the production purchase and auction paths, 320px to 1920px layouts, and still versus animated scenes on both sides of the lobby. Captured a gameplay preview and a standalone background loop in output. The game renders the layered artwork directly. Physical phone testing and external deployment remain unchecked.
+
+MonoTrade Vercel release
+
+Published https://monotrade-pink.vercel.app from this checkout. Vite bundles the Socket.IO client and api/socket.js serves WebSockets. Added Practice vs Pip, private room controls, responsive side panels, trade and auction changes, and lobby video with illustrated fallback. The final local build, 33 unit tests and 12 browser checks passed. Two deployed checks verified bot practice and guest reconnect, a cash trade, surrender and a fresh room. Live Chrome confirmed 720p video and reduced-motion pause. The production dependency audit returned zero known issues. Room state is still held in process memory. See ANTIGRAVITY.md before scaling out.

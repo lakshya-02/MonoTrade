@@ -4,98 +4,31 @@
  * States:
  *   1. initial   – title + username + Create/Join buttons
  *   2. join      – room code input + Join button
- *   3. waiting   – room info, player list, Start Game (host)
+ *   3. public    – browse open games
+ *   4. waiting   – room info, player list, Start Game (host)
  */
 
-import { clearReconnectToken, getReconnectToken, saveReconnectToken, state, navigate, toggleTheme } from '../main.js';
-import { PLAYER_COLORS as SHARED_PLAYER_COLORS, getTokenSvg } from '../utils/playerIdentity.js';
-import { getBrandLockup } from '../utils/brand.js';
+import { clearReconnectToken, getReconnectToken, saveReconnectToken, state, navigate, createThemeSwitch } from '../main.js';
+import { PLAYER_COLORS, PLAYER_AVATARS as AVATARS, getTokenSvg } from '../utils/playerIdentity.js';
+import { SoundManager } from '../audio/soundManager.js';
 
-/* ── Emoji avatar options ─────────────────────────────────────── */
-const AVATARS = ['🚀', '🛸', '👾', '💎', '👑'];
-
-/* ── Player colours (match CSS vars) ──────────────────────────── */
-const PLAYER_COLORS = SHARED_PLAYER_COLORS;
 const AVATAR_NAMES = ['Rocket', 'UFO', 'Robot', 'Diamond', 'Crown'];
 
-const AVATAR_MAP = {
-  '🚀': 'rocket',
-  '🛸': 'ufo',
-  '👾': 'robot',
-  '💎': 'diamond',
-  '👑': 'crown'
-};
-
-export function getAvatarSVG(avatarStr, color = '#7c6ff7') {
-  return getTokenSvg(avatarStr, color, { label: 'Player token' });
-  const type = AVATAR_MAP[avatarStr] || avatarStr;
-  
-  if (type === 'rocket') {
-    return `
-      <svg class="token-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:100%; height:100%;">
-        <path d="M4.5 16.5c-1.5 1.26-2.5 3.19-2.5 5.5h20c0-2.31-1-4.24-2.5-5.5" stroke="#fff" />
-        <path d="M12 2C7.5 2 4 10 4 16h16c0-6-3.5-14-8-14Z" fill="${color}" stroke="#fff" />
-        <circle cx="12" cy="9" r="2" fill="#fff" />
-      </svg>
-    `;
-  }
-  if (type === 'ufo') {
-    return `
-      <svg class="token-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:100%; height:100%;">
-        <path d="M2 13c0-3.5 4.5-6.5 10-6.5s10 3 10 6.5" fill="${color}" stroke="#fff" />
-        <ellipse cx="12" cy="14" rx="10" ry="3" fill="${color}" stroke="#fff" stroke-width="1.5" />
-        <circle cx="7" cy="14" r="1" fill="#fff" />
-        <circle cx="12" cy="14" r="1" fill="#fff" />
-        <circle cx="17" cy="14" r="1" fill="#fff" />
-        <path d="M9 17l-2 3" stroke="#fff" />
-        <path d="M15 17l2 3" stroke="#fff" />
-      </svg>
-    `;
-  }
-  if (type === 'robot') {
-    return `
-      <svg class="token-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:100%; height:100%;">
-        <rect x="5" y="7" width="14" height="12" rx="2" fill="${color}" stroke="#fff" />
-        <circle cx="9" cy="11" r="1" fill="#fff" />
-        <circle cx="15" cy="11" r="1" fill="#fff" />
-        <path d="M9 15h6" stroke="#fff" stroke-width="1.5" />
-        <path d="M12 7V3" stroke="#fff" />
-        <circle cx="12" cy="3" r="1" fill="#fff" />
-        <path d="M5 12H3" stroke="#fff" />
-        <path d="M21 12h-2" stroke="#fff" />
-      </svg>
-    `;
-  }
-  if (type === 'diamond') {
-    return `
-      <svg class="token-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:100%; height:100%;">
-        <path d="M6 3h12l4 6-10 12L2 9z" fill="${color}" stroke="#fff" stroke-width="1.5" />
-        <path d="M11 3 8 9l4 12 4-12-3-6" stroke="#fff" />
-        <path d="M2 9h20" stroke="#fff" />
-      </svg>
-    `;
-  }
-  if (type === 'crown') {
-    return `
-      <svg class="token-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:100%; height:100%;">
-        <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z" fill="${color}" stroke="#fff" stroke-width="1.5" />
-        <path d="M3 20h18" stroke="#fff" stroke-width="2" />
-      </svg>
-    `;
-  }
-  
-  return `<span class="fallback-token-emoji">${avatarStr}</span>`;
+export function getAvatarSVG(avatar, color) {
+  return getTokenSvg(avatar, color, { label: 'Player token' });
 }
 
-// getDiceLogoSVG replaced by spritesheet logo
+let isPublic = false;
+let publicStart = null;
+let lobbyTimer;
 
 /* ── Internal lobby state ─────────────────────────────────────── */
-let lobbyState = 'initial'; // 'initial' | 'join' | 'waiting'
+let lobbyState = 'initial';
 let errorMessage = '';
 let copyFeedback = '';
 let copyTimeout = null;
 let connectionHint = '';
-let pendingAction = null; // 'create' | 'join' | null
+let pendingAction = null;
 let joinTargetCode = '';
 
 /** Normalize mixed server/client player identity fields */
@@ -128,15 +61,8 @@ function renderTokenButtons({ compact = false } = {}) {
     const selected = state.currentPlayer.emoji === avatar;
     const unavailable = taken.has(avatar);
     const tokenName = AVATAR_NAMES[index];
-    const classes = [
-      'lobby-emoji-btn',
-      'lobby-emoji-btn-3d',
-      selected ? 'lobby-emoji-btn--active' : '',
-      unavailable ? 'lobby-emoji-btn--unavailable' : '',
-    ].filter(Boolean).join(' ');
-
     return `
-      <button class="${classes}"
+      <button class="lobby-emoji-btn"
               data-emoji="${avatar}"
               data-token-name="${tokenName}"
               type="button"
@@ -144,8 +70,8 @@ function renderTokenButtons({ compact = false } = {}) {
               aria-pressed="${selected}"
               title="${tokenName}${unavailable ? ' (taken)' : ''}"
               ${unavailable ? 'disabled' : ''}
-              ${compact ? 'style="width: 44px; height: 44px;"' : ''}>
-        ${getAvatarSVG(avatar, '#7c6ff7')}
+              ${compact ? 'data-compact' : ''}>
+        ${getAvatarSVG(avatar, PLAYER_COLORS[index])}
       </button>
     `;
   }).join('');
@@ -191,7 +117,7 @@ function waitForSocket(timeoutMs = 6000) {
    RENDER
    ================================================================ */
 export function renderLobby(roomCodeParam) {
-  if (!state.lobbySettings) {
+  if (!state.lobbySettings || !roomCodeParam) {
     state.lobbySettings = {
       startingMoney: 1500,
       turnTimer: 90,
@@ -207,15 +133,15 @@ export function renderLobby(roomCodeParam) {
     const code = String(roomCodeParam).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     joinTargetCode = code;
 
-    if (state.roomCode === code && lobbyState === 'waiting' && state.players.length > 0) {
-      // Fast-path: already in the waiting room for this code.
-      const app = document.getElementById('app');
-      app.innerHTML = buildLobbyHTML();
-      bindLobbyEvents();
-      initTiltEffect();
+    if (state.roomCode === code && lobbyState === 'waiting' && state.players.length > 0 && !state.gameStarted) {
+      setupPage();
       return;
     }
 
+    if (state.gameStarted && state.roomCode === code) {
+      navigate('game/' + code);
+      return;
+    }
     state.roomCode = code;
 
     if (state.currentPlayer.name) {
@@ -229,526 +155,232 @@ export function renderLobby(roomCodeParam) {
       errorMessage = '';
     }
   } else {
-    // No code param -> initial state (reset if we came from waiting room)
-    if (lobbyState === 'waiting' || lobbyState === 'join') {
-      if (!state.roomCode || lobbyState === 'waiting') {
-        // Keep join form if user navigated back manually via hash clear
-      }
-      if (lobbyState === 'waiting' && !roomCodeParam) {
-        state.roomCode = null;
-        state.players = [];
-        lobbyState = 'initial';
-      }
+    if (lobbyState === 'waiting' || state.gameStarted || state.roomCode && state.players.length) {
+      state.players = [];
+      state.roomCode = null;
+      state.currentPlayer.isHost = false;
+      state.socket?.disconnect().connect();
     }
+    lobbyState = 'initial';
+    state.gameStarted = false;
+    isPublic = false;
+    publicStart = null;
   }
-
-  const app = document.getElementById('app');
-  app.innerHTML = buildLobbyHTML();
-  bindLobbyEvents();
-  initTiltEffect();
+  setupPage();
 }
 
+let sceneCleanup;
 export function destroyLobby() {
+  sceneCleanup?.();
+  sceneCleanup = null;
   removeSocketListeners();
-  if (copyTimeout) clearTimeout(copyTimeout);
-  const page = document.getElementById('lobby-page');
-  if (page) {
-    if (page._tiltMouseMove) page.removeEventListener('mousemove', page._tiltMouseMove);
-    if (page._tiltMouseLeave) page.removeEventListener('mouseleave', page._tiltMouseLeave);
-  }
+  clearInterval(lobbyTimer);
+  clearTimeout(copyTimeout);
+  copyFeedback = '';
 }
 
-/* ================================================================
-   HTML BUILDERS
-   ================================================================ */
 function buildLobbyHTML() {
-  return `
-    <div class="lobby-page" id="lobby-page">
-      <!-- Animated background blobs & floating items -->
-      <div class="lobby-bg">
-        <div class="lobby-blob lobby-blob--1"></div>
-        <div class="lobby-blob lobby-blob--2"></div>
-        <div class="lobby-blob lobby-blob--3"></div>
-        <div class="lobby-blob lobby-blob--4"></div>
-        
-        <!-- Ambient floating items -->
-        <div class="floating-item float-item--1">✈️</div>
-        <div class="floating-item float-item--2">⚡</div>
-        <div class="floating-item float-item--3">❓</div>
-        <div class="floating-item float-item--4">📦</div>
-        <div class="floating-item float-item--5">💍</div>
-        <div class="floating-item float-item--6">💰</div>
-        <div class="floating-item float-item--7">💳</div>
-      </div>
+  return `<main class="lobby-page" id="lobby-page">
+    <video class="lobby-scene" muted loop playsinline aria-hidden="true" preload="none">
+      <source src="/lobby.mp4" type="video/mp4">
+    </video>
+    <header class="lobby-tools">
+      <button id="btn-how"><b>?</b> How to play</button>
+      <button id="btn-sound" aria-label="Sound" aria-pressed="${!SoundManager.isMuted()}"></button>
+    </header>
+    <div class="lobby-stage">
+      <h1 class="lobby-title"><img src="/monotrade.svg" alt="" width="64" height="64">Mono<span>Trade</span></h1>
+      <section id="lobby-card" class="lobby-card"></section>
+    </div>
+    <dialog id="how" aria-labelledby="how-title">
+      <h2 id="how-title">How to play</h2>
+      <ol>
+        <li><strong>Roll the dice.</strong> Move around the board. Doubles give you another roll.</li>
+        <li><strong>Buy or pass.</strong> Buy an open property or let it go to auction. Collect rent when others land on yours.</li>
+        <li><strong>Trade and build.</strong> Complete a color group to build houses and hotels for higher rent.</li>
+        <li><strong>Stay solvent.</strong> Raise cash by selling buildings or mortgaging properties. The last player standing wins.</li>
+      </ol>
+      <form method="dialog"><button class="primary">Got it</button></form>
+    </dialog>
+  </main>`;
+}
 
-      <!-- Main card container -->
-      <div class="lobby-container">
-        <div class="lobby-card lobby-card--initial" id="lobby-card">
-          ${buildStateContent()}
-        </div>
-      </div>
-    </div>`;
+function setupPage() {
+  sceneCleanup?.();
+  document.getElementById('app').innerHTML = buildLobbyHTML();
+  document.getElementById('btn-how').onclick = () => document.getElementById('how').showModal();
+  const video = document.querySelector('.lobby-scene');
+  const motion = matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 960px)');
+  const syncScene = () => {
+    if (!motion.matches) video.pause();
+    else video.play().catch(() => {});
+  };
+  video.onplaying = () => video.classList.add('ready');
+  motion.onchange = syncScene;
+  sceneCleanup = () => { motion.onchange = null; video.pause(); };
+  syncScene();
+  const sound = document.getElementById('btn-sound');
+  sound.before(createThemeSwitch());
+  const updateSound = () => {
+    const muted = SoundManager.isMuted();
+    sound.setAttribute('aria-pressed', String(!muted));
+    sound.title = muted ? 'Turn sound on' : 'Mute sound';
+    sound.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 9h4l5-5v16l-5-5H3z"/><path d="${muted ? 'm16 10 5 5m-5 0 5-5' : 'M16 8q4 4 0 8M19 5q7 7 0 14'}"/></svg>`;
+  };
+  updateSound();
+  const syncAudio = () => {
+    video.volume = SoundManager.volume() / 250;
+    video.muted = SoundManager.isMuted();
+    syncScene();
+  };
+  document.querySelector('.lobby-page').addEventListener('click', syncAudio, { once: true });
+  sound.onclick = () => { SoundManager.toggleMute(); updateSound(); syncAudio(); };
+  refreshCard();
 }
 
 function buildStateContent() {
-  switch (lobbyState) {
-    case 'initial': return buildInitialState();
-    case 'join':    return buildJoinState();
-    case 'waiting': return buildWaitingState();
-    default:        return buildInitialState();
-  }
+  const status = `<div role="status" class="lobby-status">${escapeHTML(connectionHint || (pendingAction ? 'Connecting…' : ''))}</div>
+    ${errorMessage ? `<div role="alert" class="lobby-error">${escapeHTML(errorMessage)}</div>` : ''}`;
+  if (lobbyState === 'waiting') return status + buildWaitingState();
+  const home = lobbyState === 'initial';
+  const browse = lobbyState === 'public';
+  return `${home ? '' : `<div class="lobby-row"><button id="btn-back" aria-label="Back">←</button>
+    <h2>${browse ? 'Public rooms' : 'Join with code'}</h2></div>`}
+    <label for="username-input">Your name</label>
+    <input id="username-input" maxlength="15" placeholder="Enter a nickname" autocomplete="nickname" value="${escapeHTML(state.currentPlayer.name)}">
+    ${browse ? '' : `<fieldset><legend>Choose your token</legend>
+      <div class="token-options">${renderTokenButtons()}</div></fieldset>`}
+    ${status}
+    ${home ? `<button id="btn-quick-play" class="primary"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M5 4q0-3 3-1l13 8q2 1 0 2L8 21q-3 2-3-1z"/></svg>Quick Play</button>
+      <div class="room-actions"><button class="room-browser" id="btn-public-rooms"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Public Rooms</button><button id="btn-practice">Practice vs Pip</button></div>
+      <div class="lobby-divider">Play with friends</div>
+      <div class="room-actions"><button id="btn-create-private">Create Private Game</button>
+        <button id="btn-play-primary">Join with Code</button></div>` :
+      browse ? `<small>Standard rules · $1,500 · 90 sec per turn</small>
+        <div id="public-list" aria-live="polite">Finding rooms…</div>
+        <button id="btn-create-public" class="primary">Create Public Room</button>` :
+        `<label for="room-code-input">Room code</label>
+        <input id="room-code-input" maxlength="6" autocomplete="off" placeholder="ABC123" value="${escapeHTML(joinTargetCode)}">
+        <button id="btn-join-submit" class="primary">Join Room</button>`}
+  `;
 }
 
-/* ── State 1: Initial ─────────────────────────────────────────── */
-function buildInitialState() {
-  return `
-    <div class="lobby-dashboard animate-fade-in" id="lobby-content">
-      <!-- Left profile console -->
-      <div class="lobby-panel-3d profile-console">
-        <div class="panel-3d-inner">
-          <div class="panel-header-3d">
-            <span class="icon">👤</span> Player Profile
-          </div>
-          <div class="lobby-input-group">
-            <label class="lobby-label" for="username-input">Enter Nickname</label>
-            <input
-              type="text"
-              id="username-input"
-              class="lobby-input input-3d"
-              placeholder="Your nickname..."
-              maxlength="15"
-              autocomplete="off"
-              value="${escapeHTML(state.currentPlayer.name)}"
-            />
-          </div>
-          
-          <div class="token-select-section">
-            <label class="lobby-label">Your Token</label>
-            <div class="token-preview-row">
-              <div class="token-preview-circle" id="current-token-preview">
-                ${getAvatarSVG(state.currentPlayer.emoji || '🚀', '#7c6ff7')}
-              </div>
-              <div class="token-preview-name">${AVATAR_NAMES[AVATARS.indexOf(state.currentPlayer.emoji)] || 'Rocket'}</div>
-            </div>
-            <div class="lobby-emoji-grid">
-              ${renderTokenButtons()}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right action console -->
-      <div class="lobby-panel-3d action-console">
-        <div class="panel-3d-inner">
-          <div class="lobby-logo">
-            <div class="lobby-logo-mark" aria-hidden="true">🎲</div>
-            ${getBrandLockup({
-              className: 'lobby-brand-lockup',
-              stacked: true,
-              tagline: 'Real-time multiplayer property trading'
-            })}
-            <p class="lobby-subtitle">Real-time multiplayer property trading</p>
-            <div class="lobby-connection ${isSocketReady() ? 'is-online' : 'is-offline'}" id="lobby-connection" style="margin-top: 14px;">
-              <span class="lobby-connection-dot"></span>
-              <span>${isSocketReady() ? 'Online' : (connectionHint || 'Connecting…')}</span>
-            </div>
-          </div>
-
-          ${errorMessage ? `<p class="lobby-error animate-shake">${escapeHTML(errorMessage)}</p>` : ''}
-
-          <div class="lobby-actions-3d" style="margin-top: 24px;">
-            <button class="btn-3d btn-3d-primary" id="btn-create-private" type="button" ${pendingAction ? 'disabled' : ''}>
-              <span class="btn-3d-front">${pendingAction === 'create' ? 'Creating room…' : 'Create Private Game ➔'}</span>
-              <span class="btn-3d-depth"></span>
-            </button>
-            
-            <div class="divider-3d"><span>OR</span></div>
-            
-            <button class="btn-3d btn-3d-secondary" id="btn-play-primary" type="button">
-              <span class="btn-3d-front">Join with Code</span>
-              <span class="btn-3d-depth"></span>
-            </button>
-
-            <button class="btn-3d btn-3d-tertiary" id="btn-all-rooms" type="button" title="Coming soon">
-              <span class="btn-3d-front">👥 Public Rooms</span>
-              <span class="btn-3d-depth"></span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>`;
-}
-
-/* ── State 2: Join form ───────────────────────────────────────── */
-function buildJoinState() {
-  return `
-    <div class="lobby-dashboard animate-fade-in" id="lobby-content">
-      <!-- Left profile console -->
-      <div class="lobby-panel-3d profile-console">
-        <div class="panel-3d-inner">
-          <button class="lobby-back-btn back-btn-3d" id="btn-back" title="Back" style="position: absolute; top: 10px; left: 10px;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
-          </button>
-          <div class="panel-header-3d" style="margin-left: 36px;">
-            <span class="icon">👤</span> Player Profile
-          </div>
-          <div class="lobby-input-group">
-            <label class="lobby-label" for="username-input">Nickname</label>
-            <input
-              type="text"
-              id="username-input"
-              class="lobby-input input-3d"
-              placeholder="Nickname..."
-              maxlength="15"
-              autocomplete="off"
-              value="${escapeHTML(state.currentPlayer.name)}"
-            />
-          </div>
-          
-          <div class="token-select-section">
-            <label class="lobby-label">Your Token</label>
-            <div class="token-preview-row">
-              <div class="token-preview-circle" id="current-token-preview">
-                ${getAvatarSVG(state.currentPlayer.emoji || '🚀', '#7c6ff7')}
-              </div>
-              <div class="token-preview-name">${AVATAR_NAMES[AVATARS.indexOf(state.currentPlayer.emoji)] || 'Rocket'}</div>
-            </div>
-            <div class="lobby-emoji-grid">
-              ${renderTokenButtons()}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right action console (Join input) -->
-      <div class="lobby-panel-3d action-console">
-        <div class="panel-3d-inner">
-          <div class="lobby-logo lobby-logo--small">
-            ${getBrandLockup({ className: 'lobby-brand-lockup lobby-brand-lockup--small', compact: true })}
-            <h1 class="lobby-title-3d lobby-title-3d--sm" style="margin-top: 10px;">JOIN A GAME</h1>
-            <p class="lobby-subtitle">Enter the room code to play online</p>
-          </div>
-
-          <div class="lobby-input-group" style="margin: 24px auto; max-width: 320px;">
-            <label class="lobby-label" for="room-code-input" style="text-align: center;">Room Code</label>
-            <input
-              type="text"
-              id="room-code-input"
-              class="lobby-input input-3d"
-              placeholder="CODE"
-              maxlength="6"
-              autocomplete="off"
-              style="text-transform:uppercase;letter-spacing:6px;text-align:center;font-family:'Courier New',monospace;font-size:1.6rem;font-weight:900;"
-            />
-          </div>
-
-          ${errorMessage ? `<p class="lobby-error animate-shake">${escapeHTML(errorMessage)}</p>` : ''}
-          ${connectionHint && !isSocketReady() ? `<p class="lobby-connection-hint">${escapeHTML(connectionHint)}</p>` : ''}
-
-          <div class="lobby-actions-3d" style="margin-top: 10px;">
-            <button class="btn-3d btn-3d-primary" id="btn-join-submit" type="button" ${pendingAction === 'join' ? 'disabled' : ''}>
-              <span class="btn-3d-front">${pendingAction === 'join' ? 'Joining…' : 'Join Room ➔'}</span>
-              <span class="btn-3d-depth"></span>
-            </button>
-
-            <button class="btn-3d btn-3d-secondary" id="btn-back-cancel" type="button">
-              <span class="btn-3d-front">Cancel</span>
-              <span class="btn-3d-depth"></span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>`;
-}
-
-/* ── State 3: Waiting room ────────────────────────────────────── */
 function buildWaitingState() {
-  const inviteUrl = `${location.origin}/#lobby/${state.roomCode}`;
-  const isHost = state.currentPlayer.isHost;
-  const canStart = isHost && (state.players.length >= 2 || state.lobbySettings.soloMode);
-
-  let startBtnText = '🚀 Start Game';
-  if (isHost && state.players.length < 2 && state.lobbySettings.soloMode) {
-    startBtnText = '🚀 Start Solo Play';
-  } else if (isHost && state.players.length < 2) {
-    startBtnText = `⏳ Need 2+ players (${state.players.length}/2)`;
-  }
-
-  return `
-    <div class="lobby-dashboard lobby-dashboard--waiting animate-fade-in" id="lobby-content">
-      <!-- Left panel: Players Console -->
-      <div class="lobby-panel-3d players-console" style="flex: 1.35;">
-        <div class="panel-3d-inner">
-          <div class="panel-header-3d">
-            <span class="icon">📡</span> Room Control Console
-          </div>
-
-          <!-- Room transmission station (3D Code Box) -->
-          <div class="room-station-3d">
-            <div class="station-screen">
-              <div class="station-signal animate-pulse">TRANSMITTING SIGNAL</div>
-              <span class="lobby-room-code">${state.roomCode || '------'}</span>
-            </div>
-            <div class="station-actions">
-              <button class="btn-3d btn-3d-small btn-3d-primary" id="btn-copy-code" data-copy="${state.roomCode}">
-                <span class="btn-3d-front">
-                  ${copyFeedback === 'code' ? '✓ Copied' : '📋 Copy Code'}
-                </span>
-                <span class="btn-3d-depth"></span>
-              </button>
-              
-              <button class="btn-3d btn-3d-small btn-3d-secondary" id="btn-copy-link">
-                <span class="btn-3d-front">
-                  ${copyFeedback === 'link' ? '✓ Copied Link' : '🔗 Copy Link'}
-                </span>
-                <span class="btn-3d-depth"></span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Player grid -->
-          <div class="lobby-players">
-            <h4 class="lobby-players-title" style="margin-bottom: 16px;">
-              <span>👤 Connected Crew</span>
-              <span class="badge badge-primary">${state.players.length}/5</span>
-            </h4>
-            <div class="lobby-players-list stagger-children" id="player-list">
-              ${state.players.map((p, i) => {
-                const player = normalizePlayer(p);
-                const isOffline = player.connected === false;
-                const isSelf = player.id === state.currentPlayer.id;
-                const pcolor = player.color || PLAYER_COLORS[i] || PLAYER_COLORS[0];
-                return `
-                  <div class="lobby-player-card-3d ${isSelf ? 'is-self' : ''} ${isOffline ? 'is-offline' : ''}" style="--player-color: ${pcolor}; opacity: ${isOffline ? 0.55 : 1};">
-                    <div class="player-card-3d-front">
-                      <div class="lobby-player-avatar" style="background: ${pcolor}22; border-color: ${pcolor};">
-                        ${getAvatarSVG(player.emoji, pcolor)}
-                      </div>
-                      <div class="lobby-player-info">
-                        <span class="lobby-player-name">${escapeHTML(player.name)}</span>
-                        ${isOffline ? '<span class="lobby-player-offline">(offline)</span>' : ''}
-                        <div class="badge-row" style="display: flex; gap: 4px; margin-top: 4px;">
-                          ${player.isHost ? '<span class="badge badge-warning">Host</span>' : ''}
-                          ${isSelf ? '<span class="badge badge-success">You</span>' : ''}
-                        </div>
-                      </div>
-                      ${isHost && !isSelf ? `
-                        <button class="btn-kick" data-player-id="${player.id}" data-player-name="${escapeHTML(player.name)}" title="Kick Player" type="button">✕</button>
-                      ` : ''}
-                    </div>
-                    <div class="player-card-3d-depth"></div>
-                  </div>
-                `;
-              }).join('')}
-
-              ${state.players.length < 5 ? `
-                <div class="lobby-player-card-3d is-empty">
-                  <div class="player-card-3d-front" style="padding: 10px 18px;">
-                    <div class="lobby-player-avatar lobby-player-avatar--empty" style="width: 40px; height: 40px;">?</div>
-                    <span class="text-muted" style="font-size:0.85rem; margin-left: 8px;">Waiting for player…</span>
-                  </div>
-                  <div class="player-card-3d-depth"></div>
-                </div>` : ''}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right panel: Settings Console -->
-      <div class="lobby-panel-3d settings-console" style="flex: 0.85;">
-        <div class="panel-3d-inner">
-          <div class="panel-header-3d">
-            <span class="icon">⚙️</span> Settings Panel
-          </div>
-
-          <div class="lobby-admin-panel-3d">
-            ${isHost ? `
-              <div class="settings-grid-3d">
-                <div class="setting-row-3d">
-                  <label class="lobby-label">Starting Cash</label>
-                  <select id="setting-starting-money" class="select-3d">
-                    <option value="1000" ${state.lobbySettings.startingMoney == 1000 ? 'selected' : ''}>$1,000</option>
-                    <option value="1500" ${state.lobbySettings.startingMoney == 1500 ? 'selected' : ''}>$1,500 (Default)</option>
-                    <option value="2000" ${state.lobbySettings.startingMoney == 2000 ? 'selected' : ''}>$2,000</option>
-                    <option value="2500" ${state.lobbySettings.startingMoney == 2500 ? 'selected' : ''}>$2,500</option>
-                    <option value="5000" ${state.lobbySettings.startingMoney == 5000 ? 'selected' : ''}>$5,000</option>
-                  </select>
-                </div>
-                <div class="setting-row-3d">
-                  <label class="lobby-label">Turn Timer</label>
-                  <select id="setting-turn-timer" class="select-3d">
-                    <option value="30" ${state.lobbySettings.turnTimer == 30 ? 'selected' : ''}>30 Seconds</option>
-                    <option value="60" ${state.lobbySettings.turnTimer == 60 ? 'selected' : ''}>60 Seconds</option>
-                    <option value="90" ${state.lobbySettings.turnTimer == 90 ? 'selected' : ''}>90 Seconds (Default)</option>
-                    <option value="120" ${state.lobbySettings.turnTimer == 120 ? 'selected' : ''}>2 Minutes</option>
-                    <option value="99999" ${state.lobbySettings.turnTimer == 99999 ? 'selected' : ''}>Unlimited</option>
-                  </select>
-                </div>
-                <div class="setting-row-3d toggle-row">
-                  <label class="lobby-label" style="margin-bottom: 0;">Solo Testing Mode</label>
-                  <div class="toggle-container-3d">
-                    <input type="checkbox" id="setting-solo-mode" ${state.lobbySettings.soloMode ? 'checked' : ''} />
-                    <label for="setting-solo-mode" class="toggle-switch-3d"></label>
-                  </div>
-                </div>
-              </div>
-            ` : `
-              <div class="settings-list-3d">
-                <div class="setting-item-3d">
-                  <span class="label">Starting Cash</span>
-                  <span class="value">$${state.lobbySettings.startingMoney}</span>
-                </div>
-                <div class="setting-item-3d">
-                  <span class="label">Turn Timer</span>
-                  <span class="value">${state.lobbySettings.turnTimer >= 3600 ? 'Unlimited' : state.lobbySettings.turnTimer + 's'}</span>
-                </div>
-                ${state.lobbySettings.soloMode ? `
-                  <div class="setting-item-3d highlighted">
-                    <span class="label">Solo Mode</span>
-                    <span class="value">Active</span>
-                  </div>
-                ` : ''}
-              </div>
-            `}
-          </div>
-
-          <!-- Compact Emoji picker -->
-          <div class="lobby-emoji-picker" id="emoji-picker" style="margin-top: 20px; width: 100%;">
-            <label class="lobby-label" style="font-size:0.8rem; margin-bottom: 8px; display: block;">Your Token</label>
-            <div class="lobby-emoji-grid lobby-emoji-grid--sm" style="justify-content: flex-start;">
-              ${renderTokenButtons({ compact: true })}
-            </div>
-          </div>
-
-          <!-- Actions -->
-          <div class="console-actions-3d" style="margin-top: 20px;">
-            ${isHost ? `
-              <button class="btn-3d btn-3d-primary ${canStart ? 'btn-3d-pulse' : ''}" id="btn-start-game" ${!canStart ? 'disabled' : ''}>
-                <span class="btn-3d-front">${startBtnText}</span>
-                <span class="btn-3d-depth"></span>
-              </button>
-            ` : `
-              <div class="lobby-waiting-indicator-3d">
-                <div class="spinner-3d"></div>
-                <span>Waiting for host…</span>
-              </div>
-            `}
-            
-            <button class="btn-3d btn-3d-danger" id="btn-leave-lobby">
-              <span class="btn-3d-front">🚪 Leave Lobby</span>
-              <span class="btn-3d-depth"></span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>`;
+  const host = state.currentPlayer.isHost && !isPublic;
+  const settings = state.lobbySettings;
+  const options = (values, current, format) => values.map(n =>
+    `<option value="${n}" ${n === current ? 'selected' : ''}>${format(n)}</option>`).join('');
+  const timerLabel = n => n >= 3600 ? 'Unlimited' : n + ' sec';
+  return `<h2>${isPublic ? 'Public' : 'Private'} room</h2>
+    <div class="lobby-row room-invite">
+      <strong class="lobby-room-code">${escapeHTML(state.roomCode)}</strong>
+      <button id="btn-copy-code">${copyFeedback === 'code' ? 'Copied!' : 'Copy code'}</button>
+      <button id="btn-copy-link">${copyFeedback === 'link' ? 'Copied!' : 'Invite link'}</button>
+    </div>
+    <h3>Players <small>${state.players.length} / ${settings.maxPlayers}</small></h3>
+    <div id="player-list">${state.players.map((p,i) => `
+      <div class="lobby-player-card-3d lobby-row">
+        ${getAvatarSVG(p.avatar, PLAYER_COLORS[i])}
+        <strong>${escapeHTML(p.name)}${p.id === state.currentPlayer.id ? ' (you)' : ''}</strong>
+        <small>${!p.connected ? 'Offline' : p.isHost && !isPublic ? 'Host' : 'Ready'}</small>
+        ${host && !p.isHost ? `<button class="btn-kick" aria-label="Remove ${escapeHTML(p.name)}" data-player-id="${escapeHTML(p.id)}" data-player-name="${escapeHTML(p.name)}">×</button>` : ''}
+      </div>`).join('')}</div>
+    <fieldset><legend>Choose your token</legend><div class="token-options">${renderTokenButtons({compact:true})}</div></fieldset>
+    ${state.currentPlayer.isHost && state.players.length === 1 ? `<label>Room privacy
+      <select id="setting-privacy"><option value="private" ${!isPublic ? 'selected' : ''}>Private · invite only</option><option value="public" ${isPublic ? 'selected' : ''}>Public · listed</option></select>
+      <small>Public rooms use standard rules and start automatically 15 seconds after a second player joins.</small>
+    </label>` : ''}
+    ${host || (isPublic && state.currentPlayer.isHost && state.players.length === 1) ? `<label>Player limit
+      <select id="setting-capacity">${options([2,3,4,5].filter(n => n >= state.players.length), settings.maxPlayers, n => n + ' players')}</select>
+    </label>` : ''}
+    ${host ? `<div class="room-actions">
+      <label>Starting cash<select id="setting-starting-money">${options([1000,1500,2000,2500,5000], settings.startingMoney, n => '$' + n)}</select></label>
+      <label>Turn timer<select id="setting-turn-timer">${options([30,60,90,120,99999], settings.turnTimer, timerLabel)}</select></label>
+    </div><label>Auction timer<select id="setting-auction">${options([6,10,15], settings.auctionSeconds, timerLabel)}</select>
+      <small>Every bid restarts the countdown.</small></label>
+    ${state.players.length === 1 ? `<label class="solo" for="setting-solo-mode"><input type="checkbox" id="setting-solo-mode" ${settings.soloMode ? 'checked' : ''}> Solo practice</label>` : ''}
+    <button class="primary" id="btn-start-game"></button>
+    ${state.players.length === 1 ? '<button id="btn-practice-bot">Practice against a bot</button>' : ''}` :
+    `<div class="rules-summary">Starting cash $${Number(settings.startingMoney)} · ${timerLabel(Number(settings.turnTimer))} per turn · ${settings.auctionSeconds}s per bid</div>
+    <strong id="${isPublic ? 'public-countdown' : 'host-status'}">Waiting for host…</strong>`}
+    <button id="btn-leave-lobby">Leave room</button>`;
 }
 
-/* ================================================================
-   EVENT BINDING
-   ================================================================ */
-function bindLobbyEvents() {
-  // Emoji picker (delegated)
-  document.querySelectorAll('.lobby-emoji-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (btn.disabled) return;
+function handleCountdown({ startsAt }) {
+  publicStart = startsAt;
+  updateCountdown();
+}
 
-      if (state.socket && state.roomCode && lobbyState === 'waiting') {
-        btn.classList.add('is-pending');
-        state.socket.emit('change-avatar', {
-          roomCode: state.roomCode,
-          playerId: state.currentPlayer.id,
-          avatar: btn.dataset.emoji
-        });
-        return;
-      }
+function updateCountdown() {
+  const el = document.getElementById('public-countdown');
+  if (!el) return;
+  el.dataset.active = String(Boolean(publicStart));
+  const seconds = Math.max(0, Math.ceil((publicStart - Date.now()) / 1000));
+  el.textContent = !publicStart ? 'Waiting for another player…' : seconds ? `Starting in ${seconds}s` : 'Starting…';
+}
 
-      state.currentPlayer.emoji = btn.dataset.emoji;
-      localStorage.setItem('monopoly_emoji', state.currentPlayer.emoji);
-      // Refresh just the emoji grid active states
-      document.querySelectorAll('.lobby-emoji-btn').forEach(b => {
-        b.classList.toggle('lobby-emoji-btn--active', b.dataset.emoji === state.currentPlayer.emoji);
-        b.setAttribute('aria-pressed', String(b.dataset.emoji === state.currentPlayer.emoji));
-      });
-      
-      // Live preview update
-      const preview = document.getElementById('current-token-preview');
-      if (preview) {
-        preview.innerHTML = getAvatarSVG(state.currentPlayer.emoji, '#7c6ff7');
-      }
-      // Update the token name label
-      const nameLabel = document.querySelector('.token-preview-name');
-      if (nameLabel) {
-        const idx = AVATARS.indexOf(state.currentPlayer.emoji);
-        nameLabel.textContent = idx >= 0 ? AVATAR_NAMES[idx] : '';
-      }
-    });
+function listRooms() {
+  const list = document.getElementById('public-list');
+  if (!list || !isSocketReady()) return;
+  state.socket.timeout(4000).emit('list-public-rooms', (err, rooms) => {
+    if (!list.isConnected) return;
+    if (err) {
+      list.textContent = 'Could not load rooms. Retrying…';
+      return;
+    }
+    const html = rooms.map(({code, count, capacity}) =>
+      `<button data-room-code="${escapeHTML(code)}">Room ${escapeHTML(code)} <small>${count}/${capacity} players</small> Join →</button>`
+    ).join('') || 'No open rooms yet. Start one below.';
+    if (list.innerHTML !== html) list.innerHTML = html;
   });
-
-  // State-specific bindings
-  switch (lobbyState) {
-    case 'initial':
-      bindInitialEvents();
-      break;
-    case 'join':
-      bindJoinEvents();
-      break;
-    case 'waiting':
-      bindWaitingEvents();
-      break;
-  }
 }
 
 function bindInitialEvents() {
-  const nameInput = document.getElementById('username-input');
-  const btnPlayPrimary = document.getElementById('btn-play-primary');
-  const btnAllRooms = document.getElementById('btn-all-rooms');
-  const btnCreatePrivate = document.getElementById('btn-create-private');
-
-  if (nameInput) {
-    nameInput.addEventListener('input', () => {
-      state.currentPlayer.name = nameInput.value.trim();
-      localStorage.setItem('monopoly_username', state.currentPlayer.name);
-    });
-    nameInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        if (!validateName()) return;
-        emitCreateRoom();
-      }
-    });
-    nameInput.focus();
+  const input = document.getElementById('username-input');
+  input.oninput = () => {
+    state.currentPlayer.name = input.value.trim();
+    localStorage.setItem('monopoly_username', state.currentPlayer.name);
+  };
+  if (lobbyState === 'public') {
+    document.getElementById('btn-back').onclick = () => { lobbyState = 'initial'; refreshCard(); };
+    document.getElementById('btn-create-public').onclick = () => emitCreateRoom('public');
+    document.getElementById('public-list').onclick = e => {
+      const room = e.target.closest('[data-room-code]');
+      if (room) emitJoinRoom(room.dataset.roomCode);
+    };
+    listRooms();
+    lobbyTimer = setInterval(listRooms, 5000);
+    return;
   }
-
-  if (btnPlayPrimary) {
-    btnPlayPrimary.addEventListener('click', () => {
-      if (!validateName()) return;
-      lobbyState = 'join';
-      errorMessage = '';
-      refreshCard();
-    });
-  }
-
-  if (btnAllRooms) {
-    btnAllRooms.addEventListener('click', () => {
-      showError('Public matchmaking is coming soon! Create a private game or join with a room code.');
-    });
-  }
-
-  if (btnCreatePrivate) {
-    btnCreatePrivate.addEventListener('click', () => {
-      if (!validateName()) return;
-      emitCreateRoom();
-    });
-  }
+  const start = mode => {
+    if (!input.value.trim()) input.value = 'Guest' + Math.floor(1000 + Math.random() * 9000);
+    emitCreateRoom(mode);
+  };
+  const quickPlay = () => start('quick');
+  document.getElementById('btn-practice').onclick = () => start('practice');
+  input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) quickPlay(); };
+  document.getElementById('btn-quick-play').onclick = quickPlay;
+  document.getElementById('btn-create-private').onclick = () => emitCreateRoom('private');
+  document.getElementById('btn-play-primary').onclick = () => {
+    lobbyState = 'join';
+    joinTargetCode = '';
+    errorMessage = '';
+    refreshCard();
+  };
+  document.getElementById('btn-public-rooms').onclick = () => {
+    lobbyState = 'public';
+    errorMessage = '';
+    refreshCard();
+  };
 }
+
 
 function bindJoinEvents() {
   const nameInput = document.getElementById('username-input');
   const codeInput = document.getElementById('room-code-input');
   const btnJoin = document.getElementById('btn-join-submit');
   const btnBack = document.getElementById('btn-back');
-  const btnBackCancel = document.getElementById('btn-back-cancel');
+
 
   if (nameInput) {
     nameInput.addEventListener('input', () => {
@@ -758,13 +390,13 @@ function bindJoinEvents() {
   }
 
   if (codeInput) {
-    if (state.roomCode) {
-      codeInput.value = state.roomCode;
-    }
+
     codeInput.addEventListener('input', () => {
-      codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      joinTargetCode = codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     });
-    codeInput.focus();
+    if (state.currentPlayer.name) codeInput.focus();
+    else nameInput.focus();
+    nameInput.onkeydown = e => { if (e.key === 'Enter') emitJoinRoom(codeInput.value); };
 
     // Enter key to submit
     codeInput.addEventListener('keydown', (e) => {
@@ -792,7 +424,7 @@ function bindJoinEvents() {
   };
 
   if (btnBack) btnBack.addEventListener('click', goBack);
-  if (btnBackCancel) btnBackCancel.addEventListener('click', goBack);
+
 }
 
 function bindWaitingEvents() {
@@ -814,23 +446,29 @@ function bindWaitingEvents() {
   }
 
   if (btnStart) {
+    document.getElementById('btn-practice-bot')?.addEventListener('click', () => {
+      if (isSocketReady()) state.socket.emit('start-game', { practiceOpponent: true });
+    });
     btnStart.addEventListener('click', () => {
       if (state.socket) {
-        state.socket.emit('start-game', {
-          roomCode: state.roomCode,
-          settings: state.lobbySettings
-        });
+        state.socket.emit('start-game', { roomCode: state.roomCode });
       }
     });
   }
 
   // Bind settings controls if host
   if (state.currentPlayer.isHost) {
+    const privacy = document.getElementById('setting-privacy');
+    const capacity = document.getElementById('setting-capacity');
+    const auction = document.getElementById('setting-auction');
     const startingMoneySelect = document.getElementById('setting-starting-money');
     const turnTimerSelect = document.getElementById('setting-turn-timer');
     const soloModeCheckbox = document.getElementById('setting-solo-mode');
 
     const onSettingChange = () => {
+      state.lobbySettings.privateRoom = privacy?.value !== 'public';
+      state.lobbySettings.maxPlayers = Number(capacity.value);
+      state.lobbySettings.auctionSeconds = Number(auction?.value || 6);
       state.lobbySettings.startingMoney = Number(startingMoneySelect?.value || 1500);
       state.lobbySettings.turnTimer = Number(turnTimerSelect?.value || 90);
       state.lobbySettings.soloMode = soloModeCheckbox?.checked || false;
@@ -847,6 +485,9 @@ function bindWaitingEvents() {
       updateStartButton();
     };
 
+    privacy?.addEventListener('change', onSettingChange);
+    capacity?.addEventListener('change', onSettingChange);
+    auction?.addEventListener('change', onSettingChange);
     startingMoneySelect?.addEventListener('change', onSettingChange);
     turnTimerSelect?.addEventListener('change', onSettingChange);
     soloModeCheckbox?.addEventListener('change', onSettingChange);
@@ -876,6 +517,9 @@ function bindWaitingEvents() {
       }
       state.roomCode = null;
       state.players = [];
+      state.lobbySettings = null;
+      isPublic = false;
+      publicStart = null;
       state.currentPlayer.isHost = false;
       lobbyState = 'initial';
       location.hash = '#lobby';
@@ -884,55 +528,6 @@ function bindWaitingEvents() {
   }
 }
 
-/* ── Interactive 2.5D tilt effect ────────────────────────────────── */
-export function initTiltEffect() {
-  const page = document.getElementById('lobby-page');
-  if (!page) return;
-
-  const handleMouseMove = (e) => {
-    const panels = page.querySelectorAll('.lobby-panel-3d');
-    const { clientX, clientY } = e;
-    const { innerWidth, innerHeight } = window;
-    
-    const xOffset = clientX - innerWidth / 2;
-    const yOffset = clientY - innerHeight / 2;
-    
-    // Subtle tilt angle
-    const rx = -(yOffset / innerHeight) * 12;
-    const ry = (xOffset / innerWidth) * 12;
-    
-    panels.forEach(panel => {
-      panel.style.setProperty('--rx', `${rx}deg`);
-      panel.style.setProperty('--ry', `${ry}deg`);
-    });
-  };
-
-  const handleMouseLeave = () => {
-    const panels = page.querySelectorAll('.lobby-panel-3d');
-    panels.forEach(panel => {
-      panel.style.setProperty('--rx', `0deg`);
-      panel.style.setProperty('--ry', `0deg`);
-    });
-  };
-
-  // Clean old ones to avoid duplicates
-  if (page._tiltMouseMove) {
-    page.removeEventListener('mousemove', page._tiltMouseMove);
-  }
-  if (page._tiltMouseLeave) {
-    page.removeEventListener('mouseleave', page._tiltMouseLeave);
-  }
-
-  page.addEventListener('mousemove', handleMouseMove);
-  page.addEventListener('mouseleave', handleMouseLeave);
-  
-  page._tiltMouseMove = handleMouseMove;
-  page._tiltMouseLeave = handleMouseLeave;
-}
-
-/* ================================================================
-   SOCKET LISTENERS
-   ================================================================ */
 let socketListenersAttached = false;
 
 function setupSocketListeners() {
@@ -946,9 +541,10 @@ function setupSocketListeners() {
   if (socketListenersAttached) return;
   socketListenersAttached = true;
 
+  state.socket.on('public-countdown', handleCountdown);
   state.socket.on('connect', handleSocketConnect);
   state.socket.on('disconnect', handleSocketDisconnect);
-  state.socket.on('room-created', handleRoomCreated);
+  state.socket.on('room-created', handlePlayerJoined);
   state.socket.on('room-joined', handlePlayerJoined);
   state.socket.on('player-joined', handlePlayerJoined);
   state.socket.on('player-left', handlePlayerLeft);
@@ -969,9 +565,10 @@ function removeSocketListeners() {
   }
   socketListenersAttached = false;
 
+  state.socket.off('public-countdown', handleCountdown);
   state.socket.off('connect', handleSocketConnect);
   state.socket.off('disconnect', handleSocketDisconnect);
-  state.socket.off('room-created', handleRoomCreated);
+  state.socket.off('room-created', handlePlayerJoined);
   state.socket.off('room-joined', handlePlayerJoined);
   state.socket.off('player-joined', handlePlayerJoined);
   state.socket.off('player-left', handlePlayerLeft);
@@ -988,7 +585,7 @@ function removeSocketListeners() {
 function handleSocketConnect() {
   connectionHint = '';
   // Re-join waiting room after a network drop so lobby login stays durable
-  if (lobbyState === 'waiting' && state.roomCode) {
+  if (lobbyState === 'waiting' && state.roomCode && !pendingAction) {
     emitJoinRoom(state.roomCode, { silent: true });
   }
   refreshCard();
@@ -996,37 +593,17 @@ function handleSocketConnect() {
 
 function handleSocketDisconnect() {
   connectionHint = 'Disconnected — reconnecting…';
-  if (lobbyState === 'initial' || lobbyState === 'join' || lobbyState === 'waiting') {
-    refreshCard();
-  }
-}
-
-function handleRoomCreated(data) {
   pendingAction = null;
-  state.roomCode = data.roomCode;
-  saveReconnectToken(data.roomCode, data.reconnectToken);
-  state.currentPlayer.isHost = true;
-  state.currentPlayer.id = data.player?.id || state.currentPlayer.id;
-  state.currentPlayer.color = data.player?.color || PLAYER_COLORS[0];
-  state.currentPlayer.emoji = data.player?.avatar || state.currentPlayer.emoji;
-  state.players = normalizePlayers(data.players || [{
-    id: state.currentPlayer.id,
-    name: state.currentPlayer.name,
-    emoji: state.currentPlayer.emoji,
-    isHost: true,
-    connected: true
-  }]);
-  lobbyState = 'waiting';
-  errorMessage = '';
-  connectionHint = '';
-
-  localStorage.setItem('monopoly_username', state.currentPlayer.name);
-  localStorage.setItem('monopoly_emoji', state.currentPlayer.emoji);
-
-  location.hash = `#lobby/${data.roomCode}`;
+  refreshCard();
 }
 
 function handlePlayerJoined(data) {
+  const practice = pendingAction === 'practice' && data.roomCode && data.visibility === 'private';
+  if (data.roomCode) {
+    isPublic = data.visibility === 'public';
+    publicStart = data.startsAt;
+    if (data.settings) state.lobbySettings = { startingMoney: 1500, turnTimer: 90, soloMode: false, ...data.settings };
+  }
   pendingAction = null;
   if (data.roomCode && data.reconnectToken) {
     saveReconnectToken(data.roomCode, data.reconnectToken);
@@ -1046,14 +623,17 @@ function handlePlayerJoined(data) {
   if (data.roomCode) {
     state.roomCode = data.roomCode;
   }
-  if (lobbyState === 'join' || lobbyState === 'initial') {
-    lobbyState = 'waiting';
-  }
+  lobbyState = 'waiting';
   errorMessage = '';
   connectionHint = '';
 
   localStorage.setItem('monopoly_username', state.currentPlayer.name);
   localStorage.setItem('monopoly_emoji', state.currentPlayer.emoji);
+
+  if (practice && me?.isHost) {
+    state.socket.emit('start-game', { practiceOpponent: true });
+    return;
+  }
 
   // Active game already started — jump straight into the board
   if (data.gameState) {
@@ -1134,6 +714,7 @@ function handleKicked(data) {
 
 function handleLobbySettingsUpdated(data) {
   if (data.settings) {
+    isPublic = data.visibility === 'public';
     state.lobbySettings = data.settings;
     refreshCard();
   }
@@ -1152,23 +733,24 @@ function handleHostTransferred(data) {
 /* ================================================================
    ACTIONS
    ================================================================ */
-async function emitCreateRoom() {
+async function emitCreateRoom(mode) {
   if (!validateName()) return;
   if (pendingAction) return;
-  pendingAction = 'create';
+  pendingAction = mode;
   errorMessage = '';
   refreshCard();
 
   try {
     await waitForSocket();
-    state.socket.emit('create-room', {
+    state.socket.emit(mode === 'quick' ? 'quick-play' : 'create-room', {
+      visibility: mode === 'public' || mode === 'quick' ? 'public' : 'private',
       // Send both naming styles so older/newer server handlers always work
       playerName: state.currentPlayer.name,
       username: state.currentPlayer.name,
       playerEmoji: state.currentPlayer.emoji,
       avatar: state.currentPlayer.emoji,
       playerId: state.currentPlayer.id,
-      settings: { ...(state.lobbySettings || {}), privateRoom: true }
+      settings: state.lobbySettings
     });
   } catch (err) {
     pendingAction = null;
@@ -1221,32 +803,44 @@ async function emitJoinRoom(code, options = {}) {
    ================================================================ */
 function refreshCard() {
   const card = document.getElementById('lobby-card');
-  if (card) {
-    const isWaiting = lobbyState === 'waiting';
-    card.className = isWaiting ? 'lobby-card glass-card lobby-card--waiting' : 'lobby-card lobby-card--initial';
-    card.innerHTML = buildStateContent();
-    bindLobbyEvents();
-    initTiltEffect();
-  }
+  if (!card) return;
+  clearInterval(lobbyTimer);
+  const active = card.contains(document.activeElement) ? document.activeElement : null;
+  card.innerHTML = buildStateContent();
+  card.querySelectorAll('.lobby-emoji-btn').forEach(btn => {
+    btn.onclick = () => {
+      const avatar = btn.dataset.emoji;
+      if (lobbyState === 'waiting') {
+        if (isSocketReady()) state.socket.emit('change-avatar', { roomCode: state.roomCode, playerId: state.currentPlayer.id, avatar });
+        return;
+      }
+      state.currentPlayer.emoji = avatar;
+      localStorage.setItem('monopoly_emoji', avatar);
+      card.querySelectorAll('.lobby-emoji-btn').forEach(b => {
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+    };
+  });
+  if (lobbyState === 'waiting') {
+    bindWaitingEvents();
+    updateStartButton();
+    if (isPublic) {
+      updateCountdown();
+      lobbyTimer = setInterval(updateCountdown, 500);
+    }
+  } else if (lobbyState === 'join') bindJoinEvents();
+  else bindInitialEvents();
+  if (pendingAction) card.querySelectorAll('button, input').forEach(el => el.disabled = true);
+  if (active?.id) document.getElementById(active.id)?.focus({preventScroll: true});
+  if (active?.dataset.emoji) card.querySelector('[aria-pressed="true"]')?.focus({preventScroll: true});
 }
 
-/** Update only the start button text/state without rebuilding the entire UI */
 function updateStartButton() {
-  const btnStart = document.getElementById('btn-start-game');
-  if (!btnStart) return;
-
-  const canStart = state.currentPlayer.isHost && (state.players.length >= 2 || state.lobbySettings.soloMode);
-  let startBtnText = '🚀 Start Game';
-  if (state.currentPlayer.isHost && state.players.length < 2 && state.lobbySettings.soloMode) {
-    startBtnText = '🚀 Start Solo Play';
-  } else if (state.currentPlayer.isHost && state.players.length < 2) {
-    startBtnText = `⏳ Need 2+ players (${state.players.length}/2)`;
-  }
-
-  btnStart.disabled = !canStart;
-  btnStart.classList.toggle('btn-3d-pulse', canStart);
-  const front = btnStart.querySelector('.btn-3d-front');
-  if (front) front.textContent = startBtnText;
+  const button = document.getElementById('btn-start-game');
+  if (!button) return;
+  const solo = state.players.filter(player => player.connected).length < 2;
+  button.disabled = !isSocketReady() || (solo && !state.lobbySettings.soloMode);
+  button.textContent = !solo ? 'Start Game' : state.lobbySettings.soloMode ? 'Start Solo Play' : 'Waiting for another player…';
 }
 
 function validateName() {
@@ -1281,7 +875,7 @@ function showError(msg) {
 }
 
 function copyToClipboard(text, type) {
-  navigator.clipboard.writeText(text).then(() => {
+  (navigator.clipboard?.writeText(text) ?? Promise.reject()).then(() => {
     copyFeedback = type;
     refreshCard();
     if (copyTimeout) clearTimeout(copyTimeout);
@@ -1311,7 +905,7 @@ function copyToClipboard(text, type) {
 
 function escapeHTML(str) {
   if (!str) return '';
-  return str.replace(/[&<>"']/g, c => ({
+  return String(str).replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[c]);
 }

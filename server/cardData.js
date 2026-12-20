@@ -1,7 +1,7 @@
 const CHANCE_CARDS = [
   { id: 'chance-1', type: 'chance', text: 'Advance to GO (Collect $200)', action: { type: 'move-to', position: 0 } },
   { id: 'chance-2', type: 'chance', text: 'Advance to Andaman Isles (Collect $200 if you pass GO).', action: { type: 'move-to', position: 39 } },
-  { id: 'chance-3', type: 'chance', text: 'Advance to Bengaluru. If you pass GO, collect $200.', action: { type: 'move-to', position: 16 } },
+  { id: 'chance-3', type: 'chance', text: 'Advance to Bengaluru. If you pass GO, collect $200.', action: { type: 'move-to', position: 13 } },
   { id: 'chance-4', type: 'chance', text: 'Advance to the nearest Railroad. If unowned, you may buy it. If owned, pay owner twice the rental.', action: { type: 'nearest-railroad', payMultiplier: 2 } },
   { id: 'chance-5', type: 'chance', text: 'Advance to the nearest Railroad. If unowned, you may buy it. If owned, pay owner twice the rental.', action: { type: 'nearest-railroad', payMultiplier: 2 } },
   { id: 'chance-6', type: 'chance', text: 'Advance to the nearest Utility. If unowned, you may buy it. If owned, throw dice and pay owner 10 times amount thrown.', action: { type: 'nearest-utility', multiplier: 10 } },

@@ -3,7 +3,7 @@
 // and coordinates other modular board components and modals.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { clearReconnectToken, getReconnectToken, saveReconnectToken, state as globalState, toggleTheme } from '../main.js';
+import { clearReconnectToken, getReconnectToken, saveReconnectToken, state as globalState, createThemeSwitch } from '../main.js';
 import { transport } from '../network/transport.js';
 import { createBoard, updateBoard, animateTokenMove, destroyBoard } from '../components/board.js';
 import {
@@ -14,7 +14,6 @@ import {
   setRollCallback,
   showDiceResult,
 } from '../components/dice.js';
-import { BoardCameraController } from '../controllers/boardCameraController.js';
 import { DiceRollController, DICE_ROLL_STATES } from '../controllers/diceRollController.js';
 import { createPlayerPanel, updatePlayerPanel } from '../components/playerPanel.js';
 import { createEventLog, addEvent, clearEvents } from '../components/eventLog.js';
@@ -44,7 +43,14 @@ const PLAYER_COLORS = SHARED_PLAYER_COLORS;
 const PLAYER_AVATARS = ['🚀', '🛸', '👾', '💎', '👑'];
 const TURN_DURATION = 90; // seconds
 
-const uiIcon = (name) => `<span class="game-ui-icon game-ui-icon--${name}" aria-hidden="true"></span>`;
+const toolbarIcons = {
+  gamepad: '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 10h.1M10 10h.1M14 10h.1M18 10h.1M8 14h8"/>',
+  help: '<circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14m0 3h.01"/>',
+  sound: '<path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/>',
+  'sound-off': '<path d="M3 9h4l5-5v16l-5-5H3zm13 1 5 5m-5 0 5-5"/>',
+  copy: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V5q0-2 2-2h9q2 0 2 2"/>',
+};
+const uiIcon = name => `<svg class="toolbar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${toolbarIcons[name]}</svg>`;
 
 let gameState = {
   board: [],
@@ -89,7 +95,7 @@ let lastPanelSec = 0;
 let styleInjected = false;
 let els = {};
 let activeKeyDownHandler = null;
-let boardCameraController = null;
+let panelMediaController;
 let diceRollController = null;
 let gameRenderGeneration = 0;
 
@@ -456,7 +462,7 @@ function updateActions() {
   refreshRollControl();
 
   // End turn
-  const canEnd = my && !isDebt && phase === 'end-turn';
+  const canEnd = my && !isDebt && phase === 'end-turn' && !diceRollController?.isBusy();
   els.actionBtns.endTurn.disabled = !canEnd;
   els.actionBtns.endTurn.classList.toggle('hidden', !canEnd);
 
@@ -471,7 +477,7 @@ function updateActions() {
   }
 
   if (els.voteKickBtn) {
-    const opponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt);
+    const opponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot);
     const canVoteKick = opponents.length > 0;
     els.voteKickBtn.classList.toggle('hidden', !canVoteKick);
     els.voteKickBtn.disabled = !canVoteKick;
@@ -480,18 +486,16 @@ function updateActions() {
 
   if (els.hostControlsBtn) {
     const amHost = !!globalState.currentPlayer?.isHost || !!getMyPlayer()?.isHost;
-    const hasOpponents = gameState.players.some(p => p.id !== gameState.myPlayerId && !p.isBankrupt);
+    const hasOpponents = gameState.players.some(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot);
     els.hostControlsBtn.classList.toggle('hidden', !(amHost && hasOpponents));
   }
 
   // Quit / Leave button state update
   if (els.quitBtn) {
     if (myPlayer && myPlayer.isBankrupt) {
-      els.quitBtn.innerHTML = '🚪 Leave';
       els.quitBtn.textContent = 'Leave';
       els.quitBtn.classList.remove('game-command-btn--danger');
     } else {
-      els.quitBtn.innerHTML = '🏳️ Surrender';
       els.quitBtn.textContent = 'Surrender';
       els.quitBtn.classList.add('game-command-btn--danger');
     }
@@ -522,6 +526,7 @@ function updateLocalState(serverState, { deferBoard = false, deferOverlays = fal
   if (!serverState) return;
 
   gameState.board = serverState.board || gameState.board;
+  gameState.settings = serverState.settings || gameState.settings;
   gameState.roomCode = serverState.roomCode || gameState.roomCode;
   gameState.phase = serverState.turnPhase;
   gameState.pendingAction = serverState.pendingAction;
@@ -538,7 +543,7 @@ function updateLocalState(serverState, { deferBoard = false, deferOverlays = fal
   gameState.turnDuration = cfgTimer >= 3600 ? null : cfgTimer;
 
   if (serverState.turnTimer !== undefined && serverState.turnTimer !== null) {
-    gameState.turnExpiresAt = Date.now() + serverState.turnTimer * 1000;
+    gameState.turnExpiresAt = serverState.turnExpiresAt ?? Date.now() + serverState.turnTimer * 1000;
   } else {
     gameState.turnExpiresAt = null;
   }
@@ -619,8 +624,14 @@ function updateLocalState(serverState, { deferBoard = false, deferOverlays = fal
   startLocalTimer();
 }
 
+function openGameDialog(dialog) {
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
+}
+
 function showVoteKickModal() {
-  const opponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt);
+  const opponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot);
   if (opponents.length === 0) {
     showToast('Vote kick needs another active player');
     return;
@@ -629,8 +640,8 @@ function showVoteKickModal() {
   const existing = document.querySelector('.vote-kick-overlay');
   if (existing) existing.remove();
 
-  const overlay = document.createElement('div');
-  overlay.className = 'vote-kick-overlay';
+  const overlay = document.createElement('dialog');
+  overlay.className = 'game-dialog vote-kick-overlay';
   overlay.innerHTML = `
     <div class="vote-kick-card" role="dialog" aria-modal="true" aria-label="Vote kick player">
       <div class="vote-kick-title">Vote kick</div>
@@ -648,30 +659,31 @@ function showVoteKickModal() {
     item.type = 'button';
     item.className = 'vote-kick-player';
     item.innerHTML = `
-      <span class="vote-kick-player-name">${player.name || 'Player'}</span>
+      <span class="vote-kick-player-name"></span>
       <span class="vote-kick-player-money">$${(player.money ?? 0).toLocaleString()}</span>
     `;
+    item.querySelector('.vote-kick-player-name').textContent = player.name || 'Player';
     item.addEventListener('click', () => {
       transport.emit('vote-kick', { targetPlayerId: player.id });
       addEvent(`Vote kick started against ${player.name || 'Player'}.`, 'system');
-      overlay.remove();
+      overlay.close();
     });
     list.appendChild(item);
   });
 
-  overlay.querySelector('.vote-kick-close').addEventListener('click', () => overlay.remove());
+  overlay.querySelector('.vote-kick-close').addEventListener('click', () => overlay.close());
   overlay.addEventListener('click', (event) => {
-    if (event.target === overlay) overlay.remove();
+    if (event.target === overlay) overlay.close();
   });
-  document.body.appendChild(overlay);
+  openGameDialog(overlay);
 }
 
 function showGamepadControlsModal() {
   const existing = document.querySelector('.info-modal-overlay');
   if (existing) existing.remove();
 
-  const overlay = document.createElement('div');
-  overlay.className = 'info-modal-overlay animate-fade-in';
+  const overlay = document.createElement('dialog');
+  overlay.className = 'game-dialog info-modal-overlay animate-fade-in';
   overlay.innerHTML = `
     <div class="info-modal-card" role="dialog" aria-modal="true" aria-label="Game Controls">
       <div class="info-modal-title">🎮 Game Controls & Hotkeys</div>
@@ -686,30 +698,30 @@ function showGamepadControlsModal() {
         </div>
         <div class="info-section">
           <h3>Board Interaction</h3>
-          <p>Drag the board to pan. Click any tile to view its property card, mortgage it, or build houses.</p>
+          <p>Select any tile to view its property card, mortgage it, or build houses.</p>
         </div>
       </div>
       <div class="info-modal-footer">
-        <button type="button" class="info-modal-close">Awesome</button>
+        <button type="button" class="info-modal-close">Close</button>
       </div>
     </div>
   `;
-  overlay.querySelector('.info-modal-close').addEventListener('click', () => overlay.remove());
+  overlay.querySelector('.info-modal-close').addEventListener('click', () => overlay.close());
   overlay.addEventListener('click', (event) => {
-    if (event.target === overlay) overlay.remove();
+    if (event.target === overlay) overlay.close();
   });
-  document.body.appendChild(overlay);
+  openGameDialog(overlay);
 }
 
 function showHelpModal() {
   const existing = document.querySelector('.info-modal-overlay');
   if (existing) existing.remove();
 
-  const overlay = document.createElement('div');
-  overlay.className = 'info-modal-overlay animate-fade-in';
+  const overlay = document.createElement('dialog');
+  overlay.className = 'game-dialog info-modal-overlay animate-fade-in';
   overlay.innerHTML = `
     <div class="info-modal-card" role="dialog" aria-modal="true" aria-label="How to Play">
-      <div class="info-modal-title">ℹ️ How to Play Monotrade</div>
+      <div class="info-modal-title">ℹ️ How to Play MonoTrade</div>
       <div class="info-modal-body" style="max-height: 320px; overflow-y: auto;">
         <div class="info-section">
           <h3>The Objective</h3>
@@ -731,11 +743,11 @@ function showHelpModal() {
       </div>
     </div>
   `;
-  overlay.querySelector('.info-modal-close').addEventListener('click', () => overlay.remove());
+  overlay.querySelector('.info-modal-close').addEventListener('click', () => overlay.close());
   overlay.addEventListener('click', (event) => {
-    if (event.target === overlay) overlay.remove();
+    if (event.target === overlay) overlay.close();
   });
-  document.body.appendChild(overlay);
+  openGameDialog(overlay);
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
@@ -744,9 +756,7 @@ function showHelpModal() {
 
 export function render(container, roomCode) {
   gameRenderGeneration += 1;
-  boardCameraController?.destroy();
   diceRollController?.destroy();
-  boardCameraController = null;
   diceRollController = null;
   injectStyles();
   document.documentElement.classList.add('game-active-root');
@@ -792,22 +802,24 @@ export function render(container, roomCode) {
   voteKickBtn.addEventListener('click', showVoteKickModal);
   els.voteKickBtn = voteKickBtn;
 
-  const roomSection = document.createElement('div');
-  roomSection.className = 'topbar-room';
-  roomSection.innerHTML = `Room: <span class="room-code-badge">${roomCode}</span>`;
-
   els.timerWrapper = createTimer();
 
   // Global Keyboard Shortcuts
   activeKeyDownHandler = (e) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open], .trade-overlay, .auction-overlay, .card-modal-overlay, .prop-card')) return;
+    if (e.key === 'Escape' && document.body.classList.contains('game-sidebar-open')) {
+      closePanel();
+      return;
+    }
+    if (e.key === ' ' && (centerArea.inert || e.target.closest('button'))) return;
     if (e.target.closest('input, select, textarea, [contenteditable]')) return;
     if (e.key === ' ') {
       e.preventDefault();
       if (isMyTurn()) {
         if (gameState.phase === 'waiting' || gameState.phase === 'rolling') {
           diceRollController?.request();
-        } else if (gameState.phase === 'end-turn') {
-          transport.emit('end-turn');
+        } else if (gameState.phase === 'end-turn' && !els.actionBtns.endTurn.disabled) {
+          els.actionBtns.endTurn.click();
         }
       }
     } else if (e.key.toLowerCase() === 't') {
@@ -820,8 +832,7 @@ export function render(container, roomCode) {
       const chatInput = document.getElementById('chat-input');
       if (chatInput) {
         e.preventDefault();
-        const chatTab = document.querySelector('.sidebar-tab-btn[data-tab="chat"]');
-        if (chatTab) chatTab.click();
+        setPanel('chat');
         chatInput.focus();
       }
     }
@@ -832,34 +843,34 @@ export function render(container, roomCode) {
   const gameLayout = document.createElement('div');
   gameLayout.className = 'game-layout';
 
-  // === RIGHT SIDEBAR HEADER (Brand & Tools) ===
-  const rightHeader = document.createElement('div');
-  rightHeader.className = 'right-sidebar-header';
-  rightHeader.innerHTML = `
+  // === Game header ===
+
+  const leftHeader = document.createElement('div');
+  leftHeader.className = 'left-sidebar-header';
+  leftHeader.innerHTML = `
     <div class="left-sidebar-brand-row">
       ${getBrandLockup({ className: 'game-brand-lockup', compact: true })}
       <div class="left-sidebar-tools">
-        <button class="tool-btn btn-gamepad" title="Game Controls">${uiIcon('gamepad')}</button>
-        <button class="tool-btn btn-help" title="Rules & How to Play">${uiIcon('help')}</button>
+        <button class="tool-btn btn-gamepad" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">${uiIcon('gamepad')}</button>
+        <button class="tool-btn btn-help" title="How to play" aria-label="How to play">${uiIcon('help')}</button>
         <button class="tool-btn btn-mute" title="Toggle Sound">${uiIcon('sound')}</button>
-        <button class="tool-btn btn-zoom" title="Reset board view" aria-label="Reset board view">${uiIcon('search')}</button>
       </div>
     </div>
   `;
-  rightHeader.querySelector('.btn-gamepad').addEventListener('click', showGamepadControlsModal);
-  rightHeader.querySelector('.btn-help').addEventListener('click', showHelpModal);
-  
-  const toolMuteBtn = rightHeader.querySelector('.btn-mute');
-  toolMuteBtn.addEventListener('click', () => {
-    const nowMuted = SoundManager.toggleMute();
+  leftHeader.querySelector('.btn-gamepad').addEventListener('click', showGamepadControlsModal);
+  leftHeader.querySelector('.btn-help').addEventListener('click', showHelpModal);
+
+  const toolMuteBtn = leftHeader.querySelector('.btn-mute');
+  toolMuteBtn.before(createThemeSwitch());
+  function updateMuteButton(nowMuted) {
     toolMuteBtn.innerHTML = uiIcon(nowMuted ? 'sound-off' : 'sound');
     toolMuteBtn.classList.toggle('muted', nowMuted);
+    toolMuteBtn.setAttribute('aria-label', 'Sound');
+    toolMuteBtn.setAttribute('aria-pressed', String(!nowMuted));
     toolMuteBtn.title = nowMuted ? 'Unmute sound' : 'Mute sound';
-  });
-
-  rightHeader.querySelector('.btn-zoom').addEventListener('click', () => {
-    boardCameraController?.reset();
-  });
+  }
+  updateMuteButton(SoundManager.isMuted());
+  toolMuteBtn.addEventListener('click', () => updateMuteButton(SoundManager.toggleMute()));
 
   const hostControlsBtn = document.createElement('button');
   hostControlsBtn.className = 'game-command-btn host-controls-btn hidden';
@@ -869,40 +880,13 @@ export function render(container, roomCode) {
   hostControlsBtn.addEventListener('click', showVoteKickModal);
   els.hostControlsBtn = hostControlsBtn;
 
-  const topbar = document.createElement('div');
-  topbar.className = 'game-topbar';
-  topbar.innerHTML = `
-    <div class="topbar-turn">
-      <div class="topbar-avatar" aria-hidden="true"></div>
-      <div class="topbar-turn-copy">
-        <div class="topbar-turn-label">Current turn</div>
-        <div class="topbar-player-name">Synchronizing</div>
-      </div>
-    </div>
-    <div class="topbar-brand">
-      ${getBrandLockup({ className: 'game-brand-lockup game-brand-lockup--topbar', compact: true })}
-    </div>
-    <div class="topbar-controls"></div>
-  `;
-  els.topbarAvatar = topbar.querySelector('.topbar-avatar');
-  els.topbarName = topbar.querySelector('.topbar-player-name');
-
-  const topbarControls = topbar.querySelector('.topbar-controls');
-  const topbarToolGroup = document.createElement('div');
-  topbarToolGroup.className = 'topbar-tool-group';
-  const gamepadBtn = rightHeader.querySelector('.btn-gamepad');
-  const helpBtn = rightHeader.querySelector('.btn-help');
-  const zoomBtn = rightHeader.querySelector('.btn-zoom');
-  [gamepadBtn, helpBtn, toolMuteBtn, zoomBtn].forEach(btn => {
-    btn.classList.add('topbar-icon-btn');
-    topbarToolGroup.appendChild(btn);
-  });
-  topbarControls.appendChild(roomSection);
-  topbarControls.appendChild(topbarToolGroup);
-  topbarControls.appendChild(hostControlsBtn);
-  topbarControls.appendChild(voteKickBtn);
-  topbarControls.appendChild(quitBtn);
-  topbarControls.appendChild(els.timerWrapper);
+  // === Room controls ===
+  const rightControlsRow = document.createElement('div');
+  rightControlsRow.className = 'right-sidebar-controls';
+  rightControlsRow.appendChild(hostControlsBtn);
+  rightControlsRow.appendChild(voteKickBtn);
+  rightControlsRow.appendChild(quitBtn);
+  rightControlsRow.appendChild(els.timerWrapper);
 
   // === SHARE GAME LINK ===
   const sharePanel = document.createElement('div');
@@ -915,6 +899,28 @@ export function render(container, roomCode) {
       <button class="share-game-copy" type="button">${uiIcon('copy')} Copy</button>
     </div>
   `;
+  const settingsButton = document.createElement('button');
+  settingsButton.className = 'room-details';
+  settingsButton.textContent = 'Room settings';
+  sharePanel.append(settingsButton);
+  settingsButton.onclick = () => {
+    const rules = gameState.settings || globalState.lobbySettings || {};
+    const dialog = document.createElement('dialog');
+    dialog.className = 'game-dialog info-modal-overlay';
+    dialog.innerHTML = `<section class="info-modal-card"><h2>Room settings</h2>
+      <p>Player limit · ${Number(rules.maxPlayers || 5)}</p>
+      <p>Starting cash · $${Number(rules.startingMoney || 1500).toLocaleString()}</p>
+      <p>Turn timer · ${rules.turnTimer >= 3600 ? 'Unlimited' : Number(rules.turnTimer || 90) + ' seconds'}</p>
+      <p>Auction · ${Number(rules.auctionSeconds || 6)} seconds per bid</p>
+      <label>Game volume <input type="range" min="0" max="100" value="${SoundManager.volume()}" /></label>
+      <button class="info-modal-close">Close</button></section>`;
+    dialog.querySelector('input').oninput = e => {
+      SoundManager.setVolume(Number(e.target.value));
+      updateMuteButton(SoundManager.isMuted());
+    };
+    dialog.querySelector('button').onclick = () => dialog.close();
+    openGameDialog(dialog);
+  };
   sharePanel.querySelector('.share-game-copy').addEventListener('click', async () => {
     const input = sharePanel.querySelector('.share-game-url');
     try {
@@ -936,49 +942,12 @@ export function render(container, roomCode) {
   boardArea.className = 'game-board-area';
 
   // Wire board rendering with interactive board space tile clicks
-  const boardRefs = createBoard(boardArea, gameState, (clickedSpace, tileEl) => {
+  createBoard(boardArea, gameState, (clickedSpace, tileEl) => {
     const propOwnership = gameState.ownedProperties[clickedSpace.position];
     const owner = propOwnership ? getPlayer(propOwnership.ownerId) : null;
     showPropertyCard(clickedSpace, owner, getMyPlayer(), gameState, { anchorEl: tileEl });
   });
 
-  boardCameraController = new BoardCameraController({
-    viewport: boardArea,
-    board: boardRefs.boardWrapper,
-  });
-
-  // Float Zoom Controls
-  const zoomControls = document.createElement('div');
-  zoomControls.className = 'zoom-controls board-camera-controls';
-  zoomControls.innerHTML = `
-    <button id="btn-zoom-in" title="Zoom In">➕</button>
-    <button id="btn-zoom-reset" title="Reset Zoom">1x</button>
-    <button id="btn-zoom-out" title="Zoom Out">➖</button>
-  `;
-  zoomControls.querySelector('#btn-zoom-in').textContent = '+';
-  zoomControls.querySelector('#btn-zoom-reset').innerHTML = `
-    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M4 4v6h6"></path>
-      <path d="M5.5 15a7 7 0 1 0 1-7.5L4 10"></path>
-    </svg>
-  `;
-  zoomControls.querySelector('#btn-zoom-out').textContent = '-';
-  zoomControls.querySelector('#btn-zoom-in').setAttribute('aria-label', 'Zoom in');
-  zoomControls.querySelector('#btn-zoom-reset').setAttribute('aria-label', 'Reset board view');
-  zoomControls.querySelector('#btn-zoom-reset').title = 'Reset board view';
-  zoomControls.querySelector('#btn-zoom-out').setAttribute('aria-label', 'Zoom out');
-  boardArea.appendChild(zoomControls);
-
-  zoomControls.querySelector('#btn-zoom-in').addEventListener('click', () => {
-    boardCameraController?.zoomBy(0.06);
-  });
-  zoomControls.querySelector('#btn-zoom-reset').addEventListener('click', () => {
-    boardCameraController?.reset();
-  });
-  zoomControls.querySelector('#btn-zoom-out').addEventListener('click', () => {
-    boardCameraController?.zoomBy(-0.06);
-  });
-  
   centerArea.appendChild(boardArea);
 
   // === ACTION BUTTON BAR ===
@@ -1006,7 +975,6 @@ export function render(container, roomCode) {
 
   els.actionBtns.endTurn = document.createElement('button');
   els.actionBtns.endTurn.className = 'dice-end-turn-btn hidden';
-  els.actionBtns.endTurn.textContent = '⏭️ End Turn';
   els.actionBtns.endTurn.textContent = 'End turn';
   els.actionBtns.endTurn.addEventListener('click', () => {
     transport.emit('end-turn');
@@ -1042,80 +1010,104 @@ export function render(container, roomCode) {
   actionBar.appendChild(els.actionBtns.decline);
   actionBar.appendChild(els.actionBtns.payJail);
   actionBar.appendChild(els.actionBtns.useJailCard);
-  topbarControls.insertBefore(els.actionBtns.trade, quitBtn);
+  rightControlsRow.insertBefore(els.actionBtns.trade, quitBtn);
   centerArea.appendChild(actionBar);
 
   // === SIDEBAR PANELS ===
   const sidebar = document.createElement('div');
   sidebar.className = 'game-sidebar';
-
-  // Room controls live in the top bar so the right sidebar can stay focused
-  // on players, properties, chat, and log.
+  sidebar.appendChild(rightControlsRow);
 
   els.sidebarPlayers = document.createElement('div');
   els.sidebarPlayers.className = 'sidebar-players';
-  sidebar.appendChild(els.sidebarPlayers);
 
-  // Mount the owned properties portfolio panel inside right sidebar
-  els.sidebarPortfolio = createPortfolio(sidebar);
-
-  // Tabbed Subdivision for Chat & Event Log
   const tabContainer = document.createElement('div');
   tabContainer.className = 'sidebar-tabbed-panel';
   tabContainer.innerHTML = `
-    <div class="sidebar-tab-header">
-      <button class="sidebar-tab-btn active" data-tab="chat">💬 Chat</button>
-      <button class="sidebar-tab-btn" data-tab="log">📜 Event Log</button>
-    </div>
+    <nav class="sidebar-tab-header" aria-label="Game panels">
+      <button class="sidebar-tab-btn" data-tab="players">Players</button>
+      <button class="sidebar-tab-btn" data-tab="properties">Properties</button>
+      <button class="sidebar-tab-btn game-sidebar-toggle" data-tab="chat">Chat</button>
+      <button class="sidebar-tab-btn" data-tab="log">Activity</button>
+    </nav>
     <div class="sidebar-tab-content">
-      <div class="sidebar-tab-pane active" id="tab-pane-chat"></div>
+      <div class="sidebar-tab-pane" id="tab-pane-properties"></div>
+      <div class="sidebar-tab-pane" id="tab-pane-chat"></div>
       <div class="sidebar-tab-pane" id="tab-pane-log"></div>
     </div>
   `;
-  const tabBtns = tabContainer.querySelectorAll('.sidebar-tab-btn');
-  tabBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      tabBtns.forEach(b => b.classList.remove('active'));
-      tabContainer.querySelectorAll('.sidebar-tab-pane').forEach(p => p.classList.remove('active'));
-      
-      btn.classList.add('active');
-      const paneId = `tab-pane-${btn.getAttribute('data-tab')}`;
-      tabContainer.querySelector(`#${paneId}`).classList.add('active');
-    });
-  });
+  const nav = tabContainer.querySelector('nav');
+  const tabs = nav.querySelectorAll('button');
+  const panes = tabContainer.querySelectorAll('.sidebar-tab-pane');
+  els.sidebarPortfolio = createPortfolio(tabContainer.querySelector('#tab-pane-properties'));
+  createChat(tabContainer.querySelector('#tab-pane-chat'));
+  createEventLog(tabContainer.querySelector('#tab-pane-log'));
 
-  const chatPane = tabContainer.querySelector('#tab-pane-chat');
-  const logPane = tabContainer.querySelector('#tab-pane-log');
-
-  createChat(chatPane);
-  createEventLog(logPane);
-  sidebar.appendChild(tabContainer);
-
-  const sidebarToggle = document.createElement('button');
-  sidebarToggle.className = 'game-sidebar-toggle';
-  sidebarToggle.type = 'button';
-  sidebarToggle.textContent = 'Panel';
-  sidebarToggle.setAttribute('aria-controls', 'game-sidebar-panel');
-  sidebarToggle.setAttribute('aria-expanded', 'false');
+  const drawerHeader = document.createElement('div');
+  drawerHeader.className = 'drawer-header';
+  drawerHeader.innerHTML = '<strong></strong><button type="button" class="game-command-btn">Close</button>';
   sidebar.id = 'game-sidebar-panel';
-  sidebarToggle.addEventListener('click', () => {
-    document.body.classList.toggle('game-sidebar-open');
-    const isOpen = document.body.classList.contains('game-sidebar-open');
-    sidebarToggle.textContent = isOpen ? 'Close panel' : 'Panel';
-    sidebarToggle.setAttribute('aria-expanded', String(isOpen));
-  });
-
-  sidebar.addEventListener('click', (event) => {
-    if (event.target.closest('button, input, select, textarea, .chat-message-list, .event-log-list')) return;
-  });
-
-  gameLayout.appendChild(centerArea);
-  gameLayout.appendChild(sidebar);
-
-  // Attach layout to page
-  page.appendChild(topbar);
-  page.appendChild(gameLayout);
-  page.appendChild(sidebarToggle);
+  sidebar.prepend(drawerHeader, leftHeader);
+  sidebar.append(sharePanel, tabContainer);
+  const compact = matchMedia('(max-width: 1100px)');
+  const portrait = matchMedia('(max-width: 720px) and (max-aspect-ratio: 3/5)');
+  function setPanel(tab) {
+    const open = compact.matches && !!tab;
+    document.body.classList.toggle('game-sidebar-open', open);
+    centerArea.inert = open;
+    sidebar.dataset.panel = tab || '';
+    for (const btn of tabs) {
+      const selected = btn.dataset.tab === tab;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-pressed', String(selected));
+      btn.setAttribute('aria-controls', 'game-sidebar-panel');
+      if (selected) drawerHeader.firstElementChild.textContent = btn.textContent;
+    }
+    for (const pane of panes) pane.classList.toggle('active', pane.id === 'tab-pane-' + tab);
+    if (portrait.matches && !open) centerArea.append(els.sidebarPlayers);
+    else rightControlsRow.after(els.sidebarPlayers);
+    if (open) sidebar.scrollTop = 0;
+  }
+  function closePanel() {
+    const trigger = nav.querySelector('.active');
+    setPanel(null);
+    trigger?.focus();
+  }
+  drawerHeader.querySelector('button').addEventListener('click', closePanel);
+  for (const btn of tabs) {
+    btn.addEventListener('click', () => {
+      if (compact.matches && btn.classList.contains('active')) closePanel();
+      else setPanel(btn.dataset.tab);
+    });
+  }
+  const leftSidebar = document.createElement('aside');
+  leftSidebar.className = 'game-left-sidebar';
+  function layoutPanel() {
+    if (portrait.matches) {
+      centerArea.prepend(leftHeader);
+      leftHeader.append(els.timerWrapper);
+    } else {
+      drawerHeader.after(leftHeader);
+      rightControlsRow.append(els.timerWrapper);
+    }
+    if (compact.matches) {
+      page.append(nav);
+      sidebar.append(sharePanel, tabContainer);
+      tabContainer.querySelector('#tab-pane-properties').append(els.sidebarPortfolio);
+    } else {
+      tabContainer.prepend(nav);
+      leftSidebar.append(leftHeader, sharePanel, tabContainer);
+      sidebar.append(els.sidebarPortfolio);
+    }
+    setPanel(compact.matches ? null : 'chat');
+  }
+  panelMediaController?.abort();
+  panelMediaController = new AbortController();
+  compact.addEventListener('change', layoutPanel, { signal: panelMediaController.signal });
+  portrait.addEventListener('change', layoutPanel, { signal: panelMediaController.signal });
+  layoutPanel();
+  gameLayout.append(leftSidebar, centerArea, sidebar);
+  page.prepend(gameLayout);
 
   // Clean container & mount
   container.innerHTML = '';
@@ -1136,13 +1128,10 @@ export function render(container, roomCode) {
       onStateChange: (state) => {
         refreshRollControl();
         if (state === DICE_ROLL_STATES.ROLL_REQUESTED) {
-          boardCameraController?.lock('roll');
           setDiceStatus('Roll requested. Waiting for the server result.');
         }
       },
       onError: (message) => {
-        boardCameraController?.unlock('roll');
-        boardCameraController?.restore();
         setDiceStatus(message);
         showToast(message);
         if (import.meta.env.DEV) console.warn('[game:roll]', message);
@@ -1226,12 +1215,10 @@ function wireSocketEvents() {
   transport.on('error', (err) => {
     if (diceRollController?.state === DICE_ROLL_STATES.ROLL_REQUESTED) {
       diceRollController.reject({ message: err.message });
-      boardCameraController?.unlock('roll');
-      boardCameraController?.restore();
     }
     showToast(`❌ ${err.message || 'An error occurred'}`);
     addEvent(`❌ Error: ${err.message || 'An error occurred'}`, 'system');
-    if (err.message === 'Room not found.' || err.message === 'You are not in a room.') {
+    if (['Room not found.', 'You are not in a room.', 'Game has already started.'].includes(err.message) || err.message?.startsWith('Reconnect session expired')) {
       setTimeout(() => {
         location.hash = '#lobby';
       }, 3000);
@@ -1240,15 +1227,13 @@ function wireSocketEvents() {
 
   transport.on('roll-rejected', (data) => {
     diceRollController?.reject(data);
-    boardCameraController?.unlock('roll');
-    boardCameraController?.restore();
     if (data?.gameState) updateLocalState(data.gameState);
   });
 
   transport.on('room-error', (err) => {
     showToast(`Error: ${err.message || 'Unable to rejoin room'}`);
     addEvent(`Error: ${err.message || 'Unable to rejoin room'}`, 'system');
-    if (err.message === 'Room not found.' || err.message === 'You are not in a room.') {
+    if (['Room not found.', 'You are not in a room.', 'Game has already started.'].includes(err.message) || err.message?.startsWith('Reconnect session expired')) {
       setTimeout(() => {
         location.hash = '#lobby';
       }, 3000);
@@ -1304,7 +1289,6 @@ function wireSocketEvents() {
     const finalPlayerState = finalPlayers.find(candidate => candidate.id === playerId);
     const animationState = JSON.parse(JSON.stringify(gameState));
 
-    boardCameraController?.lock('roll');
     try {
       diceRollController?.transition(DICE_ROLL_STATES.ROLLING, { playerId, requestId });
       if (playerId !== gameState.myPlayerId) SoundManager.playDiceRoll();
@@ -1315,7 +1299,6 @@ function wireSocketEvents() {
 
       if (result?.position !== undefined) {
         diceRollController?.transition(DICE_ROLL_STATES.CAMERA_FOCUS, { position: result.position });
-        boardCameraController?.focusPosition(result.position);
         diceRollController?.transition(DICE_ROLL_STATES.PLAYER_MOVING, { playerId });
 
         const teleported = result.position !== expectedPosition && result.position !== oldPosition;
@@ -1346,10 +1329,8 @@ function wireSocketEvents() {
       updateLocalState(data.gameState);
       setDiceStatus('The result was applied, but its animation could not finish.');
     } finally {
-      boardCameraController?.restore();
-      boardCameraController?.unlock('roll');
       diceRollController?.complete({ playerId, requestId });
-      refreshRollControl();
+      updateActions();
     }
   });
 
@@ -1487,7 +1468,7 @@ function wireSocketEvents() {
   });
 
   transport.on('trade-resolved', (data) => {
-    closeTradeModal();
+    closeTradeModal(data.tradeId);
     const { accepted } = data;
     addEvent(accepted ? '✅ Trade accepted and completed!' : '❌ Trade offer declined.', 'system');
     if (accepted) {
@@ -1564,6 +1545,7 @@ function wireSocketEvents() {
 
   // 13. game:over (authoritative victory celebration overlay mounting)
   transport.on('game:over', (data) => {
+    if (document.querySelector('.victory-overlay[open]')) return;
     const winnerPlayer = data.winner ? getPlayer(data.winner) : null;
     const winnerName = winnerPlayer ? winnerPlayer.name : 'No one';
     addEvent(`🏆 Game Over! ${winnerName} wins!`, 'system');
@@ -1572,8 +1554,10 @@ function wireSocketEvents() {
     SoundManager.playVictory();
     
     // Mount victory overlay directly to body - ignores standard layout trees
-    const cover = document.createElement('div');
-    cover.className = 'victory-overlay animate-fade-in';
+    const cover = document.createElement('dialog');
+    cover.className = 'game-dialog victory-overlay';
+    cover.setAttribute('aria-labelledby', 'match-result');
+    cover.addEventListener('cancel', event => event.preventDefault());
     
     const rankings = data.gameState.rankings || [];
     const matchDuration = data.gameState.matchDuration || 0;
@@ -1590,8 +1574,8 @@ function wireSocketEvents() {
     cover.innerHTML = `
       <div class="victory-header">
         <div class="victory-trophy animate-bounce-in">🏆</div>
-        <h1 class="victory-title animate-glow">Victory!</h1>
-        <h2 class="victory-subtitle">${winnerName} dominates the board!</h2>
+        <h1 class="victory-title" id="match-result">Game over</h1>
+        <h2 class="victory-subtitle"></h2>
       </div>
 
       <div class="victory-container">
@@ -1625,8 +1609,7 @@ function wireSocketEvents() {
             ${rankings.map(r => `
               <div class="victory-rank-row rank-${r.rank} ${r.isBankrupt ? 'eliminated' : ''}">
                 <span class="victory-rank-badge">${r.rank}</span>
-                <span class="victory-rank-avatar">${r.avatar}</span>
-                <span class="victory-rank-name" style="color: ${r.color || '#fff'}">${r.name}</span>
+                <span class="victory-rank-name"></span>
                 <span class="victory-rank-networth">$${r.finalNetWorth.toLocaleString()}</span>
               </div>
             `).join('')}
@@ -1640,11 +1623,15 @@ function wireSocketEvents() {
       </div>
     `;
 
-    document.body.appendChild(cover);
+    cover.querySelector('.victory-subtitle').textContent = winnerPlayer ? winnerName + ' wins!' : 'The match has ended.';
+    cover.querySelectorAll('.victory-rank-name').forEach((el, index) => {
+      el.textContent = rankings[index].name;
+    });
+    openGameDialog(cover);
     
     // Bind Back to Lobby button
     cover.querySelector('#btn-victory-lobby').addEventListener('click', () => {
-      cover.remove();
+      cover.close();
       location.hash = '#lobby';
     });
 
@@ -1668,16 +1655,19 @@ export function renderGame(roomCode) {
 }
 
 export function destroyGame() {
+  panelMediaController?.abort();
+  document.querySelectorAll('dialog.game-dialog').forEach(dialog => dialog.close());
   gameRenderGeneration += 1;
   document.documentElement.classList.remove('game-active-root');
   document.body.classList.remove('game-active');
   document.body.classList.remove('game-sidebar-open');
   clearInterval(timerInterval);
   hideLiquidationModal();
+  closeTradeModal();
+  closeAuction();
+  hidePropertyCard();
   clearGameSocketEvents();
-  boardCameraController?.destroy();
   diceRollController?.destroy();
-  boardCameraController = null;
   diceRollController = null;
   setRollCallback(null);
   destroyBoard();

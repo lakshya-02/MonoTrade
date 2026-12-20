@@ -4,7 +4,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/socket.io': {
+      '/api/socket': {
         target: 'http://localhost:3000',
         ws: true
       }

@@ -36,3 +36,6 @@ Thumbs.db
 # Generated screenshots and QA captures
 *_screenshot.png
 playwright-*.png
+
+.vercel
+.env*

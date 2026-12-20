@@ -24,7 +24,7 @@ function injectStyles() {
       z-index: 999999;
       opacity: 0;
       transition: opacity 0.4s cubic-bezier(0.25, 1, 0.5, 1);
-      font-family: 'Outfit', 'Inter', sans-serif;
+      font-family: var(--font-heading);
     }
     .card-modal-overlay.visible {
       opacity: 1;
@@ -276,8 +276,8 @@ export function showCardDrawModal(type, text, onCloseCallback) {
   const back = document.createElement('div');
   back.className = `card-face card-back ${isChance ? 'chance' : 'community-chest'}`;
   back.innerHTML = isChance
-    ? `<div style="font-size: 80px; font-weight: 950; color: #ffffff; text-shadow: 0 4px 10px rgba(0,0,0,0.3); font-family: 'Outfit', sans-serif;">?</div>`
-    : `<div style="font-size: 80px; font-weight: 950; color: #ffffff; text-shadow: 0 4px 10px rgba(0,0,0,0.3); font-family: 'Outfit', sans-serif;">🎁</div>`;
+    ? `<div style="font-size: 80px; font-weight: 950; color: #ffffff; text-shadow: 0 4px 10px rgba(0,0,0,0.3); font-family: var(--font-heading);">?</div>`
+    : `<div style="font-size: 80px; font-weight: 950; color: #ffffff; text-shadow: 0 4px 10px rgba(0,0,0,0.3); font-family: var(--font-heading);">🎁</div>`;
   inner.appendChild(back);
   back.innerHTML = `<div class="card-back-symbol">${displayGraphic}</div>`;
 
