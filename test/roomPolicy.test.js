@@ -5,6 +5,7 @@ const {
   assignReconnectToken,
   canReconnect,
   getAvailablePlayerAvatar,
+  createPlayerIdentity,
   getPublicRoomSummaries,
   kickPlayerFromRoom,
   removePlayerFromRoom,
@@ -90,6 +91,17 @@ test('active players cannot select the same token', () => {
   assert.equal(result.error, 'That token is already taken.');
   assert.equal(room.players.find(player => player.id === 'guest').avatar, '\u{1F6F8}');
   assert.equal(getAvailablePlayerAvatar(room, '\u{1F680}'), '\u{1F47E}');
+});
+
+test('token colors follow the chosen identity, including repeat selections and collisions', () => {
+  const host = { id: 'host', ...createPlayerIdentity(null, 'violet') };
+  const room = { players: [host] };
+  assert.equal(host.color, '#a981ff');
+  assert.notEqual(createPlayerIdentity(room, 'violet').color, host.color);
+  assert.ok(updatePlayerAvatar(room, 'host', 'violet').success);
+  assert.equal(host.color, '#a981ff');
+  assert.ok(updatePlayerAvatar(room, 'host', 'lime').success);
+  assert.equal(host.color, '#a8dc3d');
 });
 
 test('public room summaries exclude private, started, and full rooms', () => {

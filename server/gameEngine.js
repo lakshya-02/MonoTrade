@@ -165,7 +165,7 @@ class GameEngine {
 
     if (this.pendingAction) {
       this.turnPhase = 'pending-action';
-    } else if (isDoubles) {
+    } else if (isDoubles && !player.inJail) {
       this.turnPhase = 'rolling';
     } else {
       this.turnPhase = 'end-turn';
@@ -376,6 +376,11 @@ class GameEngine {
 
   buyProperty(playerId, position) {
     const player = this.players.get(playerId);
+    const decision = this.pendingAction;
+    if (this.gameOver || !player || player.isBankrupt || player !== this.getCurrentPlayer()
+      || decision?.type !== 'buy-decision' || decision.playerId !== playerId || decision.position !== position) {
+      return { error: 'No matching purchase decision' };
+    }
     const space = this.board[position];
 
     if (!space || (space.type !== 'property' && space.type !== 'railroad' && space.type !== 'utility')) {
@@ -467,7 +472,8 @@ class GameEngine {
     }
 
     const participant = this.auction.participants.find(p => p.id === playerId);
-    if (!participant || participant.passed) {
+    if (this.gameOver || Date.now() >= this.auction.endsAt) return { error: 'Auction closed' };
+    if (!participant || participant.passed || this.auction.currentBidder === playerId) {
       return { error: 'Not a valid bidder' };
     }
 
@@ -501,7 +507,8 @@ class GameEngine {
     }
 
     const participant = this.auction.participants.find(p => p.id === playerId);
-    if (!participant || participant.passed) {
+    if (this.gameOver || Date.now() >= this.auction.endsAt) return { error: 'Auction closed' };
+    if (!participant || participant.passed || this.auction.currentBidder === playerId) {
       return { error: 'Not a valid bidder' };
     }
 
@@ -550,7 +557,8 @@ class GameEngine {
     const winner = this.auction.currentBidder;
     const position = this.auction.position;
 
-    if (!winner || this.auction.currentBid === 0) {
+    const winnerPlayer = this.players.get(winner);
+    if (!winnerPlayer || winnerPlayer.isBankrupt || winnerPlayer.money < this.auction.currentBid) {
       const property = this.auction.property;
       this.addLog(`No one bid on ${property}. Property remains unsold.`, 'info');
       this.auction = null;
@@ -558,7 +566,6 @@ class GameEngine {
       return { success: true, result: 'no-buyer', property, position };
     }
 
-    const winnerPlayer = this.players.get(winner);
     winnerPlayer.money -= this.auction.currentBid;
     winnerPlayer.properties.push(this.auction.position);
 
@@ -958,23 +965,17 @@ class GameEngine {
       return { error: 'Trade is no longer valid - target player does not have enough money' };
     }
 
-    // Execute trade - swap properties
+    // Liens belong to the spaces and remain until the new owner pays them off.
     for (const pos of offerProps) {
       const posInt = parseInt(pos, 10);
       fromPlayer.properties = fromPlayer.properties.filter(p => p !== posInt);
       toPlayer.properties.push(posInt);
-
-      // Clean up mortgaged status if any (transfer clean)
-      this.mortgagedProperties.delete(posInt);
     }
 
     for (const pos of requestProps) {
       const posInt = parseInt(pos, 10);
       toPlayer.properties = toPlayer.properties.filter(p => p !== posInt);
       fromPlayer.properties.push(posInt);
-
-      // Clean up mortgaged status if any (transfer clean)
-      this.mortgagedProperties.delete(posInt);
     }
 
     // Swap money
@@ -1356,7 +1357,20 @@ class GameEngine {
     if (!player || player.isBankrupt) return;
 
     player.isBankrupt = true;
-    this.eliminatedOrder.push(playerId); // Track bankruptcy order
+    this.eliminatedOrder.push(playerId);
+    for (const trade of this.trades.values()) {
+      if (trade.status === 'pending' && (trade.fromId === playerId || trade.toId === playerId)) {
+        trade.status = 'invalid';
+      }
+    }
+    if (this.auction) {
+      const participant = this.auction.participants.find(p => p.id === playerId);
+      if (participant) participant.passed = true;
+      if (this.auction.currentBidder === playerId) {
+        this.auction.currentBidder = null;
+        this.auction.currentBid = 0;
+      }
+    }
 
     this.addLog(`${player.name} is bankrupt!`);
 
@@ -1374,7 +1388,6 @@ class GameEngine {
         }
       }
 
-      // Transfer remaining money (even if negative, it's the debt context)
       // Transfer remaining money (pre-rent cash)
       let amountOwed = 0;
       if (this.pendingAction && this.pendingAction.type === 'must-liquidate' && this.pendingAction.playerId === playerId && this.pendingAction.creditorId === creditorId) {

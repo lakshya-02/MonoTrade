@@ -21,48 +21,12 @@ import { getTileIcon } from '../utils/tileIcons.js';
 import '../styles/tiles.css';
 import '../styles/table-layout.css';
 
-const DEFAULT_BOARD = [
-  { position: 0,  name: 'GO',                 type: 'go',              group: null },
-  { position: 1,  name: 'Kochi Fort',         type: 'property',        price: 60,  group: 'brown' },
-  { position: 2,  name: 'Community Chest',    type: 'community-chest', group: null },
-  { position: 3,  name: 'Jaipur Bazaar',      type: 'property',        price: 60,  group: 'brown' },
-  { position: 4,  name: 'Income Tax',         type: 'tax',             price: 200, group: null },
-  { position: 5,  name: 'Indian Railways',    type: 'railroad',        price: 200, group: 'railroad' },
-  { position: 6,  name: 'Ahmedabad',          type: 'property',        price: 100, group: 'light-blue' },
-  { position: 7,  name: 'Chance',             type: 'chance',          group: null },
-  { position: 8,  name: 'Pune',               type: 'property',        price: 100, group: 'light-blue' },
-  { position: 9,  name: 'Hyderabad',          type: 'property',        price: 120, group: 'light-blue' },
-  { position: 10, name: 'Jail / Just Visiting', type: 'jail',           group: null },
-  { position: 11, name: 'Chennai',            type: 'property',        price: 140, group: 'pink' },
-  { position: 12, name: 'Power Grid',         type: 'utility',         price: 150, group: 'utility' },
-  { position: 13, name: 'Bengaluru',          type: 'property',        price: 140, group: 'pink' },
-  { position: 14, name: 'Mysuru',             type: 'property',        price: 160, group: 'pink' },
-  { position: 15, name: 'Konkan Rail',        type: 'railroad',        price: 200, group: 'railroad' },
-  { position: 16, name: 'Kolkata',            type: 'property',        price: 180, group: 'orange' },
-  { position: 17, name: 'Community Chest',    type: 'community-chest', group: null },
-  { position: 18, name: 'Lucknow',            type: 'property',        price: 180, group: 'orange' },
-  { position: 19, name: 'Chandigarh',         type: 'property',        price: 200, group: 'orange' },
-  { position: 20, name: 'Free Parking',       type: 'free-parking',    group: null },
-  { position: 21, name: 'Goa Panaji',         type: 'property',        price: 220, group: 'red' },
-  { position: 22, name: 'Chance',             type: 'chance',          group: null },
-  { position: 23, name: 'Jodhpur',            type: 'property',        price: 220, group: 'red' },
-  { position: 24, name: 'Mumbai Bandra',      type: 'property',        price: 240, group: 'red' },
-  { position: 25, name: 'Delhi Metro',        type: 'railroad',        price: 200, group: 'railroad' },
-  { position: 26, name: 'Agra',               type: 'property',        price: 260, group: 'yellow' },
-  { position: 27, name: 'Varanasi',           type: 'property',        price: 260, group: 'yellow' },
-  { position: 28, name: 'Water Works',        type: 'utility',         price: 150, group: 'utility' },
-  { position: 29, name: 'Amritsar',           type: 'property',        price: 280, group: 'yellow' },
-  { position: 30, name: 'Go to Jail',         type: 'go-to-jail',      group: null },
-  { position: 31, name: 'New Delhi',          type: 'property',        price: 300, group: 'green' },
-  { position: 32, name: 'Surat',              type: 'property',        price: 300, group: 'green' },
-  { position: 33, name: 'Community Chest',    type: 'community-chest', group: null },
-  { position: 34, name: 'Nagpur',             type: 'property',        price: 320, group: 'green' },
-  { position: 35, name: 'Vande Bharat',       type: 'railroad',        price: 200, group: 'railroad' },
-  { position: 36, name: 'Chance',             type: 'chance',          group: null },
-  { position: 37, name: 'Kashmir Valley',     type: 'property',        price: 350, group: 'dark-blue' },
-  { position: 38, name: 'Luxury Tax',         type: 'tax',             price: 100, group: null },
-  { position: 39, name: 'Andaman Isles',      type: 'property',        price: 400, group: 'dark-blue' },
-];
+import DEFAULT_BOARD from '../../server/board.json';
+
+function tileLabel(space) {
+  const place = space.country ? `${space.name}, ${space.country}` : space.name;
+  return space.price ? `${place} ($${space.price})` : place;
+}
 
 function resolveBoardSpaces(gameState) {
   const board = gameState?.board;
@@ -94,7 +58,7 @@ function buildTile(space, edge) {
   tile.setAttribute('data-edge', edge);
   tile.setAttribute('data-type', space.type || 'property');
   // Use custom CSS tooltip instead of native title tooltip
-  const tooltipText = space.price ? `${space.name} ($${space.price})` : space.name;
+  const tooltipText = tileLabel(space);
   tile.setAttribute('data-tooltip', tooltipText);
   tile.setAttribute('aria-label', tooltipText);
 
@@ -328,6 +292,8 @@ export function updateBoard(gameState) {
       const posPlayers = sortPlayersForMarkers(unsortedPlayers);
 
       const total = posPlayers.length;
+      const tileRef = tileRefs[pos];
+      const tileSize = tileRef?.el?.offsetWidth || 56;
       posPlayers.forEach((player, idx) => {
         activePlayerIds.add(player.id);
 
@@ -345,6 +311,12 @@ export function updateBoard(gameState) {
         // Reset and set class/styles depending on token type
         token.className = 'player-token player-token-svg';
         token.style.setProperty('--token-color', pcolor);
+        if (total > 1) {
+          const scale = total === 2 ? .45 : total === 3 ? .4 : .34;
+          token.style.setProperty('--marker-size', Math.min(32, tileSize * scale) + 'px');
+        } else {
+          token.style.removeProperty('--marker-size');
+        }
         token.style.background = ''; // Clear inline background
 
         token.innerHTML = getTokenSvg(avatarStr, pcolor, { label: getTokenType(avatarStr) + " token" });
@@ -354,7 +326,7 @@ export function updateBoard(gameState) {
         token.setAttribute('role', 'img');
         token.setAttribute(
           'aria-label',
-          `${player.username || player.name || 'Player'} token on ${resolveBoardSpaces(gameState)[pos]?.name || `space ${pos}`}`,
+          `${player.username || player.name || 'Player'}, ${getTokenType(avatarStr)} token on ${resolveBoardSpaces(gameState)[pos]?.name || `space ${pos}`}`,
         );
 
         token.classList.toggle('current-player', player.id === currentTurn);
@@ -381,20 +353,19 @@ export function updateBoard(gameState) {
           const sameStateIdx = sameStatePlayers.findIndex(p => p.id === player.id);
           const totalSame = sameStatePlayers.length;
           if (totalSame > 1) {
-            const offset = getMarkerOffset(sameStateIdx, totalSame, 8);
+            const offset = getMarkerOffset(sameStateIdx, totalSame, tileSize * .16);
             dx = offset.x;
             dy = offset.y;
           }
         } else {
           if (total > 1) {
-            const offset = getMarkerOffset(idx, total, 12);
+            const offset = getMarkerOffset(idx, total, tileSize * (total === 2 ? .24 : .30));
             dx = offset.x;
             dy = offset.y;
           }
         }
 
         // Position tokens from the live tile box so map layout always stays aligned
-        const tileRef = tileRefs[pos];
         if (tileRef?.el) {
           const tile = tileRef.el;
           const left = tile.offsetLeft + tile.offsetWidth * colFactor;
@@ -435,7 +406,7 @@ export function updateBoard(gameState) {
       const spaceData = spaces[pos];
       const prev = ref.space || {};
       const typeChanged = prev.type !== spaceData.type;
-      const nameChanged = prev.name !== spaceData.name;
+      const nameChanged = prev.name !== spaceData.name || prev.country !== spaceData.country;
       const groupChanged = prev.group !== spaceData.group;
       const priceChanged = prev.price !== spaceData.price;
 
@@ -475,10 +446,9 @@ export function updateBoard(gameState) {
           }
         }
 
-        const tooltipText = spaceData.price ? `${spaceData.name} ($${spaceData.price})` : spaceData.name;
+        const tooltipText = tileLabel(spaceData);
         ref.el.setAttribute('data-tooltip', tooltipText);
         ref.el.setAttribute('aria-label', tooltipText);
-        ref.el.title = spaceData.name;
 
         const bandColor = GROUP_HEX[spaceData.group];
         let bandEl = ref.el.querySelector('.tile-color-band');

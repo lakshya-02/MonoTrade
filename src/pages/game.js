@@ -18,20 +18,19 @@ import { DiceRollController, DICE_ROLL_STATES } from '../controllers/diceRollCon
 import { createPlayerPanel, updatePlayerPanel } from '../components/playerPanel.js';
 import { createEventLog, addEvent, clearEvents } from '../components/eventLog.js';
 import { createChat, addChatMessage, toggleChat, updateChatRecipients } from '../components/chat.js';
-import { showTradeModal, showTradeProposal, closeTradeModal, showPendingTradeProposal } from '../components/tradeModal.js';
+import { canTrade, syncTradeModal, showTradeModal, showTradeProposal, closeTradeModal, showPendingTradeProposal } from '../components/tradeModal.js';
 import { showAuctionModal, updateAuction, closeAuction } from '../components/auctionModal.js';
 import { showPropertyCard, hidePropertyCard } from '../components/propertyCard.js';
 import { SoundManager } from '../audio/soundManager.js';
 import { showCardDrawModal } from '../components/cardModal.js';
 import { getBrandLockup } from '../utils/brand.js';
-import { showDeedToast } from '../components/deedToast.js';
 import {
   GROUP_COLORS,
   getShortTileName,
   getPropertyActionState
 } from '../utils/gameRulesView.js';
 import {
-  PLAYER_COLORS as SHARED_PLAYER_COLORS,
+  PLAYER_COLORS, PLAYER_AVATARS,
   getPlayerAvatar,
   getPlayerColor,
   getPlayerColorIndex,
@@ -39,8 +38,6 @@ import {
 } from '../utils/playerIdentity.js';
 
 /* ── Constants & Local State ────────────────────────────────────────────── */
-const PLAYER_COLORS = SHARED_PLAYER_COLORS;
-const PLAYER_AVATARS = ['🚀', '🛸', '👾', '💎', '👑'];
 const TURN_DURATION = 90; // seconds
 
 const toolbarIcons = {
@@ -467,9 +464,9 @@ function updateActions() {
   els.actionBtns.endTurn.classList.toggle('hidden', !canEnd);
 
   // General buttons
-  const canTrade = gameState.players.filter(p => !p.isBankrupt).length > 1;
-  els.actionBtns.trade.disabled = !canTrade;
-  els.actionBtns.trade.classList.toggle('hidden', !canTrade);
+  const tradingAllowed = canTrade(gameState);
+  els.actionBtns.trade.disabled = !tradingAllowed;
+  els.actionBtns.trade.classList.toggle('hidden', !tradingAllowed);
 
   if (els.actionBar) {
     const hasVisibleActions = Array.from(els.actionBar.children).some(btn => btn && !btn.classList.contains('hidden'));
@@ -561,6 +558,8 @@ function updateLocalState(serverState, { deferBoard = false, deferOverlays = fal
       };
     });
   }
+
+  syncTradeModal(gameState);
 
   // Update owned properties state map
   gameState.ownedProperties = {};
@@ -776,6 +775,7 @@ export function render(container, roomCode) {
   // Build high-fidelity Grid layout
   const page = document.createElement('div');
   page.className = 'game-page animate-fade-in';
+  page.addEventListener('click', SoundManager.onButtonClick, true);
 
   const quitBtn = document.createElement('button');
   quitBtn.className = 'game-command-btn game-command-btn--danger';
@@ -791,7 +791,6 @@ export function render(container, roomCode) {
     }
     if (confirm('Are you sure you want to surrender? All your properties will be returned to the bank, and you will be eliminated from the game.')) {
       transport.emit('declare-bankruptcy');
-      location.hash = '#lobby';
     }
   });
 
@@ -823,8 +822,7 @@ export function render(container, roomCode) {
         }
       }
     } else if (e.key.toLowerCase() === 't') {
-      const canTrade = gameState.players.filter(p => !p.isBankrupt).length > 1;
-      if (canTrade) {
+      if (canTrade(gameState)) {
         e.preventDefault();
         showTradeModal(getMyPlayer(), gameState.players, gameState);
       }
@@ -870,7 +868,10 @@ export function render(container, roomCode) {
     toolMuteBtn.title = nowMuted ? 'Unmute sound' : 'Mute sound';
   }
   updateMuteButton(SoundManager.isMuted());
-  toolMuteBtn.addEventListener('click', () => updateMuteButton(SoundManager.toggleMute()));
+  toolMuteBtn.addEventListener('click', () => {
+    updateMuteButton(SoundManager.toggleMute());
+    SoundManager.playButtonClick();
+  });
 
   const hostControlsBtn = document.createElement('button');
   hostControlsBtn.className = 'game-command-btn host-controls-btn hidden';
@@ -1118,11 +1119,7 @@ export function render(container, roomCode) {
   if (diceSlot) {
     createDice(diceSlot);
     diceRollController = new DiceRollController({
-      emitRoll: (payload) => {
-        const emitted = transport.emit('roll-dice', payload);
-        if (emitted) SoundManager.playDiceRoll();
-        return emitted;
-      },
+      emitRoll: payload => transport.emit('roll-dice', payload),
       getAvailability: getRollAvailability,
       isConnected: () => transport.isConnected(),
       onStateChange: (state) => {
@@ -1169,13 +1166,11 @@ export function render(container, roomCode) {
   if (globalState.socket?.connected) {
     requestGameJoin();
   }
-  SoundManager.playTurnStart();
 }
 
 /* ─── SOCKET LISTENER INTEGRATION ────────────────────────────────────────── */
 /* ─── SOCKET LISTENER INTEGRATION ────────────────────────────────────────── */
 function wireSocketEvents() {
-  const listenerGeneration = gameRenderGeneration;
   // Cleanup potential stale events
   clearGameSocketEvents();
   transport.beginScope('game-page');
@@ -1185,6 +1180,12 @@ function wireSocketEvents() {
     requestGameJoin();
   });
   transport.on('disconnect', () => {
+    // Invalidate any in-flight roll before rejoining with a fresh snapshot.
+    gameRenderGeneration += 1;
+    closeTradeModal();
+    closeAuction();
+    hidePropertyCard();
+    hideLiquidationModal();
     diceRollController?.handleDisconnect();
     refreshRollControl();
   });
@@ -1264,6 +1265,7 @@ function wireSocketEvents() {
 
   // 2. dice-rolled (authoritative rolling animation)
   transport.on('dice-rolled', async (data) => {
+    const listenerGeneration = gameRenderGeneration;
     const { playerId, requestId, dice, result } = data;
     const player = getPlayer(playerId);
 
@@ -1291,7 +1293,7 @@ function wireSocketEvents() {
 
     try {
       diceRollController?.transition(DICE_ROLL_STATES.ROLLING, { playerId, requestId });
-      if (playerId !== gameState.myPlayerId) SoundManager.playDiceRoll();
+      SoundManager.playDiceRoll();
       await withTimeout(rollDice(dice[0], dice[1]), 1200);
       if (listenerGeneration !== gameRenderGeneration) return;
 
@@ -1319,18 +1321,32 @@ function wireSocketEvents() {
       diceRollController?.transition(DICE_ROLL_STATES.RESOLVING_TILE, { playerId });
       updateLocalState(data.gameState);
 
+      for (const event of result?.events || []) {
+        if (event.type === 'pay-rent') {
+          addEvent(`${player?.name || 'Player'} paid $${event.amount} rent to ${event.toPlayer} for ${event.property}.`, 'rent');
+          SoundManager.playRentPaid();
+        } else if (event.type === 'tax') {
+          addEvent(`${player?.name || 'Player'} paid $${event.amount} in tax.`, 'rent');
+          SoundManager.playRentPaid();
+        } else if (event.type === 'go-to-jail') {
+          SoundManager.playJail();
+        }
+      }
       const cardDrawEvent = result?.events?.find(event => event.type === 'card-drawn');
       if (cardDrawEvent) {
         SoundManager.playCardDraw();
         showCardDrawModal(cardDrawEvent.cardType, cardDrawEvent.card);
       }
     } catch (error) {
+      if (listenerGeneration !== gameRenderGeneration) return;
       console.error('[game] Roll presentation failed:', error);
       updateLocalState(data.gameState);
       setDiceStatus('The result was applied, but its animation could not finish.');
     } finally {
-      diceRollController?.complete({ playerId, requestId });
-      updateActions();
+      if (listenerGeneration === gameRenderGeneration) {
+        diceRollController?.complete({ playerId, requestId });
+        updateActions();
+      }
     }
   });
 
@@ -1340,28 +1356,6 @@ function wireSocketEvents() {
     const player = getPlayer(playerId);
     addEvent(`🏠 ${player?.name || 'Player'} bought ${result.property} for $${result.price}`, 'purchase');
     SoundManager.playPurchase();
-    updateLocalState(data.gameState);
-
-    // Animated deed popup
-    const space = gameState.board.find(s => s.name === result.property);
-    showDeedToast({
-      propertyName: result.property,
-      group: space?.group || null,
-      type: space?.type || 'property',
-      price: result.price,
-      ownerName: player?.name || 'Player',
-      ownerColor: player?.color || '#4ECDC4',
-    });
-  });
-
-  // 4. rent-paid
-  transport.on('rent-paid', (data) => {
-    const { payerId, ownerId, amount } = data;
-    const payer = getPlayer(payerId);
-    const owner = getPlayer(ownerId);
-    addEvent(`💸 ${payer?.name || 'Player'} paid $${amount} rent to ${owner?.name || 'Player'}`, 'rent');
-    SoundManager.playRentPaid();
-    showToast(`$${amount} rent paid!`);
     updateLocalState(data.gameState);
   });
 
@@ -1379,7 +1373,7 @@ function wireSocketEvents() {
     const bid = result?.currentBid || data.amount || 0;
     const seconds = Math.round((result?.durationMs || 6000) / 1000);
     addEvent(`${pName} bid $${bid}. Auction timer reset to ${seconds}s.`, 'info');
-    SoundManager.playBuildHouse();
+    SoundManager.playBid();
     updateLocalState(data.gameState);
   });
 
@@ -1388,18 +1382,6 @@ function wireSocketEvents() {
     if (result.result === 'sold') {
       addEvent(`🔨 Auction won by ${result.winner} for $${result.price}!`, 'purchase');
       SoundManager.playPurchase();
-
-      // Deed toast for auction winner too
-      const space = gameState.board.find(s => s.name === result.property);
-      const winnerPlayer = gameState.players.find(p => p.name === result.winner);
-      showDeedToast({
-        propertyName: result.property || 'Property',
-        group: space?.group || null,
-        type: space?.type || 'property',
-        price: result.price,
-        ownerName: result.winner || 'Player',
-        ownerColor: winnerPlayer?.color || '#A78BFA',
-      });
     } else {
       addEvent('🔨 Auction closed with no bids.', 'info');
     }
@@ -1472,10 +1454,10 @@ function wireSocketEvents() {
     const { accepted } = data;
     addEvent(accepted ? '✅ Trade accepted and completed!' : '❌ Trade offer declined.', 'system');
     if (accepted) {
-      SoundManager.playVictory();
+      SoundManager.playPurchase();
       showToast('Trade completed!');
     } else {
-      SoundManager.playJail();
+      SoundManager.playButtonClick();
       showToast('Trade declined.');
     }
     updateLocalState(data.gameState);
@@ -1504,6 +1486,10 @@ function wireSocketEvents() {
     const { playerId } = data;
     const player = getPlayer(playerId);
     addEvent(`💀 ${player?.name || 'Player'} went bankrupt!`, 'bankrupt');
+    if (playerId === gameState.myPlayerId && data.reason === 'quit' && !data.gameState.gameOver) {
+      location.hash = '#lobby';
+      return;
+    }
     SoundManager.playBankruptcy();
     showToast(`${player?.name || 'A player'} went bankrupt!`, 4000);
     updateLocalState(data.gameState);
@@ -1514,7 +1500,7 @@ function wireSocketEvents() {
     const { playerId } = data;
     const player = getPlayer(playerId);
     addEvent(`🔌 ${player?.name || 'Player'} has disconnected.`, 'system');
-    SoundManager.playJail();
+    SoundManager.playButtonClick();
     updateLocalState(data.gameState);
   });
 
@@ -1551,7 +1537,7 @@ function wireSocketEvents() {
     addEvent(`🏆 Game Over! ${winnerName} wins!`, 'system');
     
     // Celebration sound
-    SoundManager.playVictory();
+    if (data.winner === gameState.myPlayerId) SoundManager.playVictory();
     
     // Mount victory overlay directly to body - ignores standard layout trees
     const cover = document.createElement('dialog');

@@ -5,6 +5,25 @@ import { getPlayerAvatar, getPlayerColor, getTokenSvg } from '../utils/playerIde
 let overlay;
 let countdownTimer;
 
+function available(player) {
+  return player && !player.isBankrupt && player.isConnected !== false;
+}
+
+export function canTrade({ players, myPlayerId }) {
+  return available(players.find(p => p.id === myPlayerId))
+    && players.some(p => p.id !== myPlayerId && available(p));
+}
+
+export function syncTradeModal(state) {
+  if (!overlay) return;
+  const partnerId = overlay.dataset.partnerId;
+  if (!canTrade(state) || (partnerId && !available(state.players.find(p => p.id === partnerId)))) {
+    closeTradeModal();
+  } else if (!partnerId) {
+    renderStep1(overlay.querySelector('.trade-body'), state.players, state.players.find(p => p.id === state.myPlayerId), state);
+  }
+}
+
 export function closeTradeModal(tradeId) {
   if (!overlay || (tradeId !== undefined && overlay.dataset.tradeId !== String(tradeId))) return;
   clearInterval(countdownTimer);
@@ -90,12 +109,15 @@ function dialog(id, title, trade) {
 }
 
 export function showTradeModal(currentPlayer, players, gameState) {
+  if (!canTrade(gameState)) return;
   const body = dialog('trade-modal-overlay', 'Propose a trade');
-  renderStep1(body, players.filter(p => p.id !== currentPlayer.id && !p.isBankrupt), currentPlayer, gameState);
+  renderStep1(body, players, currentPlayer, gameState);
   overlay.showModal();
 }
 
-function renderStep1(body, otherPlayers, currentPlayer, gameState) {
+function renderStep1(body, players, currentPlayer, gameState) {
+  delete overlay.dataset.partnerId;
+  const otherPlayers = players.filter(p => p.id !== currentPlayer.id && available(p));
   body.innerHTML = '';
 
   const label = document.createElement('p');
@@ -186,6 +208,7 @@ function tradeSide(container, player, kind, state, proposal) {
 }
 
 function renderStep2(body, currentPlayer, target, gameState) {
+  overlay.dataset.partnerId = target.id;
   body.innerHTML = `<div class="trade-summary"><button type="button">← Back</button><strong></strong></div>
     <form><div class="trade-config"></div>
       <div class="trade-summary" style="padding:12px 0" aria-live="polite"></div>
@@ -194,7 +217,7 @@ function renderStep2(body, currentPlayer, target, gameState) {
     </form>`;
   body.querySelector('strong').textContent = 'Trading with ' + target.name;
   body.querySelector('button').onclick = () => {
-    renderStep1(body, gameState.players.filter(p => p.id !== currentPlayer.id && !p.isBankrupt), currentPlayer, gameState);
+    renderStep1(body, gameState.players, currentPlayer, gameState);
     body.querySelector('button')?.focus();
   };
   const form = body.querySelector('form');
@@ -223,9 +246,11 @@ function renderStep2(body, currentPlayer, target, gameState) {
 
 function showProposal(trade, other, state, incoming) {
   const me = state.players.find(p => p.id === (incoming ? trade.toId : trade.fromId));
+  if (!available(other) || !available(me)) return;
   const body = incoming
     ? dialog('trade-proposal-overlay', 'Incoming trade', trade)
     : dialog('trade-pending-overlay', 'Trade sent', trade);
+  overlay.dataset.partnerId = other.id;
   body.innerHTML = `<progress max="30" value="30" aria-label="Time left"></progress>
     <strong></strong><div class="trade-config"></div>
     <div class="trade-actions">

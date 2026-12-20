@@ -1,8 +1,6 @@
 // ─── Player Panel Component ──────────────────────────────────
 // Sidebar showing all player info cards with live updates.
-import { PLAYER_COLORS, getPlayerAvatar, getPlayerColor, getTokenSvg, getTokenType } from '../utils/playerIdentity.js';
-const PLAYER_AVATAR_TYPES = ['rocket', 'ufo', 'robot', 'diamond', 'crown'];
-const PLAYER_AVATARS = ['🚀', '🛸', '👾', '💎', '👑'];
+import { getPlayerAvatar, getPlayerColor, getTokenSvg } from '../utils/playerIdentity.js';
 
 const GROUP_COLORS = {
   brown: '#8B4513', lightblue: '#87CEEB', pink: '#FF69B4', orange: '#FF8C00',
@@ -10,40 +8,15 @@ const GROUP_COLORS = {
   railroad: '#94a3b8', utility: '#94a3b8',
 };
 
-const AVATAR_TYPES = {
-  '🚀': 'rocket',
-  '🛸': 'ufo',
-  '👾': 'robot',
-  '💎': 'diamond',
-  '👑': 'crown'
-};
-
-function getGameAvatarBadgeSVG(avatarStr, color = '#7c6ff7') {
-  return getTokenSvg(avatarStr, color, { label: `${getTokenType(avatarStr)} token` });
-}
-
 let panelContainer = null;
 let cardRefs = {};  // playerId -> { card, moneyEl, propsEl, turnBadge, ... }
 let prevMoney = {}; // for change animation
 let localPlayerId = null;
-let styleInjected = false;
-
-function injectStyles() {
-  // Styles have been refactored and centralized in src/styles/game.css
-}
-
 /**
  * Build a single player card element.
  */
 function buildCard(player, isSelf, board) {
-  const colorIdx = player.colorIndex ?? player.color ?? 0;
-  const pcolor = getPlayerColor(player, Number.isInteger(colorIdx) ? colorIdx : 0);
-  const pavatar = getPlayerAvatar(player);
-  const avatarType = PLAYER_AVATAR_TYPES[player.avatarIndex]
-    || PLAYER_AVATAR_TYPES[PLAYER_AVATARS.indexOf(pavatar)]
-    || AVATAR_TYPES[pavatar]
-    || 'rocket';
-
+  const pcolor = getPlayerColor(player);
   const card = document.createElement('div');
   card.className = 'player-card';
   card.style.setProperty('--pcolor', pcolor);
@@ -84,7 +57,7 @@ function buildCard(player, isSelf, board) {
 
   const avatarEl = document.createElement('div');
   avatarEl.className = 'pc-avatar';
-  avatarEl.innerHTML = getGameAvatarBadgeSVG(avatarType, pcolor);
+  avatarEl.innerHTML = getTokenSvg(getPlayerAvatar(player), pcolor);
   topRow.appendChild(avatarEl);
 
   const infoEl = document.createElement('div');
@@ -92,7 +65,7 @@ function buildCard(player, isSelf, board) {
 
   const nameEl = document.createElement('div');
   nameEl.className = 'pc-name';
-  nameEl.textContent = player.name || player.username || `Player ${colorIdx + 1}`;
+  nameEl.textContent = player.name || player.username || 'Player';
   const disconnDot = document.createElement('span');
   disconnDot.className = 'disconnect-dot';
   disconnDot.textContent = '🔴';
@@ -179,7 +152,6 @@ function renderPropertyDots(container, properties, board) {
  * @returns {HTMLElement}
  */
 export function createPlayerPanel(container, players, currentPlayerId, board) {
-  injectStyles();
 
   localPlayerId = currentPlayerId;
   cardRefs = {};

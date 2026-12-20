@@ -9,16 +9,18 @@ let masterGain = null;
 let muted = typeof localStorage !== 'undefined' && localStorage.getItem('monotrade_muted') === 'true';
 let noiseBuffer = null;
 
-let volume = Number(localStorage.getItem('monotrade_volume') ?? 60);
+let volume = Math.min(100, Math.max(1, Number(globalThis.localStorage?.getItem('monotrade_volume')) || 60));
+const level = () => muted ? 0 : 0.65 * (volume / 100) ** 2;
 
 /* ── helpers ───────────────────────────────────────────────────────────────── */
 
 function init() {
   if (audioCtx) return true;
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return false;
   try {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     masterGain = audioCtx.createGain();
-    masterGain.gain.value = muted ? 0 : volume / 200;
+    masterGain.gain.value = level();
     masterGain.connect(audioCtx.destination);
     return true;
   } catch (_) {
@@ -130,17 +132,20 @@ function playNoise({
 
 /* ── Sound Effects ─────────────────────────────────────────────────────────── */
 
+// Pair a hollow wooden knock with a short edge click.
+function knock(frequency, startTime, gain) {
+  playTone({ frequency, type: 'triangle', freqEnd: frequency * .68, duration: .065,
+    attack: .002, decay: .026, sustain: .12, release: .03, gain, startTime });
+  playNoise({ filterFreq: frequency * 5, duration: .032, attack: .001, release: .029, gain: gain * .7, startTime });
+}
+
 function diceRoll() {
-  // Burst of filtered noise – bandpass rattle
-  for (let i = 0; i < 6; i++) {
-    playNoise({
-      duration: 0.05,
-      filterType: 'bandpass',
-      filterFreq: 2500 + Math.random() * 2000,
-      filterQ: 2,
-      gain: 0.35 - i * 0.04,
-      startTime: i * 0.045,
-    });
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Follow the throw, the two staggered impacts at 760/820ms, then the bounce.
+  const hits = reduced ? [0, .055] : [0, .053, .122, .207, .755, .815, .97, 1.03];
+  for (const t of hits) {
+    const impact = t > .7 && t < .9;
+    knock((impact ? 340 : 490) + Math.random() * 95, t, impact ? .45 : .24);
   }
 }
 
@@ -160,9 +165,8 @@ function rentPaid() {
 }
 
 function jail() {
-  // Buzzer – low square wave
-  playTone({ frequency: 100, type: 'square', duration: 0.35, gain: 0.3, attack: 0.01, decay: 0.05, sustain: 0.9, release: 0.05 });
-  playTone({ frequency: 85, type: 'square', duration: 0.3, gain: 0.15, attack: 0.01, decay: 0.05, sustain: 0.8, release: 0.05, startTime: 0.02 });
+  knock(240, 0, .4);
+  knock(175, .12, .36);
 }
 
 function cardDraw() {
@@ -179,145 +183,62 @@ function buildHouse() {
   playNoise({ duration: 0.04, filterType: 'bandpass', filterFreq: 1500, filterQ: 3, gain: 0.2, attack: 0.002, release: 0.02, startTime: 0.005 });
 }
 
-function turnStart() {
-  // Bell chime – G5 (784 Hz) with harmonic
-  playTone({ frequency: 784, type: 'sine', duration: 1.5, gain: 0.25, attack: 0.005, decay: 0.3, sustain: 0.15, release: 0.8 });
-  // 2nd harmonic at lower volume
-  playTone({ frequency: 1568, type: 'sine', duration: 1.2, gain: 0.08, attack: 0.005, decay: 0.25, sustain: 0.08, release: 0.7, startTime: 0.01 });
-}
-
-function bankruptcy() {
-  // Dramatic descending sequence: C4→A3→F3→D3
-  const notes = [
-    { freq: 261.63, start: 0 },
-    { freq: 220.00, start: 0.25 },
-    { freq: 174.61, start: 0.50 },
-    { freq: 146.83, start: 0.75 },
-  ];
-  notes.forEach((n, i) => {
-    playTone({
-      frequency: n.freq,
-      type: 'sawtooth',
-      duration: 0.3,
-      gain: 0.25 - i * 0.04,
-      attack: 0.01,
-      decay: 0.12,
-      sustain: 0.4,
-      release: 0.1,
-      startTime: n.start,
-    });
+function chime(notes, spacing) {
+  notes.forEach((frequency, i) => {
+    const startTime = i * spacing;
+    playTone({ frequency, type: 'triangle', duration: .34, gain: .24, attack: .006,
+      decay: .09, sustain: .25, release: .22, startTime });
+    playTone({ frequency: frequency * 2, duration: .18, gain: .07, attack: .004,
+      decay: .06, sustain: .15, release: .1, startTime });
   });
 }
 
-function victory() {
-  // Ascending fanfare: C4→E4→G4→C5
-  const notes = [
-    { freq: 261.63, start: 0, dur: 0.22 },
-    { freq: 329.63, start: 0.18, dur: 0.22 },
-    { freq: 392.00, start: 0.36, dur: 0.22 },
-    { freq: 523.25, start: 0.54, dur: 0.5 },
-  ];
-  notes.forEach((n) => {
-    playTone({
-      frequency: n.freq,
-      type: 'square',
-      duration: n.dur,
-      gain: 0.2,
-      attack: 0.008,
-      decay: 0.06,
-      sustain: 0.6,
-      release: 0.08,
-      startTime: n.start,
-    });
-    // Bright overtone
-    playTone({
-      frequency: n.freq * 2,
-      type: 'sine',
-      duration: n.dur * 0.8,
-      gain: 0.06,
-      attack: 0.008,
-      decay: 0.05,
-      sustain: 0.3,
-      release: 0.06,
-      startTime: n.start,
-    });
-  });
+function effect(play) {
+  return () => {
+    if (!muted && ensureCtx()) play();
+  };
 }
-
-function buttonClick() {
-  // Tiny noise pop
-  playNoise({ duration: 0.025, filterType: 'bandpass', filterFreq: 4000, filterQ: 1, gain: 0.15, attack: 0.002, release: 0.01 });
-}
-
-/* ── Public Singleton ──────────────────────────────────────────────────────── */
 
 export const SoundManager = {
-  playDiceRoll() {
-    if (!ensureCtx() || muted) return;
-    diceRoll();
-  },
+  playDiceRoll: effect(diceRoll),
+  playPurchase: effect(purchase),
+  playRentPaid: effect(rentPaid),
+  playJail: effect(jail),
+  playCardDraw: effect(cardDraw),
+  playBuildHouse: effect(buildHouse),
+  playTurnStart: effect(() => chime([523, 784], .11)),
+  playBankruptcy: effect(() => chime([262, 220, 175, 147], .2)),
+  playVictory: effect(() => chime([392, 523, 659, 784, 1047], .13)),
+  playButtonClick: effect(() => knock(540, 0, .18)),
+  playBid: effect(() => knock(830, 0, .3)),
 
-  playPurchase() {
-    if (!ensureCtx() || muted) return;
-    purchase();
-  },
-
-  playRentPaid() {
-    if (!ensureCtx() || muted) return;
-    rentPaid();
-  },
-
-  playJail() {
-    if (!ensureCtx() || muted) return;
-    jail();
-  },
-
-  playCardDraw() {
-    if (!ensureCtx() || muted) return;
-    cardDraw();
-  },
-
-  playBuildHouse() {
-    if (!ensureCtx() || muted) return;
-    buildHouse();
-  },
-
-  playTurnStart() {
-    if (!ensureCtx() || muted) return;
-    turnStart();
-  },
-
-  playBankruptcy() {
-    if (!ensureCtx() || muted) return;
-    bankruptcy();
-  },
-
-  playVictory() {
-    if (!ensureCtx() || muted) return;
-    victory();
-  },
-
-  playButtonClick() {
-    if (!ensureCtx() || muted) return;
-    buttonClick();
+  onButtonClick(event) {
+    const button = event.target.closest('button:enabled');
+    if (!button || button.matches('#btn-sound,.btn-mute')) return;
+    if (button.matches('.lobby-emoji-btn')) {
+      if (!muted && ensureCtx()) knock(420 + 75 * [...button.parentElement.children].indexOf(button), 0, .28);
+    } else {
+      SoundManager.playButtonClick();
+    }
   },
 
   volume() { return muted ? 0 : volume; },
 
   setVolume(value) {
+    if (!Number.isFinite(value) || value < 0 || value > 100) return;
     if (value > 0) {
       volume = value;
       localStorage.setItem('monotrade_volume', String(volume));
     }
     if (muted !== (value === 0)) this.toggleMute();
-    if (masterGain) masterGain.gain.value = muted ? 0 : volume / 200;
+    else if (masterGain) masterGain.gain.setTargetAtTime(level(), audioCtx.currentTime, .01);
   },
 
   toggleMute() {
     muted = !muted;
     localStorage.setItem('monotrade_muted', String(muted));
     if (masterGain) {
-      masterGain.gain.setValueAtTime(muted ? 0 : volume / 200, audioCtx.currentTime);
+      masterGain.gain.setTargetAtTime(level(), audioCtx.currentTime, .005);
     }
     return muted;
   },

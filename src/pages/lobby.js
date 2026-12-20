@@ -9,10 +9,8 @@
  */
 
 import { clearReconnectToken, getReconnectToken, saveReconnectToken, state, navigate, createThemeSwitch } from '../main.js';
-import { PLAYER_COLORS, PLAYER_AVATARS as AVATARS, getTokenSvg } from '../utils/playerIdentity.js';
+import { PLAYER_COLORS, PLAYER_AVATARS as AVATARS, getTokenSvg, getTokenType } from '../utils/playerIdentity.js';
 import { SoundManager } from '../audio/soundManager.js';
-
-const AVATAR_NAMES = ['Rocket', 'UFO', 'Robot', 'Diamond', 'Crown'];
 
 export function getAvatarSVG(avatar, color) {
   return getTokenSvg(avatar, color, { label: 'Player token' });
@@ -60,7 +58,7 @@ function renderTokenButtons({ compact = false } = {}) {
   return AVATARS.map((avatar, index) => {
     const selected = state.currentPlayer.emoji === avatar;
     const unavailable = taken.has(avatar);
-    const tokenName = AVATAR_NAMES[index];
+    const tokenName = getTokenType(avatar);
     return `
       <button class="lobby-emoji-btn"
               data-emoji="${avatar}"
@@ -228,13 +226,12 @@ function setupPage() {
     sound.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 9h4l5-5v16l-5-5H3z"/><path d="${muted ? 'm16 10 5 5m-5 0 5-5' : 'M16 8q4 4 0 8M19 5q7 7 0 14'}"/></svg>`;
   };
   updateSound();
-  const syncAudio = () => {
-    video.volume = SoundManager.volume() / 250;
-    video.muted = SoundManager.isMuted();
-    syncScene();
+  document.querySelector('.lobby-page').addEventListener('click', SoundManager.onButtonClick, true);
+  sound.onclick = () => {
+    SoundManager.toggleMute();
+    updateSound();
+    SoundManager.playButtonClick();
   };
-  document.querySelector('.lobby-page').addEventListener('click', syncAudio, { once: true });
-  sound.onclick = () => { SoundManager.toggleMute(); updateSound(); syncAudio(); };
   refreshCard();
 }
 
@@ -248,7 +245,7 @@ function buildStateContent() {
     <h2>${browse ? 'Public rooms' : 'Join with code'}</h2></div>`}
     <label for="username-input">Your name</label>
     <input id="username-input" maxlength="15" placeholder="Enter a nickname" autocomplete="nickname" value="${escapeHTML(state.currentPlayer.name)}">
-    ${browse ? '' : `<fieldset><legend>Choose your token</legend>
+    ${browse ? '' : `<fieldset><legend>Choose your color</legend>
       <div class="token-options">${renderTokenButtons()}</div></fieldset>`}
     ${status}
     ${home ? `<button id="btn-quick-play" class="primary"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M5 4q0-3 3-1l13 8q2 1 0 2L8 21q-3 2-3-1z"/></svg>Quick Play</button>
@@ -280,12 +277,12 @@ function buildWaitingState() {
     <h3>Players <small>${state.players.length} / ${settings.maxPlayers}</small></h3>
     <div id="player-list">${state.players.map((p,i) => `
       <div class="lobby-player-card-3d lobby-row">
-        ${getAvatarSVG(p.avatar, PLAYER_COLORS[i])}
+        ${getAvatarSVG(p.avatar, p.color)}
         <strong>${escapeHTML(p.name)}${p.id === state.currentPlayer.id ? ' (you)' : ''}</strong>
         <small>${!p.connected ? 'Offline' : p.isHost && !isPublic ? 'Host' : 'Ready'}</small>
         ${host && !p.isHost ? `<button class="btn-kick" aria-label="Remove ${escapeHTML(p.name)}" data-player-id="${escapeHTML(p.id)}" data-player-name="${escapeHTML(p.name)}">×</button>` : ''}
       </div>`).join('')}</div>
-    <fieldset><legend>Choose your token</legend><div class="token-options">${renderTokenButtons({compact:true})}</div></fieldset>
+    <fieldset><legend>Choose your color</legend><div class="token-options">${renderTokenButtons({compact:true})}</div></fieldset>
     ${state.currentPlayer.isHost && state.players.length === 1 ? `<label>Room privacy
       <select id="setting-privacy"><option value="private" ${!isPublic ? 'selected' : ''}>Private · invite only</option><option value="public" ${isPublic ? 'selected' : ''}>Public · listed</option></select>
       <small>Public rooms use standard rules and start automatically 15 seconds after a second player joins.</small>

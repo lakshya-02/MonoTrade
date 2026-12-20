@@ -79,7 +79,7 @@ function initSocket() {
     path: '/api/socket',
     addTrailingSlash: false,
     transports: ['websocket'],
-    reconnectionAttempts: 5,
+    reconnectionDelayMax: 5000,
     reconnectionDelay: 1000
   });
 

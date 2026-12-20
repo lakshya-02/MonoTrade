@@ -285,6 +285,7 @@ test.describe('Monotrade gameplay UI', () => {
 
     await host.goto(baseURL, { waitUntil: 'networkidle' });
     await host.locator('#username-input').fill('HostQA');
+    await host.getByRole('button', { name: 'Violet', exact: true }).click();
     await host.locator('#btn-create-private').click();
     const roomCode = (await host.locator('.lobby-room-code').textContent()).trim();
 
@@ -301,7 +302,8 @@ test.describe('Monotrade gameplay UI', () => {
     })));
     expect(new Set(identities.map(player => player.avatar)).size).toBe(2);
     expect(new Set(identities.map(player => player.color)).size).toBe(2);
-    await expect(guest.locator('.lobby-emoji-btn[aria-label^="Rocket"]')).toBeDisabled();
+    await expect(guest.locator('.lobby-emoji-btn[aria-label^="Violet"]')).toBeDisabled();
+    expect(identities[0].color).toBe('#a981ff');
 
     await host.locator('#btn-start-game').click();
     await Promise.all([
@@ -314,6 +316,7 @@ test.describe('Monotrade gameplay UI', () => {
       tokens.map(token => token.style.getPropertyValue('--token-color')),
     );
     expect(new Set(markerColors).size).toBe(2);
+    expect(markerColors).toContain('#a981ff');
     await expect(host.locator('#right-votekick-btn')).toBeVisible();
     await expect(guest.locator('.host-controls-btn')).toBeHidden();
 
@@ -336,7 +339,8 @@ test.describe('Monotrade gameplay UI', () => {
     await expect.poll(() => guest.evaluate(() => window.gameState.players.map(p => p.money))).toEqual([1475, 1525]);
     guest.once('dialog', dialog => dialog.accept());
     await guest.locator('#topbar-quit-btn').click();
-    await expect(host.locator('.victory-overlay')).toHaveCount(1);
+    await expect(host.locator('.victory-overlay')).toBeVisible();
+    await expect(guest.locator('.victory-overlay')).toBeVisible();
     await host.locator('#btn-victory-lobby').click();
     await host.locator('#btn-create-private').click();
     await expect(host.locator('.lobby-room-code')).not.toHaveText(roomCode);

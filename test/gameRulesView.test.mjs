@@ -6,16 +6,36 @@ import {
   getShortTileName
 } from '../src/utils/gameRulesView.js';
 
-const board = [
-  { position: 0, name: 'GO', type: 'go' },
-  { position: 1, name: 'Kochi Fort', type: 'property', price: 60, houseCost: 50, group: 'brown' },
-  { position: 2, name: 'Community Chest', type: 'community-chest' },
-  { position: 3, name: 'Jaipur Bazaar', type: 'property', price: 60, houseCost: 50, group: 'brown' }
-];
+import { createRequire } from 'node:module';
+import { getTileIcon } from '../src/utils/tileIcons.js';
+
+const require = createRequire(import.meta.url);
+const { BOARD: board, COLOR_GROUPS } = require('../server/boardData.js');
+const { CHANCE_CARDS } = require('../server/cardData.js');
+
+test('each city set uses one distinct country flag and all card destinations match the map', () => {
+  const flags = new Set();
+  for (const [group, positions] of Object.entries(COLOR_GROUPS)) {
+    const first = board[positions[0]];
+    if (first.type !== 'property') continue;
+    const flag = getTileIcon(first);
+    assert.match(flag, /city-flag/);
+    for (const index of positions) {
+      assert.equal(board[index].group, group);
+      assert.equal(board[index].country, first.country);
+      assert.equal(getTileIcon(board[index]), flag);
+    }
+    flags.add(flag);
+  }
+  assert.equal(flags.size, 8);
+  for (const card of CHANCE_CARDS) {
+    if (card.action.type === 'move-to') assert.ok(card.text.includes(board[card.action.position].name));
+  }
+});
 
 test('property tile names are abbreviated without losing full labels', () => {
   assert.equal(getShortTileName(board[2]), 'Chest');
-  assert.equal(getShortTileName(board[3]), 'Jaipur');
+  assert.equal(getShortTileName(board[14]), 'Rio');
 });
 
 test('build action requires owning the full color set', () => {

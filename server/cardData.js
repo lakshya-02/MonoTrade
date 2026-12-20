@@ -1,7 +1,9 @@
+const { BOARD } = require('./boardData');
+
 const CHANCE_CARDS = [
   { id: 'chance-1', type: 'chance', text: 'Advance to GO (Collect $200)', action: { type: 'move-to', position: 0 } },
-  { id: 'chance-2', type: 'chance', text: 'Advance to Andaman Isles (Collect $200 if you pass GO).', action: { type: 'move-to', position: 39 } },
-  { id: 'chance-3', type: 'chance', text: 'Advance to Bengaluru. If you pass GO, collect $200.', action: { type: 'move-to', position: 13 } },
+  { id: 'chance-2', type: 'chance', text: `Advance to ${BOARD[39].name} (Collect $200 if you pass GO).`, action: { type: 'move-to', position: 39 } },
+  { id: 'chance-3', type: 'chance', text: `Advance to ${BOARD[13].name}. If you pass GO, collect $200.`, action: { type: 'move-to', position: 13 } },
   { id: 'chance-4', type: 'chance', text: 'Advance to the nearest Railroad. If unowned, you may buy it. If owned, pay owner twice the rental.', action: { type: 'nearest-railroad', payMultiplier: 2 } },
   { id: 'chance-5', type: 'chance', text: 'Advance to the nearest Railroad. If unowned, you may buy it. If owned, pay owner twice the rental.', action: { type: 'nearest-railroad', payMultiplier: 2 } },
   { id: 'chance-6', type: 'chance', text: 'Advance to the nearest Utility. If unowned, you may buy it. If owned, throw dice and pay owner 10 times amount thrown.', action: { type: 'nearest-utility', multiplier: 10 } },
@@ -11,8 +13,8 @@ const CHANCE_CARDS = [
   { id: 'chance-10', type: 'chance', text: 'Go to Jail. Go directly to Jail, do not pass GO, do not collect $200.', action: { type: 'jail' } },
   { id: 'chance-11', type: 'chance', text: 'Make general repairs on all your property. For each house pay $25. For each hotel pay $100.', action: { type: 'repairs', perHouse: 25, perHotel: 100 } },
   { id: 'chance-12', type: 'chance', text: 'Pay poor tax of $15.', action: { type: 'pay', amount: 15 } },
-  { id: 'chance-13', type: 'chance', text: 'Take a trip to Indian Railways. If you pass GO, collect $200.', action: { type: 'move-to', position: 5 } },
-  { id: 'chance-14', type: 'chance', text: 'Take a walk in New Delhi. Advance token to New Delhi.', action: { type: 'move-to', position: 31 } },
+  { id: 'chance-13', type: 'chance', text: `Take a trip to ${BOARD[5].name}. If you pass GO, collect $200.`, action: { type: 'move-to', position: 5 } },
+  { id: 'chance-14', type: 'chance', text: `Take a walk in ${BOARD[31].name}. Advance token to ${BOARD[31].name}.`, action: { type: 'move-to', position: 31 } },
   { id: 'chance-15', type: 'chance', text: 'You have been elected Chairman of the Board. Pay each player $50.', action: { type: 'pay-each', amount: 50 } },
   { id: 'chance-16', type: 'chance', text: 'Your building loan matures. Collect $150.', action: { type: 'collect', amount: 150 } },
 ];

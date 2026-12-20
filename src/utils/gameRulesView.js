@@ -21,23 +21,14 @@ const SHORT_NAMES = {
   'Free Parking': 'Park',
   'Income Tax': 'Tax',
   'Luxury Tax': 'Tax',
-  'Indian Railways': 'Rail',
-  'Konkan Rail': 'Konkan',
-  'Delhi Metro': 'Metro',
-  'Vande Bharat': 'Vande',
-  'Mumbai Bandra': 'Bandra',
-  'Bengaluru': 'Bluru',
-  'Chandigarh': 'Chdgrh',
-  'Kashmir Valley': 'Kashmir',
-  'Andaman Isles': 'Andaman',
-  'Jaipur Bazaar': 'Jaipur',
-  'Kochi Fort': 'Kochi',
+  'Pacific Rail': 'Pacific',
+  'Alpine Rail': 'Alpine',
+  'Baltic Rail': 'Baltic',
+  'Bullet Train': 'Bullet',
+  'Rio de Janeiro': 'Rio',
+  'Stockholm': 'Sthlm',
   'Power Grid': 'Power',
-  'Water Works': 'Water',
-  'Goa Panaji': 'Goa',
-  'New Delhi': 'Delhi',
-  'Ahmedabad': 'Ahmb',
-  'Hyderabad': 'Hyd'
+  'Water Works': 'Water'
 };
 
 export function getShortTileName(space) {

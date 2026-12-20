@@ -113,19 +113,20 @@
 .lobby-page .solo { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .lobby-page [type="checkbox"] { min-height: 22px; width: 22px; accent-color: #078863; }
 .token-options {
-  display: flex;
-  justify-content: space-between;
-  gap: 4px;
-  margin: 7px 0 3px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px;
+  margin: 8px 0 3px;
+  justify-items: center;
 }
 .lobby-page .lobby-emoji-btn {
-  width: min(18%, 62px);
+  width: min(100%, 44px);
   min-height: 0;
   aspect-ratio: 1;
   padding: 0;
-  border-radius: 16px;
+  border-radius: 50%;
   position: relative;
-  background: #eee8d6;
+  background: transparent;
   box-shadow: none;
   border-color: transparent;
 }
@@ -136,9 +137,9 @@
 }
 .lobby-page .lobby-emoji-btn:disabled { opacity: .32; }
 .lobby-emoji-btn .token-svg { width: 82%; height: auto; overflow: visible; filter: drop-shadow(0 2px 0 #122b3c25); }
-.lobby-emoji-btn .token-halo { display: none }
-.lobby-page .lobby-emoji-btn[data-compact] { max-width: 52px; }
+.lobby-page .lobby-emoji-btn[data-compact] { max-width: 38px; }
 .lobby-page .lobby-emoji-btn[aria-pressed="true"]::after {
+  pointer-events: none;
   content: "✓";
   position: absolute;
   top: -6px;
@@ -158,16 +159,12 @@
   .lobby-title { animation: arrive .48s cubic-bezier(.3,1.6,.6,1); }
   .lobby-card { animation: appear .35s ease-out; }
   .lobby-emoji-btn:is([aria-pressed="true"],:enabled:hover) .token-svg { animation: pop .36s ease-out, bob 2.4s .36s ease-in-out infinite; }
-  .lobby-emoji-btn .thruster { transform-origin: 32px 45px; animation: flare .25s infinite alternate; }
-  .lobby-emoji-btn .bot-eyes { transform-origin: 32px 32px; animation: blink 4.4s infinite; }
-  .lobby-emoji-btn .saucer-lamps, .lobby-emoji-btn .facet { animation: glint 1.7s infinite alternate; }
+  .lobby-emoji-btn[aria-pressed="true"] .token-eyes { transform-origin: 32px 35px; animation: blink 4.4s infinite; }
   @keyframes arrive { from { translate: 0 -16px; opacity: 0; scale: .9; } }
   @keyframes appear { from { translate: 0 10px; opacity: .15; } }
   @keyframes pop { 55% { transform: scale(1.21) rotate(-9deg); } }
   @keyframes bob { 50% { translate: 0 -3px; rotate: 4deg; } }
-  @keyframes flare { to { transform: scaleY(.6); } }
   @keyframes blink { 0%,91%,97%,100% { transform: scaleY(1); } 94% { transform: scaleY(.08); } }
-  @keyframes glint { 0%,30% { opacity: .18; } 90% {opacity: 1;} }
 }
 .lobby-page .primary {
   background: #20b486;

@@ -8,52 +8,19 @@ const jade = '#32c88b';
 const path = (fill, d) => `<path fill="${fill}" d="${d}"/>`;
 const line = d => path('none', d);
 const dot = (fill, x, y, r) => `<circle fill="${fill}" cx="${x}" cy="${y}" r="${r}"/>`;
-const water = path(blue, 'M2 21Q9 18 16 21T30 21V24H2Z');
-const arch = path(ink, 'M13 23V17Q16 12 19 17V23Z');
-const sun = dot(gold, 24, 7, 5);
-const palm = path('#b66939','M10 23L14 9H16L15 23Z')
-  + path(jade,'M15 8Q18 -2 27 5L19 8Q28 8 25 16L16 11L7 17Q4 10 11 8L3 7Q7 -1 15 8Z');
-
-const landmarks = {
-  'Kochi Fort': sun + path(cream,'M4 21L14 4L26 21Z') + line('M14 3V22M7 15L26 13') + water,
-  'Jaipur Bazaar': path('#eb866c','M4 23V10H9V6H13L16 2L19 6H23V10H28V23Z')
-    + path(gold,'M4 11H28V14H4Z') + arch + line('M8 18V20M24 18V20M16 7V8'),
-  Ahmedabad: path('#f9b153','M3 22V18H8V14H13V10H19V14H24V18H29V22Z')
-    + path(cream,'M11 10V6L16 2L21 6V10Z') + path(blue,'M11 22L16 15L21 22Z'),
-  Pune: path(coral,'M3 23V7H7V10H11V7H21V10H25V7H29V23Z')
-    + path(gold,'M15 7V1L24 4L15 6Z') + arch + line('M8 15V17M24 15V17'),
-  Hyderabad: path(cream,'M5 23V5L8 1L11 5V10H21V5L24 1L27 5V23Z')
-    + path(gold,'M4 6H12V9H4ZM20 6H28V9H20Z') + arch,
-  Chennai: path(coral,'M6 23L9 14H11L14 4H18L21 14H23L26 23Z')
-    + path(gold,'M10 9H22V12H10ZM6 15H26V18H6Z') + dot(gold,16,4,3),
-  Bengaluru: path(blue,'M4 23V11H13V3H22V14H28V23Z') + line('M8 15V18M17 7V9M17 14V16')
-    + dot(jade,24,16,6) + line('M24 17V23'),
-  Mysuru: path(cream,'M3 23V11H10V8H22V11H29V23Z')
-    + path(coral,'M9 10Q8 5 16 1Q24 5 23 10ZM2 12L6 6L10 12ZM22 12L26 6L30 12Z') + arch,
-  Kolkata: path(gold,'M3 18L8 4H11L21 9L25 4H27L30 18Z')
-    + line('M3 17L10 8L16 17L23 9L29 17M2 18H30') + water,
-  Lucknow: path('#f49f69','M4 23V9L16 2L28 9V23H22Q23 13 16 10Q9 13 10 23Z')
-    + line('M2 9H9M23 9H30') + dot(gold,16,5,3),
-  Chandigarh: path('#ffad56','M13 24V19L3 10Q2 6 6 7L11 10L9 4Q10 1 13 3L16 8L19 2Q22 0 22 5L21 10L28 6Q31 7 28 11L19 19V24Z'),
-  'Goa Panaji': sun + palm + water,
-  Jodhpur: path('#60b1eb','M2 23V13H8V6H12V9H16V3H24V13H30V23Z')
-    + path(cream,'M5 23V17L10 13L15 17V23ZM19 23V16H25V23Z') + line('M20 7V9'),
-  'Mumbai Bandra': sun + path(cream,'M2 17L12 3L26 17Z') + line('M12 2V21M2 17H30M6 17L12 7L19 17') + water,
-  Agra: path(cream,'M3 23V7L5 4L7 7V17H10V11H22V17H25V7L27 4L29 7V23Z')
-    + path('#b2ebef','M9 12Q7 7 16 1Q25 7 23 12Z') + arch,
-  Varanasi: path(coral,'M4 21L7 8L11 3L15 8L17 21Z')
-    + path(gold,'M9 21V12H18V15H23V18H28V21Z') + water,
-  Amritsar: path(gold,'M4 21V12H10V9H22V12H28V21Z')
-    + path('#ffe591','M9 10Q10 5 16 2Q22 5 23 10Z') + arch + water,
-  'New Delhi': path('#f29755','M5 23V19H7V9H5V5H11V2H21V5H27V9H25V19H27V23H20V16A4 4 0 0 0 12 16V23Z')
-    + line('M6 9H26'),
-  Surat: path(blue,'M2 10L9 3H23L30 10L16 24Z') + path('#d6ffff','M2 10H30L23 3H9Z')
-    + line('M9 10L16 3L23 10L16 24Z'),
-  Nagpur: dot('#ff8b28',15,15,9) + path(jade,'M15 7Q18 0 27 2Q26 10 15 7Z')
-    + path(cream,'M10 14Q10 10 14 10Z'),
-  'Kashmir Valley': sun + path('#609cdf','M1 23L11 6L15 12L20 3L31 23Z')
-    + path(cream,'M14 14L20 3L26 14L21 12L18 16Z') + path(jade,'M2 23L6 13L11 23Z'),
-  'Andaman Isles': path(gold,'M2 22Q3 16 14 18T30 22Z') + palm + water,
+// Flag artwork has a common 3:2 frame for legibility at board scale.
+const flags = {
+  Peru: path('#d91023', 'M1 3H11V23H1ZM21 3H31V23H21Z'),
+  India: path('#ff9933','M1 3H31V10H1Z') + path('#138808','M1 16H31V23H1Z')
+    + dot('#000080',16,13,3) + dot('white',16,13,2)
+    + '<path stroke="#000080" stroke-width=".55" d="M13 13H19M16 10V16M14 11L18 15M18 11L14 15"/>',
+  Brazil: path('#009c3b','M1 3H31V23H1Z') + path('#ffdf00','M3 13L16 5L29 13L16 21Z')
+    + dot('#002776',16,13,4.6) + path('white','M12 11Q17 11 20 15L19 16Q16 12 12 12Z'),
+  Italy: path('#009246','M1 3H11V23H1Z') + path('#ce2b37','M21 3H31V23H21Z'),
+  Germany: path('#161616','M1 3H31V10H1Z') + path('#dd0000','M1 10H31V17H1Z') + path('#ffce00','M1 17H31V23H1Z'),
+  Sweden: path('#006aa7','M1 3H31V23H1Z') + path('#fecc02','M10 3H14V11H31V15H14V23H10V15H1V11H10Z'),
+  France: path('#002395','M1 3H11V23H1Z') + path('#ed2939','M21 3H31V23H21Z'),
+  Japan: dot('#bc002d',16,13,6),
 };
 
 function train(color) {
@@ -81,14 +48,19 @@ const special = {
   utility: path(gold,'M16 2H25L18 11H25L10 25L13 15H6Z'),
   'Water Works': path(blue,'M16 1Q6 12 7 17A9 8 0 0 0 25 17Q26 12 16 1Z') + path(cream,'M11 17Q11 13 15 11L13 18Z'),
   railroad: train(coral),
-  'Konkan Rail': train(jade),
-  'Delhi Metro': train('#b390ec'),
-  'Vande Bharat': train(blue),
+  'Alpine Rail': train(jade),
+  'Baltic Rail': train('#b390ec'),
+  'Bullet Train': train(blue),
 };
 
 export function getTileIcon(space) {
-  const art = space.type === 'property'
-    ? landmarks[space.name] ?? landmarks.Pune
-    : special[space.name] ?? special[space.type] ?? special.chance;
+  if (space.type === 'property' && flags[space.country]) {
+    return `<svg class="board-svg-icon tile-art city-flag" viewBox="0 0 32 26" aria-hidden="true">
+      <rect x="1" y="3" width="30" height="20" fill="white"/>
+      ${flags[space.country]}
+      <rect x="1" y="3" width="30" height="20" rx="1" fill="none" stroke="${ink}" stroke-width="1.4"/>
+    </svg>`;
+  }
+  const art = special[space.name] ?? special[space.type] ?? special.chance;
   return `<svg class="board-svg-icon tile-art" viewBox="0 0 32 26" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${art}</svg>`;
 }

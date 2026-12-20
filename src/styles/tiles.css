@@ -19,7 +19,7 @@ body.game-active .game-board-area .board-tile:is([data-type="chance"],[data-type
   height: min(5.3cqmin, 70%);
 }
 
-/* The landmark faces the board interior. Prices face the outside edge. */
+/* The flag faces the board interior. Prices face the outside edge. */
 body.game-active .game-board-area .board-tile[data-edge="top"]:has(.tile-price) .tile-content {
   flex-direction: column-reverse;
 }

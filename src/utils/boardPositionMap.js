@@ -25,11 +25,9 @@ export function getMarkerOffset(index, total, radius = 13) {
 
   const safeTotal = Math.max(2, total);
   const angle = -Math.PI / 2 + (Math.PI * 2 * index) / safeTotal;
-  const compactRadius = total > 4 ? radius * 0.72 : radius;
-
   return {
-    x: Math.round(Math.cos(angle) * compactRadius * 10) / 10,
-    y: Math.round(Math.sin(angle) * compactRadius * 10) / 10,
+    x: Math.round(Math.cos(angle) * radius * 10) / 10,
+    y: Math.round(Math.sin(angle) * radius * 10) / 10,
   };
 }
 

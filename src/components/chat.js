@@ -5,7 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { getSocket, state as globalState } from '../main.js';
-import { getPlayerAvatar, getPlayerColor, getTokenSvg } from '../utils/playerIdentity.js';
+import { getPlayerAvatar, getPlayerColor, getTokenSvg, getTokenType } from '../utils/playerIdentity.js';
 
 /* ── state ─────────────────────────────────────────────────────────────────── */
 let chatExpanded = false;   // starts collapsed
@@ -653,8 +653,7 @@ export function updateChatRecipients(players, myPlayerId) {
     if (p.id !== myPlayerId && !p.isBankrupt) {
       const opt = document.createElement('option');
       opt.value = p.id;
-      const emoji = p.avatar || '🎩';
-      opt.textContent = `${emoji} ${p.name}`;
+      opt.textContent = `${p.name} (${getTokenType(p.avatar)})`;
       select.appendChild(opt);
     }
   });

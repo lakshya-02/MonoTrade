@@ -2427,11 +2427,10 @@ body.game-active .game-layout :is(.game-command-btn,.sidebar-tab-btn,.share-game
 body.game-active .game-layout .right-sidebar-controls { flex-wrap: wrap; }
 body.game-active .game-layout .right-sidebar-controls button { padding-inline: 10px; }
 body.game-active .game-board-area .board-center-brand strong { color: #078562; }
-body.game-active .token-art { transform: scale(.88); transform-origin: center; }
 body.game-active .token-svg { overflow: visible; }
 body.game-active .game-board-area .player-token.player-token-svg {
-  width: clamp(22px, 4.9cqmin, 40px);
-  height: clamp(22px, 4.9cqmin, 40px);
+  width: var(--marker-size, clamp(17px, 4.3cqmin, 36px));
+  height: var(--marker-size, clamp(17px, 4.3cqmin, 36px));
   filter: drop-shadow(0 2px 2px #00182765) !important;
 }
 @media (max-width: 430px) {

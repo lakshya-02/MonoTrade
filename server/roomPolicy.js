@@ -1,12 +1,7 @@
 const crypto = require('crypto');
 
-const PLAYER_AVATARS = [
-  '\u{1F680}',
-  '\u{1F6F8}',
-  '\u{1F47E}',
-  '\u{1F48E}',
-  '\u{1F451}',
-];
+const tokens = require('./tokens.json');
+const PLAYER_AVATARS = tokens.map(token => token.id);
 
 function ensurePolicyState(room) {
   if (!room.kickedPlayerIds) room.kickedPlayerIds = new Set();
@@ -90,7 +85,7 @@ function updatePlayerAvatar(room, playerId, avatar) {
     return { error: 'That token is already taken.' };
   }
 
-  player.avatar = avatar;
+  Object.assign(player, createPlayerIdentity(null, avatar));
   return { success: true, player };
 }
 
@@ -101,6 +96,11 @@ function getAvailablePlayerAvatar(room, requestedAvatar) {
   }
 
   return PLAYER_AVATARS.find(avatar => !used.has(avatar)) || PLAYER_AVATARS[0];
+}
+
+function createPlayerIdentity(room, requestedAvatar) {
+  const avatar = getAvailablePlayerAvatar(room, requestedAvatar);
+  return { avatar, color: tokens.find(token => token.id === avatar).color };
 }
 
 function getPublicRoomSummaries(rooms) {
@@ -137,6 +137,7 @@ function roomSettings(input = {}, isPublic = false, occupied = 1) {
 
 module.exports = {
   roomSettings,
+  createPlayerIdentity,
   assignReconnectToken,
   canReconnect,
   getAvailablePlayerAvatar,
