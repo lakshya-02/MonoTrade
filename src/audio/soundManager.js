@@ -1,6 +1,5 @@
 // ─── Sound Manager ──────────────────────────────────────────────────────────
-// Singleton that synthesises all game audio using the Web Audio API.
-// No external sound files – every effect is built from oscillators & noise.
+// One Web Audio master gain mixes the instrumental loop and synthesized effects.
 // AudioContext is lazily initialised on first user interaction.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -8,11 +7,27 @@ let audioCtx = null;
 let masterGain = null;
 let muted = typeof localStorage !== 'undefined' && localStorage.getItem('monotrade_muted') === 'true';
 let noiseBuffer = null;
+let music;
+let musicEnabled = globalThis.localStorage?.getItem('monotrade_music') !== 'false';
 
 let volume = Math.min(100, Math.max(1, Number(globalThis.localStorage?.getItem('monotrade_volume')) || 60));
 const level = () => muted ? 0 : 0.65 * (volume / 100) ** 2;
 
 /* ── helpers ───────────────────────────────────────────────────────────────── */
+
+function syncMusic() {
+  if (muted || !musicEnabled || document.hidden) {
+    music?.pause();
+    return;
+  }
+  if (!music) {
+    music = new Audio(new URL('./evening-market.mp3', import.meta.url).href);
+    music.loop = true;
+    audioCtx.createMediaElementSource(music).connect(masterGain);
+  }
+  // Browsers can require a fresh gesture after switching tabs.
+  if (music.paused) music.play().catch(() => {});
+}
 
 function init() {
   if (audioCtx) return true;
@@ -22,6 +37,7 @@ function init() {
     masterGain = audioCtx.createGain();
     masterGain.gain.value = level();
     masterGain.connect(audioCtx.destination);
+    document.addEventListener('visibilitychange', syncMusic);
     return true;
   } catch (_) {
     return false;
@@ -29,10 +45,11 @@ function init() {
 }
 
 function ensureCtx() {
-  if (!init()) return false;
+  if (document.hidden || !init()) return false;
   if (audioCtx.state === 'suspended') {
     audioCtx.resume().catch(() => {});
   }
+  syncMusic();
   return true;
 }
 
@@ -224,6 +241,14 @@ export const SoundManager = {
 
   volume() { return muted ? 0 : volume; },
 
+  musicEnabled() { return musicEnabled; },
+
+  setMusicEnabled(enabled) {
+    musicEnabled = enabled;
+    localStorage.setItem('monotrade_music', String(enabled));
+    if (masterGain) syncMusic();
+  },
+
   setVolume(value) {
     if (!Number.isFinite(value) || value < 0 || value > 100) return;
     if (value > 0) {
@@ -240,6 +265,8 @@ export const SoundManager = {
     if (masterGain) {
       masterGain.gain.setTargetAtTime(level(), audioCtx.currentTime, .005);
     }
+    if (muted) music?.pause();
+    else ensureCtx();
     return muted;
   },
 

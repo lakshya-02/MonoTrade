@@ -17,7 +17,7 @@ const SHORT_NAMES = {
   'GO': 'GO',
   'Community Chest': 'Chest',
   'Jail / Just Visiting': 'Jail',
-  'Go to Jail': 'Jail',
+  'Go to Jail': 'Go to jail',
   'Free Parking': 'Park',
   'Income Tax': 'Tax',
   'Luxury Tax': 'Tax',

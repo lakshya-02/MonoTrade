@@ -168,6 +168,7 @@ export function renderLobby(roomCodeParam) {
 }
 
 let sceneCleanup;
+const wideRoom = matchMedia('(min-width: 610px)');
 export function destroyLobby() {
   sceneCleanup?.();
   sceneCleanup = null;
@@ -215,7 +216,11 @@ function setupPage() {
   };
   video.onplaying = () => video.classList.add('ready');
   motion.onchange = syncScene;
-  sceneCleanup = () => { motion.onchange = null; video.pause(); };
+  wideRoom.onchange = () => {
+    const settings = document.getElementById('room-settings');
+    if (settings && !settings.contains(document.activeElement)) settings.open = wideRoom.matches;
+  };
+  sceneCleanup = () => { motion.onchange = wideRoom.onchange = null; video.pause(); };
   syncScene();
   const sound = document.getElementById('btn-sound');
   sound.before(createThemeSwitch());
@@ -244,7 +249,7 @@ function buildStateContent() {
   return `${home ? '' : `<div class="lobby-row"><button id="btn-back" aria-label="Back">←</button>
     <h2>${browse ? 'Public rooms' : 'Join with code'}</h2></div>`}
     <label for="username-input">Your name</label>
-    <input id="username-input" maxlength="15" placeholder="Enter a nickname" autocomplete="nickname" value="${escapeHTML(state.currentPlayer.name)}">
+    <input id="username-input" maxlength="15" placeholder="Enter a nickname" name="nickname" autocomplete="off" value="${escapeHTML(state.currentPlayer.name)}">
     ${browse ? '' : `<fieldset><legend>Choose your color</legend>
       <div class="token-options">${renderTokenButtons()}</div></fieldset>`}
     ${status}
@@ -264,18 +269,22 @@ function buildStateContent() {
 
 function buildWaitingState() {
   const host = state.currentPlayer.isHost && !isPublic;
+  const alone = state.currentPlayer.isHost && state.players.length === 1;
+  const expanded = document.getElementById('room-settings')?.open ?? wideRoom.matches;
   const settings = state.lobbySettings;
   const options = (values, current, format) => values.map(n =>
     `<option value="${n}" ${n === current ? 'selected' : ''}>${format(n)}</option>`).join('');
   const timerLabel = n => n >= 3600 ? 'Unlimited' : n + ' sec';
-  return `<h2>${isPublic ? 'Public' : 'Private'} room</h2>
-    <div class="lobby-row room-invite">
-      <strong class="lobby-room-code">${escapeHTML(state.roomCode)}</strong>
+  return `<div class="lobby-row room-invite">
+      <div><h2>${isPublic ? 'Public' : 'Private'} room</h2>
+        <strong class="lobby-room-code">${escapeHTML(state.roomCode)}</strong></div>
       <button id="btn-copy-code">${copyFeedback === 'code' ? 'Copied!' : 'Copy code'}</button>
       <button id="btn-copy-link">${copyFeedback === 'link' ? 'Copied!' : 'Invite link'}</button>
     </div>
+    <div class="waiting-grid">
+    <div class="room-roster">
     <h3>Players <small>${state.players.length} / ${settings.maxPlayers}</small></h3>
-    <div id="player-list">${state.players.map((p,i) => `
+    <div id="player-list">${state.players.map(p => `
       <div class="lobby-player-card-3d lobby-row">
         ${getAvatarSVG(p.avatar, p.color)}
         <strong>${escapeHTML(p.name)}${p.id === state.currentPlayer.id ? ' (you)' : ''}</strong>
@@ -283,24 +292,31 @@ function buildWaitingState() {
         ${host && !p.isHost ? `<button class="btn-kick" aria-label="Remove ${escapeHTML(p.name)}" data-player-id="${escapeHTML(p.id)}" data-player-name="${escapeHTML(p.name)}">×</button>` : ''}
       </div>`).join('')}</div>
     <fieldset><legend>Choose your color</legend><div class="token-options">${renderTokenButtons({compact:true})}</div></fieldset>
-    ${state.currentPlayer.isHost && state.players.length === 1 ? `<label>Room privacy
+    </div>
+    <div class="room-controls">
+    ${host || alone ? `<details id="room-settings" ${expanded ? 'open' : ''}><summary>Room settings</summary>
+    <div class="room-fields">
+    ${alone ? `<label class="room-privacy">Room privacy
       <select id="setting-privacy"><option value="private" ${!isPublic ? 'selected' : ''}>Private · invite only</option><option value="public" ${isPublic ? 'selected' : ''}>Public · listed</option></select>
       <small>Public rooms use standard rules and start automatically 15 seconds after a second player joins.</small>
     </label>` : ''}
-    ${host || (isPublic && state.currentPlayer.isHost && state.players.length === 1) ? `<label>Player limit
+    <label>Player limit
       <select id="setting-capacity">${options([2,3,4,5].filter(n => n >= state.players.length), settings.maxPlayers, n => n + ' players')}</select>
-    </label>` : ''}
-    ${host ? `<div class="room-actions">
+    </label>
+    ${host ? `
       <label>Starting cash<select id="setting-starting-money">${options([1000,1500,2000,2500,5000], settings.startingMoney, n => '$' + n)}</select></label>
       <label>Turn timer<select id="setting-turn-timer">${options([30,60,90,120,99999], settings.turnTimer, timerLabel)}</select></label>
-    </div><label>Auction timer<select id="setting-auction">${options([6,10,15], settings.auctionSeconds, timerLabel)}</select>
-      <small>Every bid restarts the countdown.</small></label>
-    ${state.players.length === 1 ? `<label class="solo" for="setting-solo-mode"><input type="checkbox" id="setting-solo-mode" ${settings.soloMode ? 'checked' : ''}> Solo practice</label>` : ''}
-    <button class="primary" id="btn-start-game"></button>
-    ${state.players.length === 1 ? '<button id="btn-practice-bot">Practice against a bot</button>' : ''}` :
-    `<div class="rules-summary">Starting cash $${Number(settings.startingMoney)} · ${timerLabel(Number(settings.turnTimer))} per turn · ${settings.auctionSeconds}s per bid</div>
-    <strong id="${isPublic ? 'public-countdown' : 'host-status'}">Waiting for host…</strong>`}
-    <button id="btn-leave-lobby">Leave room</button>`;
+      <label>Auction timer<select id="setting-auction" aria-describedby="bid-note">${options([6,10,15], settings.auctionSeconds, timerLabel)}</select></label>
+      <small id="bid-note">Every bid restarts the countdown.</small>` : ''}
+    </div></details>` : ''}
+    ${host && alone ? `<label class="solo" for="setting-solo-mode"><input type="checkbox" id="setting-solo-mode" ${settings.soloMode ? 'checked' : ''}> Solo practice</label>` : ''}
+    ${host ? '' : `<div class="rules-summary">Starting cash $${Number(settings.startingMoney)} · ${timerLabel(Number(settings.turnTimer))} per turn · ${settings.auctionSeconds}s per bid</div>`}
+    </div></div>
+    <div class="waiting-actions">
+    ${host ? `<button class="primary" id="btn-start-game"></button>
+    ${alone ? '<button id="btn-practice-bot">Practice vs Pip</button>' : ''}` :
+    `<strong role="status" id="${isPublic ? 'public-countdown' : 'host-status'}">Waiting for host…</strong>`}
+    <button id="btn-leave-lobby">Leave room</button></div>`;
 }
 
 function handleCountdown({ startsAt }) {
@@ -332,6 +348,14 @@ function listRooms() {
   });
 }
 
+function submitOnEnter(input, submit) {
+  input.onkeydown = event => {
+    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    submit();
+  };
+}
+
 function bindInitialEvents() {
   const input = document.getElementById('username-input');
   input.oninput = () => {
@@ -355,7 +379,7 @@ function bindInitialEvents() {
   };
   const quickPlay = () => start('quick');
   document.getElementById('btn-practice').onclick = () => start('practice');
-  input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) quickPlay(); };
+  submitOnEnter(input, quickPlay);
   document.getElementById('btn-quick-play').onclick = quickPlay;
   document.getElementById('btn-create-private').onclick = () => emitCreateRoom('private');
   document.getElementById('btn-play-primary').onclick = () => {
@@ -388,17 +412,14 @@ function bindJoinEvents() {
 
   if (codeInput) {
 
-    codeInput.addEventListener('input', () => {
+    const normalizeCode = () => {
       joinTargetCode = codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    });
+    };
+    codeInput.addEventListener('input', e => { if (!e.isComposing) normalizeCode(); });
+    codeInput.addEventListener('compositionend', normalizeCode);
     if (state.currentPlayer.name) codeInput.focus();
     else nameInput.focus();
-    nameInput.onkeydown = e => { if (e.key === 'Enter') emitJoinRoom(codeInput.value); };
-
-    // Enter key to submit
-    codeInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') emitJoinRoom(codeInput.value.trim());
-    });
+    for (const field of [nameInput, codeInput]) submitOnEnter(field, () => btnJoin.click());
   }
 
   if (btnJoin) {

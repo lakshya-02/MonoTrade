@@ -88,7 +88,7 @@ function initSocket() {
   });
 
   state.socket.on('disconnect', (reason) => {
-    console.warn('[socket] disconnected:', reason);
+    if (reason !== 'io client disconnect') console.warn('[socket] disconnected:', reason);
   });
 
   state.socket.on('connect_error', (err) => {
@@ -185,13 +185,25 @@ function boot() {
 
 /* ── Theme Manager ────────────────────────────────────────────────── */
 function applyTheme(dark) {
+  const scheme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="color-scheme"]').content = scheme;
+  document.documentElement.style.colorScheme = scheme;
   document.body.classList.toggle('dark-theme', dark);
   document.body.classList.toggle('light-theme', !dark);
+  document.querySelectorAll('.theme-switch').forEach(updateThemeButton);
 }
 
 export function initTheme() {
-  const saved = localStorage.getItem('monopoly_theme');
-  applyTheme(saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const sync = () => {
+    const saved = localStorage.getItem('monopoly_theme');
+    applyTheme(saved ? saved === 'dark' : system.matches);
+  };
+  sync();
+  system.addEventListener('change', sync);
+  window.addEventListener('storage', event => {
+    if (event.key === 'monopoly_theme' || event.key === null) sync();
+  });
 }
 
 export function toggleTheme() {
@@ -202,21 +214,22 @@ export function toggleTheme() {
   return theme;
 }
 
+function updateThemeButton(button) {
+  const dark = document.body.classList.contains('dark-theme');
+  button.setAttribute('aria-pressed', String(dark));
+  button.title = dark ? 'Use light mode' : 'Use dark mode';
+  button.innerHTML = `<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+    ${dark ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>'
+      : '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/><path d="M18 3v5m-2.5-2.5h5"/>'}
+  </svg>`;
+}
+
 export function createThemeSwitch() {
   const button = document.createElement('button');
   button.className = 'tool-btn theme-switch';
   button.setAttribute('aria-label', 'Dark mode');
-  const update = () => {
-    const dark = document.body.classList.contains('dark-theme');
-    button.setAttribute('aria-pressed', String(dark));
-    button.title = dark ? 'Use light mode' : 'Use dark mode';
-    button.innerHTML = `<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-      ${dark ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>'
-        : '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/><path d="M18 3v5m-2.5-2.5h5"/>'}
-    </svg>`;
-  };
-  update();
-  button.onclick = () => { toggleTheme(); update(); };
+  updateThemeButton(button);
+  button.onclick = toggleTheme;
   return button;
 }
 

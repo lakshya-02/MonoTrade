@@ -118,7 +118,7 @@ export function showTradeModal(currentPlayer, players, gameState) {
 function renderStep1(body, players, currentPlayer, gameState) {
   delete overlay.dataset.partnerId;
   const otherPlayers = players.filter(p => p.id !== currentPlayer.id && available(p));
-  body.innerHTML = '';
+  body.replaceChildren();
 
   const label = document.createElement('p');
   label.className = 'trade-section-label';
@@ -188,7 +188,7 @@ function tradeSide(container, player, kind, state, proposal) {
     const item = document.createElement(proposal ? 'div' : 'label');
     item.className = 'trade-prop-item';
     item.style.borderColor = GROUP_COLORS[space.group];
-    item.innerHTML = `${proposal ? '' : '<input type="checkbox">'}<span></span><small>$${space.price}</small>`;
+    item.innerHTML = `${proposal ? '' : '<input type="checkbox" name="property">'}<span></span><small>$${space.price}</small>`;
     item.querySelector('span').textContent = space.name + (state.mortgagedProperties?.includes(pos) ? ' · Mortgaged' : '');
     if (!proposal) {
       const input = item.querySelector('input');

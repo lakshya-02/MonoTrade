@@ -256,9 +256,9 @@ function updatePortfolio(state) {
 
   const myProps = myPlayer.properties;
   countEl.textContent = myProps.length;
-  listContainer.innerHTML = '';
+  listContainer.replaceChildren();
 
-  const sortedProps = [...myProps].sort((a, b) => a - b);
+  const sortedProps = myProps.toSorted((a, b) => a - b);
   sortedProps.forEach(pos => {
     const tile = state.board[pos];
     if (!tile) return;
@@ -623,7 +623,16 @@ function updateLocalState(serverState, { deferBoard = false, deferOverlays = fal
   startLocalTimer();
 }
 
-function openGameDialog(dialog) {
+function openGameDialog(dialog, titleId) {
+  if (titleId) {
+    dialog.setAttribute('aria-labelledby', titleId);
+    dialog.setAttribute('closedby', 'any');
+    if (!('closedBy' in dialog)) {
+      dialog.addEventListener('click', event => {
+        if (event.target === dialog) dialog.close();
+      });
+    }
+  }
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.showModal();
@@ -642,13 +651,13 @@ function showVoteKickModal() {
   const overlay = document.createElement('dialog');
   overlay.className = 'game-dialog vote-kick-overlay';
   overlay.innerHTML = `
-    <div class="vote-kick-card" role="dialog" aria-modal="true" aria-label="Vote kick player">
-      <div class="vote-kick-title">Vote kick</div>
+    <div class="vote-kick-card">
+      <div class="vote-kick-title" id="vote-kick-title">Vote kick</div>
       <div class="vote-kick-subtitle">Choose a player. A majority of active non-target players must vote yes.</div>
       <div class="vote-kick-list"></div>
-      <div class="vote-kick-footer">
-        <button type="button" class="vote-kick-close">Cancel</button>
-      </div>
+      <form method="dialog" class="vote-kick-footer">
+        <button class="vote-kick-close" autofocus>Cancel</button>
+      </form>
     </div>
   `;
 
@@ -670,11 +679,7 @@ function showVoteKickModal() {
     list.appendChild(item);
   });
 
-  overlay.querySelector('.vote-kick-close').addEventListener('click', () => overlay.close());
-  overlay.addEventListener('click', (event) => {
-    if (event.target === overlay) overlay.close();
-  });
-  openGameDialog(overlay);
+  openGameDialog(overlay, 'vote-kick-title');
 }
 
 function showGamepadControlsModal() {
@@ -684,8 +689,8 @@ function showGamepadControlsModal() {
   const overlay = document.createElement('dialog');
   overlay.className = 'game-dialog info-modal-overlay animate-fade-in';
   overlay.innerHTML = `
-    <div class="info-modal-card" role="dialog" aria-modal="true" aria-label="Game Controls">
-      <div class="info-modal-title">🎮 Game Controls & Hotkeys</div>
+    <div class="info-modal-card">
+      <div class="info-modal-title" id="info-modal-title">🎮 Game Controls & Hotkeys</div>
       <div class="info-modal-body">
         <div class="info-section">
           <h3>Keyboard Shortcuts</h3>
@@ -700,16 +705,12 @@ function showGamepadControlsModal() {
           <p>Select any tile to view its property card, mortgage it, or build houses.</p>
         </div>
       </div>
-      <div class="info-modal-footer">
-        <button type="button" class="info-modal-close">Close</button>
-      </div>
+      <form method="dialog" class="info-modal-footer">
+        <button class="info-modal-close" autofocus>Close</button>
+      </form>
     </div>
   `;
-  overlay.querySelector('.info-modal-close').addEventListener('click', () => overlay.close());
-  overlay.addEventListener('click', (event) => {
-    if (event.target === overlay) overlay.close();
-  });
-  openGameDialog(overlay);
+  openGameDialog(overlay, 'info-modal-title');
 }
 
 function showHelpModal() {
@@ -719,8 +720,8 @@ function showHelpModal() {
   const overlay = document.createElement('dialog');
   overlay.className = 'game-dialog info-modal-overlay animate-fade-in';
   overlay.innerHTML = `
-    <div class="info-modal-card" role="dialog" aria-modal="true" aria-label="How to Play">
-      <div class="info-modal-title">ℹ️ How to Play MonoTrade</div>
+    <div class="info-modal-card">
+      <div class="info-modal-title" id="info-modal-title">ℹ️ How to Play MonoTrade</div>
       <div class="info-modal-body" style="max-height: 320px; overflow-y: auto;">
         <div class="info-section">
           <h3>The Objective</h3>
@@ -737,16 +738,12 @@ function showHelpModal() {
           <p>If you owe more rent or tax than you can afford, you will enter insolvency. Click on your properties to mortgage them or sell buildings to raise cash. If you cannot raise enough cash, you must surrender and declare bankruptcy.</p>
         </div>
       </div>
-      <div class="info-modal-footer">
-        <button type="button" class="info-modal-close">Got It</button>
-      </div>
+      <form method="dialog" class="info-modal-footer">
+        <button class="info-modal-close" autofocus>Got It</button>
+      </form>
     </div>
   `;
-  overlay.querySelector('.info-modal-close').addEventListener('click', () => overlay.close());
-  overlay.addEventListener('click', (event) => {
-    if (event.target === overlay) overlay.close();
-  });
-  openGameDialog(overlay);
+  openGameDialog(overlay, 'info-modal-title');
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
@@ -896,7 +893,7 @@ export function render(container, roomCode) {
   sharePanel.innerHTML = `
     <div class="share-game-title">Share game link</div>
     <div class="share-game-row">
-      <input class="share-game-url" readonly value="${shareUrl}" aria-label="Game invite link" />
+      <input class="share-game-url" name="invite" readonly value="${shareUrl}" aria-label="Game invite link" />
       <button class="share-game-copy" type="button">${uiIcon('copy')} Copy</button>
     </div>
   `;
@@ -908,19 +905,20 @@ export function render(container, roomCode) {
     const rules = gameState.settings || globalState.lobbySettings || {};
     const dialog = document.createElement('dialog');
     dialog.className = 'game-dialog info-modal-overlay';
-    dialog.innerHTML = `<section class="info-modal-card"><h2>Room settings</h2>
+    dialog.innerHTML = `<section class="info-modal-card"><h2 id="room-settings-title">Room settings</h2>
       <p>Player limit · ${Number(rules.maxPlayers || 5)}</p>
       <p>Starting cash · $${Number(rules.startingMoney || 1500).toLocaleString()}</p>
       <p>Turn timer · ${rules.turnTimer >= 3600 ? 'Unlimited' : Number(rules.turnTimer || 90) + ' seconds'}</p>
       <p>Auction · ${Number(rules.auctionSeconds || 6)} seconds per bid</p>
-      <label>Game volume <input type="range" min="0" max="100" value="${SoundManager.volume()}" /></label>
-      <button class="info-modal-close">Close</button></section>`;
-    dialog.querySelector('input').oninput = e => {
+      <label>Game volume <input type="range" name="game-volume" min="0" max="100" value="${SoundManager.volume()}" /></label>
+      <p><label><input type="checkbox" name="background-music" ${SoundManager.musicEnabled() ? 'checked' : ''}> Background music</label></p>
+      <form method="dialog"><button class="info-modal-close">Close</button></form></section>`;
+    dialog.querySelector('[name="background-music"]').onchange = e => SoundManager.setMusicEnabled(e.target.checked);
+    dialog.querySelector('[name="game-volume"]').oninput = e => {
       SoundManager.setVolume(Number(e.target.value));
       updateMuteButton(SoundManager.isMuted());
     };
-    dialog.querySelector('button').onclick = () => dialog.close();
-    openGameDialog(dialog);
+    openGameDialog(dialog, 'room-settings-title');
   };
   sharePanel.querySelector('.share-game-copy').addEventListener('click', async () => {
     const input = sharePanel.querySelector('.share-game-url');
@@ -1111,8 +1109,7 @@ export function render(container, roomCode) {
   page.prepend(gameLayout);
 
   // Clean container & mount
-  container.innerHTML = '';
-  container.appendChild(page);
+  container.replaceChildren(page);
 
   // === DUST MOUNTING THE DICE ===
   const diceSlot = page.querySelector('#board-dice-slot');
@@ -1289,7 +1286,7 @@ function wireSocketEvents() {
       ? data.gameState.players
       : Object.values(data.gameState?.players || {});
     const finalPlayerState = finalPlayers.find(candidate => candidate.id === playerId);
-    const animationState = JSON.parse(JSON.stringify(gameState));
+    const animationState = structuredClone(gameState);
 
     try {
       diceRollController?.transition(DICE_ROLL_STATES.ROLLING, { playerId, requestId });

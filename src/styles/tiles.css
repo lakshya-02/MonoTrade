@@ -1,8 +1,20 @@
-/* Pale enamel center with group-colored edges keeps the silhouette readable. */
-body.game-active .game-board-area .board-tile[data-type="property"] .tile-icon {
-  background: linear-gradient(90deg, var(--group-color) 15%, transparent 15% 85%, var(--group-color) 85%),
-    color-mix(in srgb, var(--group-color) 22%, white);
+/* A narrow band along the inner edge marks each set without boxing the flag. */
+body.game-active .game-board-area .board-tile .tile-color-band {
+  inset: 0;
+  border-radius: 0;
+  height: auto;
+  width: auto;
+  background: linear-gradient(var(--inward), transparent 32%,
+    color-mix(in oklab, var(--group-color) 28%, transparent) 94%,
+    var(--group-color) 94%);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 1;
 }
+body.game-active .board-tile[data-edge="top"] .tile-color-band { --inward: to bottom; }
+body.game-active .board-tile[data-edge="bottom"] .tile-color-band { --inward: to top; }
+body.game-active .board-tile[data-edge="left"] .tile-color-band { --inward: to right; }
+body.game-active .board-tile[data-edge="right"] .tile-color-band { --inward: to left; }
 
 body.game-active .game-board-area .board-tile[data-type] .tile-icon .tile-art {
   width: 100%;
@@ -10,45 +22,56 @@ body.game-active .game-board-area .board-tile[data-type] .tile-icon .tile-art {
   filter: none;
 }
 body.game-active .game-board-area .board-tile:not([data-type="property"]) .tile-icon {
-  width: 75%;
+  width: 82%;
 }
 body.game-active .game-board-area .board-tile.corner .tile-icon {
   height: min(6cqmin, 75%);
 }
 body.game-active .game-board-area .board-tile:is([data-type="chance"],[data-type="community-chest"],[data-type="tax"]) .tile-icon {
-  height: min(5.3cqmin, 70%);
+  height: min(5.7cqmin, 70%);
+}
+
+@container (min-width: 531px) and (min-height: 531px) {
+  body.game-active .game-board-area .board-tile:is([data-type="railroad"],[data-type="utility"]) .tile-icon {
+    height: min(3.65cqmin, 42px);
+  }
 }
 
 /* The flag faces the board interior. Prices face the outside edge. */
-body.game-active .game-board-area .board-tile[data-edge="top"]:has(.tile-price) .tile-content {
+body.game-active .game-board-area .board-tile[data-edge="top"]:not(.corner) .tile-content {
   flex-direction: column-reverse;
 }
-body.game-active .game-board-area .board-tile:is([data-edge="left"],[data-edge="right"]):has(.tile-price) .tile-content {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: auto auto;
-  align-content: center;
-  justify-items: center;
-  gap: .45cqmin 0;
-}
-body.game-active .game-board-area .board-tile:is([data-edge="left"],[data-edge="right"]) .tile-name {
-  grid-row: 1;
-  grid-column: 1 / -1;
-}
-body.game-active .game-board-area .board-tile[data-edge="left"]:has(.tile-price) .tile-icon { order: 1 }
-body.game-active .game-board-area .board-tile:is([data-edge="left"],[data-edge="right"]):has(.tile-price) .tile-icon {
-  width: 95%;
-  height: min(4cqmin, 34px);
-  background: color-mix(in srgb, var(--group-color, #bedbe4) 24%, white);
-  border-bottom: max(2px, .5cqmin) solid var(--group-color, transparent);
-}
-@container (max-width: 530px) or (max-height: 530px) {
+@container (min-width: 531px) and (min-height: 531px) {
   body.game-active .game-board-area .board-tile:is([data-edge="left"],[data-edge="right"]):has(.tile-price) .tile-content {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    align-content: center;
+    justify-items: center;
+    gap: .45cqmin 0;
   }
-  body.game-active .game-board-area .board-tile[data-edge="left"]:has(.tile-price) .tile-icon { order: 0 }
+  body.game-active .game-board-area .board-tile:is([data-edge="left"],[data-edge="right"]) .tile-name {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+  body.game-active .game-board-area .board-tile[data-edge="left"]:has(.tile-price) .tile-icon { order: 1 }
+  body.game-active .game-board-area .board-tile:is([data-edge="left"],[data-edge="right"]):has(.tile-price) .tile-icon {
+    width: 78%;
+    height: min(4.2cqmin, 42px);
+  }
 }
 body.game-active .game-board-area .board-tile .tile-owner-glow.owned {
   border: clamp(2px, .4cqmin, 4px) solid var(--owner-color);
   border-radius: inherit;
+}
+
+body.game-active .game-board-area .board-tile[data-type] .tile-icon .painted-piece {
+  filter: drop-shadow(0 1px 1px #15234133);
+}
+body.dark-theme.game-active .game-board-area .board-tile[data-type] .tile-icon .tile-art:not(.city-flag) {
+  filter: drop-shadow(0 0 1px #e1f4ff8c);
+}
+body.game-active .game-board-area .player-token.in-jail {
+  outline: 2px dashed #ff842b;
+  border-radius: 50% !important;
 }

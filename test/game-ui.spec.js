@@ -60,6 +60,34 @@ test.describe('Monotrade gameplay UI', () => {
     await expect(page.locator('.dice-roll-btn')).toBeEnabled();
   });
 
+  test('painted pieces start on the top edge and chat respects composition', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await startSoloGame(page);
+    const go = await page.locator('.board-tile[data-pos="0"]').boundingBox();
+    const first = await page.locator('.board-tile[data-pos="1"]').boundingBox();
+    expect(first.x).toBeGreaterThan(go.x);
+    expect(first.y).toBeCloseTo(go.y, 0);
+    const pawn = await page.locator('.player-token').boundingBox();
+    expect(pawn.x + pawn.width / 2).toBeGreaterThan(go.x);
+    expect(pawn.x + pawn.width / 2).toBeLessThan(go.x + go.width);
+    expect(pawn.y + pawn.height / 2).toBeLessThan(go.y + go.height);
+    const images = page.locator('.board-tile image, .player-token image');
+    await expect(images).toHaveCount(19);
+    await images.evaluateAll(nodes => Promise.all(nodes.map(node => {
+      const image = new Image();
+      image.src = node.getAttribute('href');
+      return image.decode();
+    })));
+    const input = page.locator('#chat-input');
+    await input.fill('こんにちは');
+    await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+    await input.dispatchEvent('keydown', { key: 'Enter', keyCode: 229 });
+    await expect(input).toHaveValue('こんにちは');
+    await input.press('Enter');
+    await expect(input).toHaveValue('');
+    await expect(page.getByText('こんにちは', { exact: true })).toHaveCount(1);
+  });
+
   test('theme selection persists from lobby to board and after reload', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto(baseURL);
@@ -177,6 +205,9 @@ test.describe('Monotrade gameplay UI', () => {
     });
     await page.waitForTimeout(700);
 
+    await expect(page.getByRole('dialog', { name: 'Community Chest' })).toBeVisible();
+    await expect(page.locator('.draw-front image')).toHaveAttribute('href', '/pieces/chest.webp');
+    await expect(page.locator('.card-dismiss-hint')).toBeFocused();
     const card = await page.locator('.card-3d-container').boundingBox();
     expect(card.x).toBeGreaterThanOrEqual(0);
     expect(card.y).toBeGreaterThanOrEqual(0);

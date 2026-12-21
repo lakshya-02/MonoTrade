@@ -22,3 +22,44 @@ test('lobby video stays silent and the sound button mutes effects across reload'
   expect(await page.evaluate(() => window.tones)).toBeGreaterThan(0);
   await expect(page.locator('.lobby-scene')).toHaveJSProperty('muted', true);
 });
+
+test('music follows master mute, visibility and the saved room setting', async ({page}) => {
+  await page.addInitScript(() => {
+    const create = AudioContext.prototype.createMediaElementSource;
+    window.tracks = [];
+    AudioContext.prototype.createMediaElementSource = function (media) {
+      window.tracks.push(media);
+      return create.call(this, media);
+    };
+  });
+  const url = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
+  await page.goto(url);
+  expect(await page.evaluate(() => window.tracks.length)).toBe(0);
+  await page.locator('.theme-switch').click();
+  await page.waitForFunction(() => window.tracks[0]?.currentTime > 0);
+  const paused = () => page.evaluate(() => window.tracks[0]?.paused);
+  await page.locator('#btn-sound').click();
+  expect(await paused()).toBe(true);
+  await page.locator('#btn-sound').click();
+  await expect.poll(paused).toBe(false);
+  for (const hidden of [true, false]) {
+    await page.evaluate(value => {
+      Object.defineProperty(document, 'hidden', { value, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await expect.poll(paused).toBe(hidden);
+  }
+
+  await page.locator('#btn-practice').click();
+  await page.locator('.room-details').click();
+  expect(await page.evaluate(() => window.tracks.map(track => track.loop))).toEqual([true]);
+  const toggle = page.getByRole('checkbox', { name: 'Background music' });
+  await toggle.uncheck();
+  expect(await paused()).toBe(true);
+  await page.reload();
+  await page.locator('.room-details').click();
+  await expect(toggle).not.toBeChecked();
+  expect(await page.evaluate(() => window.tracks.length)).toBe(0);
+  await toggle.check();
+  await page.waitForFunction(() => window.tracks[0]?.currentTime > 0);
+});

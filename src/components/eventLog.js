@@ -254,7 +254,7 @@ export function addEvent(text, type = 'info') {
 
 export function clearEvents() {
   if (eventListEl) {
-    eventListEl.innerHTML = '';
+    eventListEl.replaceChildren();
   }
   const centerEventEl = document.getElementById('board-center-recent-event');
   if (centerEventEl) {

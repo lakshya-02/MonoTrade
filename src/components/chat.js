@@ -470,11 +470,15 @@ export function createChat(container) {
   inputField.type = 'text';
   inputField.className = 'chat-input-field';
   inputField.id = 'chat-input';
+  inputField.setAttribute('aria-label', 'Chat message');
   inputField.placeholder = 'Say something…';
   inputField.maxLength = 200;
   inputField.autocomplete = 'off';
   inputField.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); sendMessage(); }
+    // Safari can end composition before the confirming Enter reaches us.
+    if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    sendMessage();
   });
 
   const sendBtn = document.createElement('button');

@@ -40,13 +40,14 @@ let tileRefs = {};   // position -> { el, tokenContainer, ownerGlow, housesEl }
 let centerEl = null;
 let tokensLayerEl = null;
 let playerTokens = {}; // playerId -> tokenElement
-let styleInjected = false;
 let boardResizeObserver = null;
 let lastBoardState = null;
 let lastBoardSide = 0;
 
-function injectStyles() {
-  // Styles have been refactored and centralized in src/styles/board.css
+// Only bundled artwork enters this parser. Names and prices use textContent.
+function artwork(markup) {
+  const source = new DOMParser().parseFromString(markup, 'text/html');
+  return document.importNode(source.body.firstElementChild, true);
 }
 
 /* ── Build a single tile element ─────────────────────────────── */
@@ -80,7 +81,7 @@ function buildTile(space, edge) {
 
   const icon = document.createElement('div');
   icon.className = 'tile-icon';
-  icon.innerHTML = getTileIcon(space);
+  icon.append(artwork(getTileIcon(space)));
   content.appendChild(icon);
 
   // Name
@@ -126,7 +127,6 @@ function buildTile(space, edge) {
  * @returns {{ boardEl: HTMLElement, centerEl: HTMLElement, boardWrapper: HTMLElement }}
  */
 export function createBoard(container, gameState, clickCallback) {
-  injectStyles();
 
   tileRefs = {};
   const spaces = resolveBoardSpaces(gameState);
@@ -175,12 +175,12 @@ export function createBoard(container, gameState, clickCallback) {
 
   const title = document.createElement('div');
   title.className = 'board-center-title';
-  title.innerHTML = `
+  title.append(artwork(`
     <div class="board-center-brand">
       ${getBrandMarkSvg({ className: 'board-center-brand__mark', title: 'MonoTrade board mark' })}
       <span>Mono<strong>Trade</strong></span>
     </div>
-  `;
+  `));
   centerEl.appendChild(title);
 
   const sub = document.createElement('div');
@@ -262,12 +262,15 @@ export function updateBoard(gameState) {
       
       if (activePlayer) {
         if (currentTurnId === myId) {
-          statusEl.innerHTML = `<span class="your-turn">Your turn</span>`;
+          const label = document.createElement('span');
+          label.className = 'your-turn';
+          label.textContent = 'Your turn';
+          statusEl.replaceChildren(label);
         } else {
           statusEl.textContent = `${activePlayer.name}'s turn`;
         }
       } else {
-        statusEl.innerHTML = `<span>Synchronizing...</span>`;
+        statusEl.textContent = 'Synchronizing...';
       }
     }
   }
@@ -288,12 +291,12 @@ export function updateBoard(gameState) {
   if (tokensLayerEl) {
     Object.entries(playersByPosition).forEach(([posStr, unsortedPlayers]) => {
       const pos = parseInt(posStr, 10);
-      const { row, col } = positionToGrid(pos);
       const posPlayers = sortPlayersForMarkers(unsortedPlayers);
 
       const total = posPlayers.length;
-      const tileRef = tileRefs[pos];
-      const tileSize = tileRef?.el?.offsetWidth || 56;
+      const tile = tileRefs[pos]?.el;
+      if (!tile) return;
+      const tileSize = Math.min(tile.offsetWidth, tile.offsetHeight);
       posPlayers.forEach((player, idx) => {
         activePlayerIds.add(player.id);
 
@@ -312,14 +315,18 @@ export function updateBoard(gameState) {
         token.className = 'player-token player-token-svg';
         token.style.setProperty('--token-color', pcolor);
         if (total > 1) {
-          const scale = total === 2 ? .45 : total === 3 ? .4 : .34;
+          const scale = total === 5 ? .34 : .42;
           token.style.setProperty('--marker-size', Math.min(32, tileSize * scale) + 'px');
         } else {
           token.style.removeProperty('--marker-size');
         }
         token.style.background = ''; // Clear inline background
 
-        token.innerHTML = getTokenSvg(avatarStr, pcolor, { label: getTokenType(avatarStr) + " token" });
+        const tokenArt = getTokenSvg(avatarStr, pcolor);
+        if (token.artwork !== tokenArt) {
+          token.replaceChildren(artwork(tokenArt));
+          token.artwork = tokenArt;
+        }
 
         token.title = player.username || player.name || 'Player';
         token.tabIndex = 0;
@@ -331,55 +338,12 @@ export function updateBoard(gameState) {
 
         token.classList.toggle('current-player', player.id === currentTurn);
 
-        // Compute base factors, offset at Jail tile (pos === 10)
-        let colFactor = 0.5;
-        let rowFactor = 0.5;
-        let dx = 0;
-        let dy = 0;
-
-        if (pos === 10) {
-          if (player.inJail) {
-            // Top-right area of Jail cell
-            colFactor = 0.72;
-            rowFactor = 0.28;
-          } else {
-            // Bottom-left area of Just Visiting cell
-            colFactor = 0.28;
-            rowFactor = 0.72;
-          }
-
-          // Cluster only within same group (In Jail vs Just Visiting)
-          const sameStatePlayers = posPlayers.filter(p => !!p.inJail === !!player.inJail);
-          const sameStateIdx = sameStatePlayers.findIndex(p => p.id === player.id);
-          const totalSame = sameStatePlayers.length;
-          if (totalSame > 1) {
-            const offset = getMarkerOffset(sameStateIdx, totalSame, tileSize * .16);
-            dx = offset.x;
-            dy = offset.y;
-          }
-        } else {
-          if (total > 1) {
-            const offset = getMarkerOffset(idx, total, tileSize * (total === 2 ? .24 : .30));
-            dx = offset.x;
-            dy = offset.y;
-          }
-        }
-
-        // Position tokens from the live tile box so map layout always stays aligned
-        if (tileRef?.el) {
-          const tile = tileRef.el;
-          const left = tile.offsetLeft + tile.offsetWidth * colFactor;
-          const top = tile.offsetTop + tile.offsetHeight * rowFactor;
-          token.style.left = `${left}px`;
-          token.style.top = `${top}px`;
-        } else {
-          // Fallback grid math if a tile ref is missing
-          const cellWidthExpr = `((100% - (var(--board-pad) * 2) - (var(--board-gap) * 10)) / 11)`;
-          token.style.left = `calc(var(--board-pad) + (${col} + ${colFactor}) * ${cellWidthExpr} + ${col} * var(--board-gap))`;
-          token.style.top = `calc(var(--board-pad) + (${row} + ${rowFactor}) * ${cellWidthExpr} + ${row} * var(--board-gap))`;
-        }
-        token.style.setProperty('--token-dx', `${dx}px`);
-        token.style.setProperty('--token-dy', `${dy}px`);
+        const { x, y } = getMarkerOffset(idx, total, tileSize, pos);
+        token.classList.toggle('in-jail', !!player.inJail);
+        token.style.left = `${tile.offsetLeft + tile.offsetWidth / 2}px`;
+        token.style.top = `${tile.offsetTop + tile.offsetHeight / 2}px`;
+        token.style.setProperty('--token-dx', `${x}px`);
+        token.style.setProperty('--token-dy', `${y}px`);
       });
     });
 
@@ -423,7 +387,7 @@ export function updateBoard(gameState) {
             content.insertBefore(iconEl, content.firstChild);
           }
           if (typeChanged || nameChanged) {
-            iconEl.innerHTML = getTileIcon(spaceData);
+            iconEl.replaceChildren(artwork(getTileIcon(spaceData)));
           }
 
           const nameEl = content.querySelector('.tile-name');
@@ -479,7 +443,7 @@ export function updateBoard(gameState) {
       ref.ownerGlow.style.setProperty('--owner-color', ownerColor);
 
       // Houses
-      ref.housesEl.innerHTML = '';
+      ref.housesEl.replaceChildren();
       const houses = propData.houses || 0;
       if (houses === 5) {
         // Hotel
@@ -498,7 +462,7 @@ export function updateBoard(gameState) {
     } else {
       ref.ownerGlow.classList.remove('owned');
       ref.ownerGlow.style.removeProperty('--owner-color');
-      ref.housesEl.innerHTML = '';
+      ref.housesEl.replaceChildren();
     }
   }
 }

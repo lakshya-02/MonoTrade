@@ -100,7 +100,7 @@ function buildCard(player, isSelf, board) {
  * Render small colored dots for owned properties.
  */
 function renderPropertyDots(container, properties, board) {
-  container.innerHTML = '';
+  container.replaceChildren();
 
   const boardSpaces = board || [];
 

@@ -8,31 +8,40 @@ export function normalizeBoardPosition(position) {
 export function positionToGrid(position) {
   const normalized = normalizeBoardPosition(position);
 
-  if (normalized === 0) return { row: 10, col: 10, edge: 'bottom' };
-  if (normalized < 10) return { row: 10, col: 10 - normalized, edge: 'bottom' };
-  if (normalized === 10) return { row: 10, col: 0, edge: 'left' };
-  if (normalized < 20) return { row: 20 - normalized, col: 0, edge: 'left' };
-  if (normalized === 20) return { row: 0, col: 0, edge: 'top' };
-  if (normalized < 30) return { row: 0, col: normalized - 20, edge: 'top' };
-  if (normalized === 30) return { row: 0, col: 10, edge: 'right' };
-  return { row: normalized - 30, col: 10, edge: 'right' };
+  if (normalized < 10) return { row: 0, col: normalized, edge: 'top' };
+  if (normalized < 20) return { row: normalized - 10, col: 10, edge: 'right' };
+  if (normalized < 30) return { row: 10, col: 30 - normalized, edge: 'bottom' };
+  return { row: 40 - normalized, col: 0, edge: 'left' };
 }
 
-export function getMarkerOffset(index, total, radius = 13) {
-  if (total <= 1) {
-    return { x: 0, y: 0 };
-  }
+// Corners and larger groups use a compact centered stack.
+const stacks = [
+  [],
+  [[0, 0]],
+  [[-1, 0], [1, 0]],
+  [[0, -1], [-1, 1], [1, 1]],
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+  [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
+];
 
-  const safeTotal = Math.max(2, total);
-  const angle = -Math.PI / 2 + (Math.PI * 2 * index) / safeTotal;
-  return {
-    x: Math.round(Math.cos(angle) * radius * 10) / 10,
-    y: Math.round(Math.sin(angle) * radius * 10) / 10,
-  };
+export function getMarkerOffset(index, total, tileSize, position) {
+  const [x, y] = stacks[total][index];
+  const radius = tileSize * (total === 5 ? .28 : .23);
+  // Straddle the inner border so the price and city remain readable.
+  if (position % 10 !== 0 && total <= 2) {
+    const inset = tileSize * .58;
+    switch (positionToGrid(position).edge) {
+      case 'top': return { x: x * radius, y: inset };
+      case 'bottom': return { x: x * radius, y: -inset };
+      case 'left': return { x: inset, y: x * radius };
+      case 'right': return { x: -inset, y: x * radius };
+    }
+  }
+  return { x: x * radius, y: y * radius };
 }
 
 export function sortPlayersForMarkers(players = []) {
-  return [...players].sort((first, second) =>
+  return players.toSorted((first, second) =>
     String(first.id).localeCompare(String(second.id)),
   );
 }

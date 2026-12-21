@@ -1,12 +1,6 @@
-// Small enamel-style illustrations, drawn in a 32 × 26 frame.
+// Country flags use the same frame on the board and deeds.
 const ink = '#24334b';
-const gold = '#ffc447';
-const cream = '#fff5d5';
-const coral = '#ff6754';
-const blue = '#54c5f7';
-const jade = '#32c88b';
 const path = (fill, d) => `<path fill="${fill}" d="${d}"/>`;
-const line = d => path('none', d);
 const dot = (fill, x, y, r) => `<circle fill="${fill}" cx="${x}" cy="${y}" r="${r}"/>`;
 // Flag artwork has a common 3:2 frame for legibility at board scale.
 const flags = {
@@ -23,34 +17,14 @@ const flags = {
   Japan: dot('#bc002d',16,13,6),
 };
 
-function train(color) {
-  return line('M11 19L6 24M21 19L26 24M10 23H22')
-    + path(color, 'M6 17V7Q6 2 16 2T26 7V17Q26 21 22 21H10Q6 21 6 17Z')
-    + path(cream, 'M9 6H23V12H9Z') + line('M16 6V12')
-    + dot(gold,11,16,1.8) + dot(gold,21,16,1.8);
-}
-
-const special = {
-  go: path(jade,'M2 8H16V2L30 13L16 24V18H2Z') + line('M7 13H17'),
-  jail: path('#8594ac','M4 3H28V23H4Z') + path(ink,'M7 6H25V20H7Z')
-    + path(cream,'M10 5H13V21H10ZM19 5H22V21H19Z') + dot(gold,16,15,4),
-  'free-parking': path('#3686ef','M5 2H27V24H5Z')
-    + path('#fff','M10 21V5H18A6 6 0 0 1 18 17H15V21ZM15 9V13H18A2 2 0 0 0 18 9Z'),
-  'go-to-jail': path('#456ab8','M4 5L16 1L28 5Q28 19 16 25Q4 19 4 5Z')
-    + path(gold,'M16 5L18 10L24 11L20 15L21 20L16 17L11 20L12 15L8 11L14 10Z'),
-  'community-chest': path('#bf623b','M3 10Q3 4 9 4H23Q29 4 29 10V22H3Z')
-    + path(gold,'M3 10H29V14H3ZM6 5H9V22H6ZM23 5H26V22H23Z')
-    + path(cream,'M13 10H19V17H13Z'),
-  chance: dot('#ed4f93',16,13,12) + '<path d="M12 9C12 3 23 5 20 10L16 14V15M16 20H16.1" fill="none" stroke="white" stroke-width="3.6"/>',
-  tax: path(cream,'M5 2H23V23L18 20L14 23L10 20L5 23Z') + line('M9 7H18M9 11H15')
-    + dot(coral,22,16,8) + line('M19 19L25 13M19 13H19.5M24 19H24.5'),
-  'Luxury Tax': path('#ba73fb','M2 10L9 4H23L30 10L16 24Z') + path('#ffd8fc','M9 10L16 4L23 10L16 24Z') + line('M2 10H30'),
-  utility: path(gold,'M16 2H25L18 11H25L10 25L13 15H6Z'),
-  'Water Works': path(blue,'M16 1Q6 12 7 17A9 8 0 0 0 25 17Q26 12 16 1Z') + path(cream,'M11 17Q11 13 15 11L13 18Z'),
-  railroad: train(coral),
-  'Alpine Rail': train(jade),
-  'Baltic Rail': train('#b390ec'),
-  'Bullet Train': train(blue),
+// Broad color planes stay readable at tile size. Fine glints show on deeds.
+const paint = (fill, d) => `<path stroke="none" fill="${fill}" d="${d}"/>`;
+const shine = d => paint('#fff9', d);
+const shade = d => paint('#15254d55', d);
+const painted = {
+  go: 'go', jail: 'jail', 'go-to-jail': 'police', 'free-parking': 'park',
+  'community-chest': 'chest', railroad: 'train', chance: 'chance',
+  tax: 'tax', 'Luxury Tax': 'gem', utility: 'power', 'Water Works': 'water',
 };
 
 export function getTileIcon(space) {
@@ -58,9 +32,13 @@ export function getTileIcon(space) {
     return `<svg class="board-svg-icon tile-art city-flag" viewBox="0 0 32 26" aria-hidden="true">
       <rect x="1" y="3" width="30" height="20" fill="white"/>
       ${flags[space.country]}
-      <rect x="1" y="3" width="30" height="20" rx="1" fill="none" stroke="${ink}" stroke-width="1.4"/>
+      ${shine('M1 3H31L1 12Z')}
+      ${shade('M1 23Q22 22 31 17V23Z')}
+      <rect x="1" y="3" width="30" height="20" rx="1" fill="none" stroke="${ink}" stroke-width="1.15"/>
     </svg>`;
   }
-  const art = special[space.name] ?? special[space.type] ?? special.chance;
-  return `<svg class="board-svg-icon tile-art" viewBox="0 0 32 26" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${art}</svg>`;
+  const art = painted[space.name] ?? painted[space.type] ?? 'chance';
+  return `<svg class="board-svg-icon tile-art painted-piece" viewBox="0 0 32 32" aria-hidden="true">
+    <image href="/pieces/${art}.webp" width="32" height="32"/>
+  </svg>`;
 }
