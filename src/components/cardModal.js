@@ -1,7 +1,11 @@
 import { getTileIcon } from '../utils/tileIcons.js';
 
-export function showCardDrawModal(type, text, onCloseCallback) {
+export function closeCardDrawModal() {
   document.querySelector('.card-modal-overlay[open]')?.close();
+}
+
+export function showCardDrawModal(type, text) {
+  closeCardDrawModal();
   const chance = type === 'chance';
   const dialog = document.createElement('dialog');
   dialog.className = 'game-dialog card-modal-overlay';
@@ -20,10 +24,7 @@ export function showCardDrawModal(type, text, onCloseCallback) {
       <button autofocus class="card-dismiss-hint">Continue</button>
     </form>`;
   dialog.querySelector('#draw-effect').textContent = text;
-  dialog.addEventListener('close', () => {
-    dialog.remove();
-    onCloseCallback?.();
-  }, { once: true });
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
   document.body.append(dialog);
   dialog.showModal();
 }

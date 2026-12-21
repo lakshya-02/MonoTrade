@@ -41,13 +41,10 @@ async function startSoloGame(page, name = `QA${Date.now().toString().slice(-5)}`
 }
 
 async function closeOptionalDecision(page) {
-  const propertyCard = page.locator('.prop-card');
-  if (await propertyCard.count()) {
-    const auction = propertyCard.locator('.prop-btn-danger');
-    if (await auction.count() && await auction.isVisible()) await auction.click();
-  }
-  const cardButton = page.locator('.card-dismiss-hint');
-  if (await cardButton.count() && await cardButton.isVisible()) await cardButton.click();
+  const card = page.locator('.card-dismiss-hint');
+  if (await card.isVisible()) await card.click();
+  const auction = page.locator('.prop-card .prop-btn-danger');
+  if (await auction.isVisible()) await auction.click();
 }
 
 test.describe('Monotrade gameplay UI', () => {
@@ -215,6 +212,15 @@ test.describe('Monotrade gameplay UI', () => {
     expect(card.y + card.height).toBeLessThanOrEqual(600);
     await page.locator('.card-dismiss-hint').click();
     await expect(page.locator('.card-modal-overlay')).toHaveCount(0);
+
+    await page.evaluate(async () => {
+      const { showCardDrawModal } = await import('/src/components/cardModal.js');
+      showCardDrawModal('chance', 'Advance to Nice.');
+      window.state.socket.disconnect();
+    });
+    await expect(page.locator('.card-modal-overlay')).toHaveCount(0);
+    await page.evaluate(() => window.state.socket.connect());
+    await expect(page.locator('.dice-roll-btn')).toBeEnabled();
 
     await page.locator('.board-tile[data-pos="39"]').click();
     const deed = await page.locator('.prop-card').boundingBox();

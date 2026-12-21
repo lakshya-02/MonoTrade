@@ -22,7 +22,7 @@ import { canTrade, syncTradeModal, showTradeModal, showTradeProposal, closeTrade
 import { showAuctionModal, updateAuction, closeAuction } from '../components/auctionModal.js';
 import { showPropertyCard, hidePropertyCard } from '../components/propertyCard.js';
 import { SoundManager } from '../audio/soundManager.js';
-import { showCardDrawModal } from '../components/cardModal.js';
+import { closeCardDrawModal, showCardDrawModal } from '../components/cardModal.js';
 import { getBrandLockup } from '../utils/brand.js';
 import {
   GROUP_COLORS,
@@ -1177,6 +1177,7 @@ function wireSocketEvents() {
     requestGameJoin();
   });
   transport.on('disconnect', () => {
+    closeCardDrawModal();
     // Invalidate any in-flight roll before rejoining with a fresh snapshot.
     gameRenderGeneration += 1;
     closeTradeModal();
@@ -1358,6 +1359,7 @@ function wireSocketEvents() {
 
   // 5. auction events
   transport.on('auction-started', (data) => {
+    closeCardDrawModal();
     const auction = data.gameState?.auction || data.auction || {};
     addEvent(`Auction opened for ${auction.property || 'Property'} - ${Math.round((auction.durationMs || 6000) / 1000)}s quick bidding.`, 'info');
     SoundManager.playCardDraw();
@@ -1528,6 +1530,7 @@ function wireSocketEvents() {
 
   // 13. game:over (authoritative victory celebration overlay mounting)
   transport.on('game:over', (data) => {
+    closeCardDrawModal();
     if (document.querySelector('.victory-overlay[open]')) return;
     const winnerPlayer = data.winner ? getPlayer(data.winner) : null;
     const winnerName = winnerPlayer ? winnerPlayer.name : 'No one';
