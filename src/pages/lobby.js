@@ -319,8 +319,8 @@ function buildWaitingState() {
     <button id="btn-leave-lobby">Leave room</button></div>`;
 }
 
-function handleCountdown({ startsAt }) {
-  publicStart = startsAt;
+function handleCountdown({ startsAt, serverTime }) {
+  publicStart = startsAt ? performance.now() + startsAt - (serverTime ?? Date.now()) : null;
   updateCountdown();
 }
 
@@ -328,7 +328,7 @@ function updateCountdown() {
   const el = document.getElementById('public-countdown');
   if (!el) return;
   el.dataset.active = String(Boolean(publicStart));
-  const seconds = Math.max(0, Math.ceil((publicStart - Date.now()) / 1000));
+  const seconds = Math.max(0, Math.ceil((publicStart - performance.now()) / 1000));
   el.textContent = !publicStart ? 'Waiting for another player…' : seconds ? `Starting in ${seconds}s` : 'Starting…';
 }
 
@@ -619,7 +619,7 @@ function handlePlayerJoined(data) {
   const practice = pendingAction === 'practice' && data.roomCode && data.visibility === 'private';
   if (data.roomCode) {
     isPublic = data.visibility === 'public';
-    publicStart = data.startsAt;
+    handleCountdown(data);
     if (data.settings) state.lobbySettings = { startingMoney: 1500, turnTimer: 90, soloMode: false, ...data.settings };
   }
   pendingAction = null;

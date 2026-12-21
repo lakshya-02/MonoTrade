@@ -279,6 +279,10 @@ test.describe('Monotrade gameplay UI', () => {
     const errors = watchErrors(host);
     const guestErrors = watchErrors(guest);
     await guest.setViewportSize({ width: 390, height: 844 });
+    await host.addInitScript(() => {
+      const now = Date.now;
+      Date.now = () => now() + 120000;
+    });
     await host.goto(baseURL);
     await host.locator('#username-input').fill('PublicHost');
     await host.locator('#btn-public-rooms').click();
@@ -291,6 +295,7 @@ test.describe('Monotrade gameplay UI', () => {
     await guest.locator(`#public-list button[data-room-code="${code}"]`).click();
     await expect(guest.locator('.lobby-room-code')).toHaveText(code);
     const countdown = host.locator('#public-countdown');
+    await expect(countdown).toHaveText(/Starting in 1\ds/);
     await expect(countdown).toHaveAttribute('data-active', 'true');
     await guest.evaluate(() => window.state.socket.disconnect());
     await expect(countdown).toHaveAttribute('data-active', 'false');
@@ -357,7 +362,7 @@ test.describe('Monotrade gameplay UI', () => {
     );
     expect(new Set(markerColors).size).toBe(2);
     expect(markerColors).toContain('#a981ff');
-    await expect(host.locator('#right-votekick-btn')).toBeVisible();
+    await expect(host.locator('#right-votekick-btn')).toBeHidden();
     await expect(guest.locator('.host-controls-btn')).toBeHidden();
 
     await host.screenshot({ path: path.join(evidenceDir, 'e2e-two-player-game.png') });

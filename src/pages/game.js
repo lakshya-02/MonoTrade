@@ -457,11 +457,10 @@ function updateActions() {
   }
 
   if (els.voteKickBtn) {
-    const opponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot);
-    const canVoteKick = opponents.length > 0;
+    const canVoteKick = voteTargets().length > 0;
     els.voteKickBtn.classList.toggle('hidden', !canVoteKick);
     els.voteKickBtn.disabled = !canVoteKick;
-    els.voteKickBtn.title = canVoteKick ? 'Start a vote kick' : 'Vote kick needs another active player';
+    els.voteKickBtn.title = 'Start a vote kick';
   }
 
   if (els.hostControlsBtn) {
@@ -628,10 +627,17 @@ function openGameDialog(dialog, titleId) {
   dialog.showModal();
 }
 
+function voteTargets() {
+  const active = gameState.players.filter(p => !p.isBankrupt && !p.isBot);
+  const voters = active.filter(p => p.isConnected);
+  if (!voters.some(p => p.id === gameState.myPlayerId)) return [];
+  return active.filter(p => p.id !== gameState.myPlayerId && voters.length - Number(p.isConnected) >= 2);
+}
+
 function showVoteKickModal() {
-  const opponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot);
+  const opponents = voteTargets();
   if (opponents.length === 0) {
-    showToast('Vote kick needs another active player');
+    showToast('A vote needs at least two eligible voters.');
     return;
   }
 
@@ -663,7 +669,6 @@ function showVoteKickModal() {
     item.querySelector('.vote-kick-player-name').textContent = player.name || 'Player';
     item.addEventListener('click', () => {
       transport.emit('vote-kick', { targetPlayerId: player.id });
-      addEvent(`Vote kick started against ${player.name || 'Player'}.`, 'system');
       overlay.close();
     });
     list.appendChild(item);

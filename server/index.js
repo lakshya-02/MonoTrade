@@ -28,6 +28,8 @@ const { installRoomRuntime } = require('./roomRuntime');
 // Commands run synchronously on one snapshot. Only a successful commit sends events.
 function applyCommand(rooms, socket, io, event, args, codeForCreation) {
   const initial = rooms.values().next().value;
+  // Late commands and disconnects must not award victory twice or eliminate the winner.
+  if (initial?.engine?.gameOver && !['join-room', 'get-game-state'].includes(event)) return;
   const member = initial?.players.find(p => p.socketId === socket.id);
   const membership = member && { roomCode: initial.code, playerId: member.id };
   const rollRequestGate = new RollRequestGate();
@@ -348,7 +350,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       room.startsAt = Date.now() + 15000;
       room.deadlines.set('start', room.startsAt);
     }
-    io.to(room.code).emit('public-countdown', { startsAt: room.startsAt });
+    io.to(room.code).emit('public-countdown', { startsAt: room.startsAt, serverTime: Date.now() });
   }
 
   function playerName(data) {
@@ -400,6 +402,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       settings: room.settings,
       visibility: room.visibility,
       startsAt: room.startsAt,
+      serverTime: Date.now(),
       reconnectToken,
     });
     updatePublicCountdown(room);
@@ -482,6 +485,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
           settings: room.settings,
           visibility: room.visibility,
           startsAt: room.startsAt,
+          serverTime: Date.now(),
           roomCode: code,
           player: playerObj || { id: playerId, username, avatar },
           players: room.players,
@@ -517,6 +521,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
         settings: room.settings,
         visibility: room.visibility,
         startsAt: room.startsAt,
+        serverTime: Date.now(),
         roomCode: code,
         player: existingPlayer,
         players: room.players,
@@ -558,6 +563,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       settings: room.settings,
       visibility: room.visibility,
       startsAt: room.startsAt,
+      serverTime: Date.now(),
       roomCode: code,
       player,
       players: room.players,
@@ -615,6 +621,8 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       return;
     }
 
+    if (room.gameStarted) return socket.emit('error', { message: 'Use a player vote during a game.' });
+
     const targetPlayerObj = room.players.find((p) => p.id === targetPlayerId);
     if (!targetPlayerObj) {
       socket.emit('error', { message: 'Player not found in this room.' });
@@ -626,12 +634,6 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     if (result.error) {
       socket.emit('error', { message: result.error });
       return;
-    }
-
-    if (room.gameStarted && room.engine && room.engine.players.has(targetPlayerId)) {
-      room.engine.bankruptPlayer(targetPlayerId, null);
-      cancelPendingTradesForPlayer(room, targetPlayerId, io);
-      room.engine.addLog(`${targetPlayerObj.username || targetPlayerObj.name || 'Player'} was removed by the host.`, 'system');
     }
 
     // Send the removal notice to the previous socket only.
@@ -646,23 +648,6 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       players: room.players,
       newHostId: result.newHostId || null,
     });
-
-    if (room.gameStarted && room.engine) {
-      const updatedState = room.engine.getState();
-      io.to(code).emit('player-bankrupt', {
-        playerId: targetPlayerId,
-        reason: 'host-kick',
-        gameState: updatedState,
-      });
-      if (updatedState.gameOver) {
-        clearTurnTimer(code);
-        clearAuctionTimer(code);
-        io.to(code).emit('game:over', {
-          winner: updatedState.winner,
-          gameState: updatedState,
-        });
-      }
-    }
 
     if (result.newHostId) {
       io.to(code).emit('host-transferred', {
@@ -695,7 +680,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
     const targetPlayerObj = room.players.find((p) => p.id === targetPlayerId);
     const targetEnginePlayer = room.engine?.players?.get(targetPlayerId);
-    if (!targetPlayerObj && !targetEnginePlayer) {
+    if (!room.gameStarted || !targetPlayerObj || !targetEnginePlayer) {
       socket.emit('error', { message: 'Player not found in this room.' });
       return;
     }
@@ -705,14 +690,15 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     }
 
     const voters = getActiveVoteKickVoters(room, targetPlayerId);
+    if (voters.length < 2) return socket.emit('error', { message: 'At least two eligible voters are required.' });
     if (!voters.some((player) => player.id === playerId)) {
       socket.emit('error', { message: 'You cannot vote in this kick.' });
       return;
     }
 
-    const requiredVotes = Math.max(1, Math.ceil(voters.length / 2));
+    const requiredVotes = Math.floor(voters.length / 2) + 1;
     let vote = room.voteKicks.get(targetPlayerId);
-    if (!vote) {
+    if (!vote || vote.expiresAt <= Date.now()) {
       vote = {
         targetPlayerId,
         startedBy: playerId,
@@ -724,7 +710,11 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
       room.deadlines.set('vote:' + targetPlayerId, vote.expiresAt);
     } else {
-      vote.requiredVotes = requiredVotes;
+      for (const id of vote.yesVotes) {
+        if (!voters.some(p => p.id === id)) vote.yesVotes.delete(id);
+      }
+      if (vote.yesVotes.has(playerId)) return;
+      vote.requiredVotes = Math.max(vote.requiredVotes, requiredVotes);
     }
 
     vote.yesVotes.add(playerId);
@@ -749,6 +739,11 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     if (room.gameStarted && room.engine && room.engine.players.has(targetPlayerId)) {
       const targetName = getPlayerLabel(targetPlayerObj || targetEnginePlayer);
       room.engine.bankruptPlayer(targetPlayerId, null);
+      room.deadlines.delete('away:' + targetPlayerId);
+      if (room.engine.getCurrentPlayer().id === targetPlayerId && !room.engine.gameOver) {
+        room.engine.endTurn();
+        startTurnTimer(roomCode);
+      }
       cancelPendingTradesForPlayer(room, targetPlayerId, io);
       room.engine.addLog(`${targetName} was removed by vote kick.`, 'system');
     }
@@ -1372,15 +1367,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
         room.deadlines.set('away:' + playerId, enginePlayer.disconnectExpiresAt);
       }
 
-      // Check game over after disconnect handling
       const postState = engine.getState();
-      if (postState.gameOver) {
-        clearTurnTimer(roomCode);
-        io.to(roomCode).emit('game:over', {
-          winner: postState.winner,
-          gameState: postState,
-        });
-      }
 
       const pendingDebtForPlayer = postState.pendingAction?.type === 'must-liquidate'
         && postState.pendingAction.playerId === playerId;
