@@ -23,7 +23,27 @@ test('practice bot respects turn ownership and auction limits', t => {
   assert.equal(practiceStep(engine, 'bot')[0], 'bid-placed');
   assert.equal(practiceStep(engine, 'bot'), undefined);
   engine.placeBid('host', engine.board[1].price);
-  assert.equal(practiceStep(engine, 'bot'), undefined);
+  assert.equal(practiceStep(engine, 'bot')[0], 'auction-ended');
+  assert.deepEqual(engine.getCurrentPlayer().properties, [1]);
+});
+
+test('solo bids settle once without waiting for a nonexistent opponent', () => {
+  const engine = new GameEngine('TEST', [{ id: 'host' }], { soloMode: true });
+  engine.startAuction(1);
+  assert.equal(engine.placeBid('host', 25).winnerId, 'host');
+  assert.equal(engine.turnPhase, 'end-turn');
+  assert.equal(engine.auction, null);
+  assert.ok(engine.resolveAuctionByTimeout().error);
+  assert.equal(engine.getCurrentPlayer().money, 1475);
+});
+
+test('Pip can win when the host passes before the first bid', () => {
+  const engine = game();
+  engine.startAuction(1);
+  engine.passAuction('host');
+  const [event, { result }] = practiceStep(engine, 'bot');
+  assert.equal(event, 'auction-ended');
+  assert.equal(result.winnerId, 'bot');
 });
 
 test('practice bot rejects low offers and transfers property for fair value', () => {

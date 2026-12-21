@@ -38,7 +38,7 @@ function installRoomRuntime(io, apply) {
   const timers = new Map();
   const url = process.env.REDIS_URL;
   if (!url && process.env.VERCEL_ENV === 'production') throw Error('Production rooms require Redis');
-  const redis = url && new (require('ioredis'))(url, { maxRetriesPerRequest: 2, connectTimeout: 5000 });
+  const redis = url ? new (require('ioredis'))(url, { maxRetriesPerRequest: 2, connectTimeout: 5000 }) : null;
   const subscriber = redis && redis.duplicate();
   const ready = subscriber?.subscribe(channel);
   ready?.catch(() => console.error('Room subscription unavailable'));
@@ -147,7 +147,9 @@ function installRoomRuntime(io, apply) {
       });
       if (event === 'deadline') {
         const due = [...(before?.deadlines || [])].sort((a,b) => a[1] - b[1])[0];
-        if (!due || due[1] > Date.now()) return;
+        if (!due) return;
+        // A timeout can wake before the wall clock reaches the stored deadline.
+        if (due[1] > Date.now()) return deliver({ code, clients: clients(), events, deadline: due[1] });
         input = due[0];
       }
       apply(rooms, { id, emit: to(id).emit, to: target => to(target, id) }, { to }, event, [input], code);

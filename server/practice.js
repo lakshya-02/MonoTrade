@@ -7,8 +7,10 @@ function practiceStep(engine, playerId) {
     if (auction.currentBidder === playerId) return;
     const ceiling = Math.min(bot.money - 50, board[auction.position].price);
     const amount = Math.min(ceiling, Math.max(Math.floor(ceiling / 2), auction.currentBid + 25));
-    if (amount <= auction.currentBid) return;
-    const result = engine.placeBid(playerId, amount);
+    const pass = amount <= auction.currentBid;
+    const result = pass ? engine.passAuction(playerId) : engine.placeBid(playerId, amount);
+    if (!engine.auction) return ['auction-ended', { result }];
+    if (pass && !result.error) return ['auction-update', { playerId, result }];
     if (!result.error) return ['bid-placed', { playerId, amount, result }];
     return;
   }

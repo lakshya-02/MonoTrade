@@ -12,4 +12,4 @@ A running match expires after seven days without a write. When all active humans
 
 ## Art and gameplay
 
-Use server/board.json for the 40 spaces and server/tokens.json for color choices. The room limit remains five. Verify mobile and desktop layouts, reduced motion, both themes and muted audio. Keep the lobby video silent. Purchase history belongs in Activity and beneath the dice.
+Use server/board.json for the 40 spaces and server/tokens.json for color choices. The room limit remains five. Verify mobile and desktop layouts, reduced motion, both themes and muted audio. Keep the lobby video silent. Purchase history belongs beneath the dice.

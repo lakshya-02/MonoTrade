@@ -16,10 +16,10 @@ import {
 } from '../components/dice.js';
 import { DiceRollController, DICE_ROLL_STATES } from '../controllers/diceRollController.js';
 import { createPlayerPanel, updatePlayerPanel } from '../components/playerPanel.js';
-import { createEventLog, addEvent, clearEvents } from '../components/eventLog.js';
+import { addEvent, clearEvents } from '../components/eventLog.js';
 import { createChat, addChatMessage, toggleChat, updateChatRecipients } from '../components/chat.js';
 import { canTrade, syncTradeModal, showTradeModal, showTradeProposal, closeTradeModal, showPendingTradeProposal } from '../components/tradeModal.js';
-import { showAuctionModal, updateAuction, closeAuction } from '../components/auctionModal.js';
+import { showAuctionModal, closeAuction } from '../components/auctionModal.js';
 import { showPropertyCard, hidePropertyCard } from '../components/propertyCard.js';
 import { SoundManager } from '../audio/soundManager.js';
 import { closeCardDrawModal, showCardDrawModal } from '../components/cardModal.js';
@@ -368,28 +368,24 @@ function createTimer() {
   return wrapper;
 }
 
-function setTimerText(label) {
-  const text = els.timerWrapper?.querySelector('.timer-text');
-  if (text) text.textContent = label;
-}
-
 function updateTimerDisplay(seconds) {
   gameState.turnTimer = seconds;
   const text = els.timerWrapper?.querySelector('.timer-text');
   const fg = els.timerWrapper?.querySelector('.timer-fg');
   if (!text || !fg) return;
 
-  text.textContent = seconds;
+  text.textContent = seconds ?? (gameState.auction ? 'Ⅱ' : '∞');
 
   const radius = 18;
   const circumference = 2 * Math.PI * radius;
   // Scale the ring to the configured turn length, not a hardcoded 90s.
   const max = gameState.turnDuration || TURN_DURATION;
-  const fraction = max > 0 ? Math.min(seconds, max) / max : 0;
+  const fraction = max > 0 ? Math.min(seconds ?? max, max) / max : 0;
   const offset = circumference * (1 - fraction);
   fg.style.strokeDashoffset = offset;
 
   fg.classList.remove('warning', 'critical');
+  if (seconds == null) return;
   if (seconds <= 10) fg.classList.add('critical');
   else if (seconds <= 30) fg.classList.add('warning');
 }
@@ -397,7 +393,7 @@ function updateTimerDisplay(seconds) {
 function startLocalTimer() {
   clearInterval(timerInterval);
 
-  timerInterval = setInterval(() => {
+  function tick() {
     const now = Date.now();
 
     // Update player panels (for offline countdown display) once per second
@@ -407,24 +403,11 @@ function startLocalTimer() {
       lastPanelSec = secNow;
     }
 
-    // No authoritative expiry means an Unlimited turn timer — show ∞ and
-    // keep the ring full instead of a frozen "90".
-    if (!gameState.turnExpiresAt) {
-      setTimerText('∞');
-      return;
-    }
-
-    let secondsLeft = Math.ceil((gameState.turnExpiresAt - now) / 1000);
-    if (secondsLeft < 0) secondsLeft = 0;
-    const max = gameState.turnDuration || TURN_DURATION;
-    if (secondsLeft > max) secondsLeft = max;
-
-    updateTimerDisplay(secondsLeft);
-
-    if (secondsLeft <= 0) {
-      clearInterval(timerInterval);
-    }
-  }, 250); // Tick 4 times a second for high responsiveness
+    const expiry = gameState.turnExpiresAt;
+    updateTimerDisplay(expiry ? Math.max(0, Math.ceil((expiry - now) / 1000)) : null);
+  }
+  tick();
+  timerInterval = setInterval(tick, 250);
 }
 
 /* ── UI Actions Visibility ──────────────────────────────────────────────── */
@@ -519,15 +502,26 @@ function updateTurnIndicator() {
 }
 
 /* ── SATE AUTHORITATIVE STATE SYNCHRONISATION ───────────────────────────── */
+// A newer snapshot can arrive while the dice or pawn are still moving.
+let latestSnapshot;
+let clockOffset;
+function rememberSnapshot(snapshot) {
+  latestSnapshot = snapshot;
+  clockOffset = snapshot?.serverTime ? Date.now() - snapshot.serverTime : 0;
+}
+
 function updateLocalState(serverState, { deferBoard = false, deferOverlays = false } = {}) {
   if (!serverState) return;
+  if (serverState !== latestSnapshot) rememberSnapshot(serverState);
 
   gameState.board = serverState.board || gameState.board;
   gameState.settings = serverState.settings || gameState.settings;
   gameState.roomCode = serverState.roomCode || gameState.roomCode;
   gameState.phase = serverState.turnPhase;
   gameState.pendingAction = serverState.pendingAction;
-  gameState.auction = serverState.auction;
+  gameState.auction = serverState.auction && {
+    ...serverState.auction, endsAt: serverState.auction.endsAt + clockOffset,
+  };
   gameState.mortgagedProperties = serverState.mortgagedProperties || [];
   gameState.currentTurnPlayerId = serverState.currentPlayerId;
 
@@ -539,11 +533,7 @@ function updateLocalState(serverState, { deferBoard = false, deferOverlays = fal
     : TURN_DURATION;
   gameState.turnDuration = cfgTimer >= 3600 ? null : cfgTimer;
 
-  if (serverState.turnTimer !== undefined && serverState.turnTimer !== null) {
-    gameState.turnExpiresAt = serverState.turnExpiresAt ?? Date.now() + serverState.turnTimer * 1000;
-  } else {
-    gameState.turnExpiresAt = null;
-  }
+  gameState.turnExpiresAt = serverState.turnExpiresAt ? serverState.turnExpiresAt + clockOffset : null;
 
   // Transform players object map to array
   if (serverState.players) {
@@ -1027,12 +1017,10 @@ export function render(container, roomCode) {
       <button class="sidebar-tab-btn" data-tab="players">Players</button>
       <button class="sidebar-tab-btn" data-tab="properties">Properties</button>
       <button class="sidebar-tab-btn game-sidebar-toggle" data-tab="chat">Chat</button>
-      <button class="sidebar-tab-btn" data-tab="log">Activity</button>
     </nav>
     <div class="sidebar-tab-content">
       <div class="sidebar-tab-pane" id="tab-pane-properties"></div>
       <div class="sidebar-tab-pane" id="tab-pane-chat"></div>
-      <div class="sidebar-tab-pane" id="tab-pane-log"></div>
     </div>
   `;
   const nav = tabContainer.querySelector('nav');
@@ -1040,7 +1028,6 @@ export function render(container, roomCode) {
   const panes = tabContainer.querySelectorAll('.sidebar-tab-pane');
   els.sidebarPortfolio = createPortfolio(tabContainer.querySelector('#tab-pane-properties'));
   createChat(tabContainer.querySelector('#tab-pane-chat'));
-  createEventLog(tabContainer.querySelector('#tab-pane-log'));
 
   const drawerHeader = document.createElement('div');
   drawerHeader.className = 'drawer-header';
@@ -1288,12 +1275,13 @@ function wireSocketEvents() {
       : Object.values(data.gameState?.players || {});
     const finalPlayerState = finalPlayers.find(candidate => candidate.id === playerId);
     const animationState = structuredClone(gameState);
+    rememberSnapshot(data.gameState);
 
     try {
       diceRollController?.transition(DICE_ROLL_STATES.ROLLING, { playerId, requestId });
       SoundManager.playDiceRoll();
       await withTimeout(rollDice(dice[0], dice[1]), 1200);
-      if (listenerGeneration !== gameRenderGeneration) return;
+      if (listenerGeneration !== gameRenderGeneration || latestSnapshot !== data.gameState) return;
 
       updateLocalState(data.gameState, { deferBoard: true, deferOverlays: true });
 
@@ -1313,7 +1301,7 @@ function wireSocketEvents() {
           ),
           5000,
         );
-        if (listenerGeneration !== gameRenderGeneration) return;
+        if (listenerGeneration !== gameRenderGeneration || latestSnapshot !== data.gameState) return;
       }
 
       diceRollController?.transition(DICE_ROLL_STATES.RESOLVING_TILE, { playerId });
@@ -1336,7 +1324,7 @@ function wireSocketEvents() {
         showCardDrawModal(cardDrawEvent.cardType, cardDrawEvent.card);
       }
     } catch (error) {
-      if (listenerGeneration !== gameRenderGeneration) return;
+      if (listenerGeneration !== gameRenderGeneration || latestSnapshot !== data.gameState) return;
       console.error('[game] Roll presentation failed:', error);
       updateLocalState(data.gameState);
       setDiceStatus('The result was applied, but its animation could not finish.');
@@ -1473,6 +1461,7 @@ function wireSocketEvents() {
 
   // 10. turn changed
   transport.on('turn-changed', (data) => {
+    closeCardDrawModal();
     updateLocalState(data.gameState);
     if (isMyTurn()) {
       showToast("🎲 It's your turn!");

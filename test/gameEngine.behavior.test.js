@@ -81,8 +81,8 @@ test('a pass before the first bid leaves the last bidder time to act', () => {
   engine.startAuction(1);
   engine.passAuction('a');
   engine.passAuction('b');
-  assert.ok(engine.placeBid('c', 50).success);
-  assert.equal(engine.resolveAuctionByTimeout().winnerId, 'c');
+  assert.equal(engine.placeBid('c', 50).winnerId, 'c');
+  assert.ok(engine.resolveAuctionByTimeout().error);
 });
 
 test('a refresh of every player does not recursively bankrupt the room', () => {

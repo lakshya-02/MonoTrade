@@ -969,24 +969,6 @@ body.game-active .sidebar-tab-pane .chat-message-list {
   min-height: 0;
 }
 
-body.game-active .sidebar-tab-pane .event-log-panel {
-  height: 100%;
-  border: 0;
-  background: transparent !important;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border-radius: 0;
-}
-
-body.game-active .sidebar-tab-pane .event-log-header {
-  display: none !important;
-}
-
-body.game-active .sidebar-tab-pane .event-log-list {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
 /* ── Dice Area End Turn Button ── */
 body.game-active .dice-end-turn-btn {
   min-width: 154px;
@@ -1857,8 +1839,7 @@ body.game-active .sidebar-tab-btn.active {
   background: rgba(56,189,248,.08);
 }
 
-body.game-active .sidebar-tab-pane .chat-message-list,
-body.game-active .sidebar-tab-pane .event-log-list {
+body.game-active .sidebar-tab-pane .chat-message-list {
   padding: 8px;
 }
 
@@ -1998,13 +1979,6 @@ body.game-active .player-card.is-disconnected .disconnect-dot {
   background: #c75b68;
 }
 
-body.game-active .ev-icon,
-body.game-active .ev-icon svg {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
-}
-
 .card-3d-container {
   --deck: #065661;
   width: min(316px, calc(100vw - 32px));
@@ -2107,8 +2081,8 @@ body.game-active .game-board-area .monopoly-board-wrapper:hover {
   perspective: none !important;
   transform: none !important;
   transform-style: flat !important;
-  width: min(900px, 100cqmin - 8px) !important;
-  height: auto !important;
+  width: min(100cqw - 8px, 155cqh) !important;
+  height: min(100cqh - 8px, 145cqw) !important;
   max-width: 100% !important;
   max-height: 100% !important;
 }
@@ -2193,13 +2167,13 @@ body.game-active .game-board-area .board-tile .tile-content {
   transform: none !important;
   width: 100%;
   height: 100%;
-  gap: .32cqmin;
+  gap: .1cqmin;
 }
 
 body.game-active .game-board-area .board-tile .tile-name,
 body.game-active .game-board-area .board-tile .tile-price {
   color: #143a34;
-  font: 900 clamp(8px,1.46cqmin,13px)/1.16 var(--font-body);
+  font: 900 clamp(8px,1.46cqmin,13px)/1.38 var(--font-body);
   letter-spacing: -.02em;
   margin: 0;
   text-shadow: none;
@@ -2288,7 +2262,7 @@ body.game-active .game-layout :is(.right-sidebar-controls,.sidebar-players,.side
   box-shadow: none;
 }
 body.game-active .game-layout .game-sidebar { background: none }
-body.game-active .game-layout :is(.sidebar-tab-btn,.share-game-title,.chat-empty,.event-log-empty,.chat-recipient-label) { color: #bbd7cf }
+body.game-active .game-layout :is(.sidebar-tab-btn,.share-game-title,.chat-empty,.chat-recipient-label) { color: #bbd7cf }
 body.game-active .game-layout :is(.sidebar-tab-btn.active,.chat-send-btn) { background: #15544a; border-color: #5ae3bb; color: #88f5ce }
 body.game-active .game-layout :is(.chat-input-field,.chat-recipient-select,.share-game-url,.chat-recipient-row,.chat-input-row,.sidebar-tab-btn:not(.active),.game-command-btn,.tool-btn) {
   background: #052e2b;
@@ -2301,7 +2275,7 @@ body.game-active .game-layout .share-game-copy { font-size: 13px; min-height: 36
 body.game-active .game-layout {
   grid-template-columns: minmax(0,1fr) clamp(340px,27vw,400px) !important;
   grid-template-areas: "center right" !important;
-  width: min(100%, 1380px);
+  width: min(100%, 1720px);
   margin-inline: auto;
   gap: 18px;
 }

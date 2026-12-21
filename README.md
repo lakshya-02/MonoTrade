@@ -31,9 +31,12 @@ Open [localhost on port 5173](http://localhost:5173). Vite proxies the Socket.IO
 | --- | --- |
 | `npm test` | Rules, auction and trade validation, room policies, movement and dice |
 | `npm run test:e2e` | Gameplay and layouts in Chrome. Install Google Chrome and keep `npm run dev` running in a second terminal. |
+| `node test/load.js` | Local multiplayer burst with 20 rooms, 100 players and 20 reconnects using in-memory storage |
 | `npm run build` | Production bundle including audio and artwork |
 | `npm audit` | Dependency advisories including development tooling |
 | `node test/redis-recovery.js` | Cross-server play and forced restarts. Set `REDIS_URL` to a disposable test Redis database first. |
+
+For Firefox and WebKit, run `npx playwright install firefox webkit` and set `PW_BROWSER` to `firefox` or `webkit` before running `npm run test:e2e`. Run each suite separately to isolate public matchmaking. Music playback tests require Web Audio.
 
 ## Persistence
 

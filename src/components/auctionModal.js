@@ -174,7 +174,10 @@ export function updateAuction(state, players, myId) {
     clock.textContent = Math.ceil(ms / 1000) + 's left';
     fill.style.width = Math.min(100, ms * 100 / state.durationMs) + '%';
     fill.style.background = ms < 1500 ? '#f46a62' : '';
-    if (!ms) clearInterval(timer);
+    if (!ms) {
+      clearInterval(timer);
+      for (const control of overlay.querySelectorAll('input, button')) control.disabled = true;
+    }
   };
   timer = setInterval(tick, 100);
   tick();

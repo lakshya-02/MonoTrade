@@ -26,7 +26,6 @@ const SHORT_NAMES = {
   'Baltic Rail': 'Baltic',
   'Bullet Train': 'Bullet',
   'Rio de Janeiro': 'Rio',
-  'Stockholm': 'Sthlm',
   'Power Grid': 'Power',
   'Water Works': 'Water'
 };

@@ -42,7 +42,6 @@ let tokensLayerEl = null;
 let playerTokens = {}; // playerId -> tokenElement
 let boardResizeObserver = null;
 let lastBoardState = null;
-let lastBoardSide = 0;
 
 // Only bundled artwork enters this parser. Names and prices use textContent.
 function artwork(markup) {
@@ -196,6 +195,7 @@ export function createBoard(container, gameState, clickCallback) {
   // Recent Log Event at bottom
   const recentEvent = document.createElement('div');
   recentEvent.id = 'board-center-recent-event';
+  recentEvent.setAttribute('role', 'log');
   recentEvent.className = 'board-center-event';
   centerEl.appendChild(recentEvent);
 
@@ -212,13 +212,12 @@ export function createBoard(container, gameState, clickCallback) {
   boardWrapper.appendChild(boardEl);
   container.appendChild(boardWrapper);
 
-  // CSS owns the square. JS only publishes resolved size and re-snaps tokens.
+  // CSS owns the dimensions. JS only publishes resolved size and re-snaps tokens.
   const resizeBoardResponsive = () => {
     if (!boardEl) return;
     const rect = boardEl.getBoundingClientRect();
     const side = Math.floor(Math.min(rect.width, rect.height));
-    if (side <= 0 || side === lastBoardSide) return;
-    lastBoardSide = side;
+    if (side <= 0) return;
     boardEl.style.setProperty('--board-size', `${side}px`);
     if (lastBoardState) {
       // Snap to the resized tile immediately. Only game moves should animate.
@@ -233,7 +232,6 @@ export function createBoard(container, gameState, clickCallback) {
   if (boardResizeObserver) boardResizeObserver.disconnect();
   boardResizeObserver = new ResizeObserver(resizeBoardResponsive);
   boardResizeObserver.observe(boardEl);
-  requestAnimationFrame(resizeBoardResponsive);
 
   // Initial render
   if (gameState) updateBoard(gameState);
@@ -560,5 +558,4 @@ export function destroyBoard() {
   tileRefs = {};
   playerTokens = {};
   lastBoardState = null;
-  lastBoardSide = 0;
 }

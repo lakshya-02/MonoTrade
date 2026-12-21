@@ -149,19 +149,6 @@
   flex: 1;
 }
 
-/* Log Tab Overrides to fit perfectly */
-.tab-panel.log-panel-tab .event-log-panel {
-  border: none;
-  background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  height: 100%;
-}
-
-.tab-panel.log-panel-tab .event-log-header {
-  display: none !important;
-}
-
 /* ── Sidebar Portfolio (owned properties list) ───────────────── */
 .sidebar-portfolio {
   border-top: 1px solid var(--glass-border);

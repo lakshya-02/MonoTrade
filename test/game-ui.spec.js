@@ -11,6 +11,7 @@ const targetSizes = [
   [1366, 768],
   [1280, 720],
   [1024, 768],
+  [844, 390],
   [390, 844],
   [360, 640],
 ];
@@ -107,6 +108,7 @@ test.describe('Monotrade gameplay UI', () => {
     const errors = watchErrors(page);
     await startSoloGame(page);
 
+    await expect(page.locator('[data-tab="log"]')).toHaveCount(0);
     for (const [width, height] of targetSizes) {
       await page.setViewportSize({ width, height });
       await expect(page.locator('.dice-roll-btn')).toBeInViewport({ ratio: 1 });
@@ -142,8 +144,9 @@ test.describe('Monotrade gameplay UI', () => {
         };
       });
 
-      expect(Math.abs(layout.layoutWidth - layout.layoutHeight)).toBeLessThanOrEqual(1);
-      expect(layout.layoutWidth).toBeGreaterThan(Math.min(500, width * 0.88));
+      if (width > height * 1.7) expect(layout.layoutWidth).toBeGreaterThan(layout.layoutHeight);
+      if (height > width) expect(layout.layoutHeight).toBeGreaterThan(layout.layoutWidth);
+      expect(layout.layoutWidth).toBeGreaterThan(Math.min(500, height * 1.15, width * 0.88));
       expect(layout.visual.left).toBeGreaterThanOrEqual(-1);
       expect(layout.visual.top).toBeGreaterThanOrEqual(-1);
       expect(layout.visual.right).toBeLessThanOrEqual(width + 1);
@@ -246,7 +249,7 @@ test.describe('Monotrade gameplay UI', () => {
     for (const [width, height] of [[390, 844], [844, 390]]) {
       await page.setViewportSize({ width, height });
       await expect(page.locator('.dice-roll-btn')).toBeInViewport({ ratio: 1 });
-      for (const tab of ['players', 'properties', 'chat', 'log']) {
+      for (const tab of ['players', 'properties', 'chat']) {
         await page.locator(`[data-tab="${tab}"]`).click();
         const content = tab === 'players' ? '.game-sidebar .sidebar-players' : '#tab-pane-' + tab;
         await expect(page.locator(content)).toBeInViewport();

@@ -67,7 +67,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     clearTurnTimer(roomCode);
 
     const room = rooms.get(roomCode);
-    if (!room || !room.engine || room.engine.gameOver) return;
+    if (!room || !room.engine || room.engine.gameOver || room.engine.auction) return;
     schedulePractice(room);
 
     const turnTimerSetting = room.settings?.turnTimer !== undefined ? Number(room.settings.turnTimer) : 90;
@@ -166,7 +166,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
   }
 
   function scheduleAuctionTimer(roomCode) {
-    clearAuctionTimer(roomCode);
+    clearTurnTimer(roomCode);
 
     const room = rooms.get(roomCode);
     if (!room || !room.engine || !room.engine.auction) return;
@@ -180,7 +180,13 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     if (!activeRoom || !activeRoom.engine || !activeRoom.engine.auction) return;
 
     const result = activeRoom.engine.resolveAuctionByTimeout();
-    schedulePractice(activeRoom);
+    finishAuction(roomCode, result);
+  }
+
+  function finishAuction(roomCode, result) {
+    const activeRoom = rooms.get(roomCode);
+    clearAuctionTimer(roomCode);
+    startTurnTimer(roomCode);
 
     io.to(roomCode).emit('auction-ended', {
       result,
@@ -299,6 +305,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     const step = practiceStep(engine, botId);
     if (!step) return;
     const [event, payload] = step;
+    if (event === 'auction-ended') return finishAuction(code, payload.result);
     if (engine.gameOver) clearTurnTimer(code);
     else if (engine.auction) scheduleAuctionTimer(code);
     else if (event === 'turn-changed') startTurnTimer(code);
@@ -890,8 +897,6 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       rejectRoll(error.message || 'The roll could not be completed.', engine.getState());
       return;
     }
-    startTurnTimer(roomCode);
-
     io.to(roomCode).emit('dice-rolled', {
       dice: result.dice,
       playerId,
@@ -975,7 +980,9 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
   // -----------------------------------------------------------------------
   // 7. place-bid
   // -----------------------------------------------------------------------
-  on('place-bid', ({ amount }) => {
+  on('place-bid', ({ amount }) => bid(amount));
+  on('auction-bid', ({ bid: amount }) => bid(amount));
+  function bid(amount) {
     const ctx = getContext(socket);
     if (!ctx) return;
     const { engine, roomCode, playerId } = ctx;
@@ -990,20 +997,24 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       socket.emit('error', { message: result.error });
       return;
     }
+    if (!engine.auction) return finishAuction(roomCode, result);
     scheduleAuctionTimer(roomCode);
 
     io.to(roomCode).emit('bid-placed', {
+      bidder: engine.players.get(playerId).name,
       playerId,
       amount,
       result,
       gameState: engine.getState(),
     });
-  });
+  }
 
   // -----------------------------------------------------------------------
   // 8. pass-auction
   // -----------------------------------------------------------------------
-  on('pass-auction', () => {
+  on('pass-auction', passAuction);
+  on('auction-pass', passAuction);
+  function passAuction() {
     const ctx = getContext(socket);
     if (!ctx) return;
     const { engine, roomCode, playerId } = ctx;
@@ -1019,13 +1030,8 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       return;
     }
 
-    if (result.result === 'sold' || result.result === 'no-buyer') {
-      clearAuctionTimer(roomCode);
-      schedulePractice(ctx.room);
-      io.to(roomCode).emit('auction-ended', {
-        result,
-        gameState: engine.getState(),
-      });
+    if (!engine.auction) {
+      finishAuction(roomCode, result);
     } else {
       scheduleAuctionTimer(roomCode);
       io.to(roomCode).emit('auction-update', {
@@ -1034,7 +1040,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
         gameState: engine.getState(),
       });
     }
-  });
+  }
 
   // -----------------------------------------------------------------------
   // 9. build-house
@@ -1411,53 +1417,6 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     socket.emit('game-state-update', {
       gameState: ctx.engine.getGameState()
     });
-  });
-
-  // -----------------------------------------------------------------------
-  // 21. auction-bid (alias for place-bid)
-  // -----------------------------------------------------------------------
-  on('auction-bid', ({ bid }) => {
-    const ctx = getContext(socket);
-    if (!ctx || !ctx.engine) return;
-    const result = ctx.engine.placeBid(ctx.playerId, bid);
-    if (result.error) {
-      socket.emit('error', { message: result.error });
-      return;
-    }
-    scheduleAuctionTimer(ctx.roomCode);
-    io.to(ctx.roomCode).emit('bid-placed', {
-      bidder: ctx.engine.players.get(ctx.playerId).name,
-      amount: bid,
-      result,
-      gameState: ctx.engine.getGameState()
-    });
-  });
-
-  // -----------------------------------------------------------------------
-  // 22. auction-pass (alias for pass-auction)
-  // -----------------------------------------------------------------------
-  on('auction-pass', () => {
-    const ctx = getContext(socket);
-    if (!ctx || !ctx.engine) return;
-    const result = ctx.engine.passAuction(ctx.playerId);
-    if (result.error) {
-      socket.emit('error', { message: result.error });
-      return;
-    }
-    if (result.result === 'sold' || result.result === 'no-buyer') {
-      clearAuctionTimer(ctx.roomCode);
-      schedulePractice(ctx.room);
-      io.to(ctx.roomCode).emit('auction-ended', {
-        result,
-        gameState: ctx.engine.getGameState()
-      });
-    } else {
-      scheduleAuctionTimer(ctx.roomCode);
-      io.to(ctx.roomCode).emit('auction-update', {
-        result,
-        gameState: ctx.engine.getGameState()
-      });
-    }
   });
 
   // -----------------------------------------------------------------------

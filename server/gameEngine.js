@@ -488,6 +488,9 @@ class GameEngine {
 
     this.auction.currentBid = bidAmount;
     this.auction.currentBidder = playerId;
+    if (this.auction.participants.every(p => p.passed || p.id === playerId)) {
+      return this._resolveAuction();
+    }
     this.auction.endsAt = Date.now() + this.auction.durationMs;
     this.addLog(`${player.name} bid $${bidAmount} on ${this.auction.property}. Auction timer reset to ${Math.round(this.auction.durationMs / 1000)}s.`, 'info');
 
@@ -1506,6 +1509,7 @@ class GameEngine {
       matchDuration,
       pendingAction: this.pendingAction,
       auction: this.auction,
+      serverTime: Date.now(),
       turnExpiresAt: this.turnExpiresAt || null,
       turnTimer: this.turnExpiresAt ? Math.max(0, Math.ceil((this.turnExpiresAt - Date.now()) / 1000)) : null,
       mortgagedProperties: Array.from(this.mortgagedProperties),

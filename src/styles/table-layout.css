@@ -1,9 +1,9 @@
-/* Desktop keeps both sets of controls visible around the square play area. */
+/* Desktop keeps both sets of controls visible around the play area. */
 @media (min-width: 1101px) {
   body.game-active .game-page .game-layout {
-    grid-template-columns: clamp(254px, 20vw, 340px) minmax(0, 1fr) clamp(270px, 21vw, 360px) !important;
+    grid-template-columns: clamp(254px, 18vw, 320px) minmax(0, 1fr) clamp(270px, 19vw, 340px) !important;
     grid-template-areas: "left center right" !important;
-    width: min(100%, 1720px);
+    width: min(100%, 2000px);
     gap: clamp(10px, 1vw, 20px);
     padding: 12px;
   }
