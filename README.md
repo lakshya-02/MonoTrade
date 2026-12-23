@@ -4,7 +4,7 @@
 
 Play a property trading game with up to five people or practice against Pip. Start in the upper left, move clockwise, collect city sets and bid on properties. Negotiate trades, build houses and keep enough cash to pay rent.
 
-<img src="docs/board.webp" width="600" alt="MonoTrade at dusk with hand-painted pieces, a city skyline and a central dice tray">
+<img src="docs/board.webp" width="600" alt="MonoTrade game board with original city mascots, country flags and a central dice tray">
 
 ## Play
 
