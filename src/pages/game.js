@@ -471,16 +471,15 @@ function updateActions() {
   }
 
   if (els.voteKickBtn) {
-    const opponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot && p.isConnected !== false);
-    const canVoteKick = opponents.length >= 2;
+    const canVoteKick = voteTargets().length > 0;
     els.voteKickBtn.classList.toggle('hidden', !canVoteKick);
     els.voteKickBtn.disabled = !canVoteKick;
-    els.voteKickBtn.title = canVoteKick ? 'Start a vote kick' : 'Vote kick requires at least three connected players';
+    els.voteKickBtn.title = canVoteKick ? 'Start a vote kick' : 'A vote needs at least two eligible voters';
   }
 
   if (els.hostControlsBtn) {
     const amHost = !!globalState.currentPlayer?.isHost || !!getMyPlayer()?.isHost;
-    const hasOpponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot && p.isConnected !== false).length >= 2;
+    const hasOpponents = voteTargets().length > 0;
     els.hostControlsBtn.classList.toggle('hidden', !(amHost && hasOpponents));
   }
 
@@ -655,10 +654,17 @@ function openGameDialog(dialog, titleId) {
   dialog.showModal();
 }
 
+function voteTargets() {
+  const active = gameState.players.filter(p => !p.isBankrupt && !p.isBot);
+  const voters = active.filter(p => p.isConnected);
+  if (!voters.some(p => p.id === gameState.myPlayerId)) return [];
+  return active.filter(p => p.id !== gameState.myPlayerId && voters.length - Number(p.isConnected) >= 2);
+}
+
 function showVoteKickModal() {
-  const opponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot && p.isConnected !== false);
-  if (opponents.length < 2) {
-    showToast('Vote kick requires at least three active human players.');
+  const opponents = voteTargets();
+  if (opponents.length === 0) {
+    showToast('A vote needs at least two eligible voters.');
     return;
   }
 
@@ -690,7 +696,6 @@ function showVoteKickModal() {
     item.querySelector('.vote-kick-player-name').textContent = player.name || 'Player';
     item.addEventListener('click', () => {
       transport.emit('vote-kick', { targetPlayerId: player.id });
-      addEvent(`Vote kick started against ${player.name || 'Player'}.`, 'system');
       overlay.close();
     });
     list.appendChild(item);
@@ -1703,29 +1708,31 @@ function showLiquidationModal(amountNeeded) {
   liquidationOverlay = document.createElement('div');
   liquidationOverlay.className = 'liquidation-overlay-container visible';
 
-  const card = document.createElement('div');
-  card.className = 'prop-card';
-  card.style.padding = '20px';
-  card.style.textAlign = 'center';
-  card.style.pointerEvents = 'auto';
-
+  const card = document.createElement('section');
+  card.className = 'liquidation-card';
+  card.setAttribute('aria-labelledby', 'liquidation-title');
   card.innerHTML = `
-    <div style="font-size: 26px; margin-bottom: 6px;">!</div>
-    <h2 style="color: #FF6B6B; margin: 0 0 8px 0; font-size: 1rem; font-weight: 800;">INSOLVENCY ALERT</h2>
-    <p style="font-size: 0.82rem; color: rgba(255,255,255,0.9); line-height: 1.35; margin-bottom: 12px; text-align: left;">
-      You have a negative balance of <strong class="debt-amount-val" style="color: #FF6B6B; font-size: 1.05rem;">$${amountNeeded.toLocaleString()}</strong>!
-      <br/><br/>
-      Click your owned tiles to mortgage properties or sell buildings. The board remains active while this alert is open.
-    </p>
-    <div style="display: flex; flex-direction: column; gap: 8px;">
-      <button class="action-btn danger" id="btn-liquidate-bankruptcy" style="width: 100%; height: 38px; font-size: 12px; font-weight: 700; border: none; border-radius: 8px;">
-        Declare Bankruptcy
-      </button>
-      <div style="font-size: 10px; color: rgba(255,255,255,0.4); margin-top: 2px;">
-        This alert will automatically clear when your balance is positive.
+    <div class="liquidation-summary">
+      <div role="status" aria-live="polite">
+        <h2 id="liquidation-title">Insolvency alert</h2>
+        <span>Debt: <strong class="debt-amount-val"></strong></span>
       </div>
+      <button type="button" class="liquidation-details-toggle" aria-expanded="false" aria-controls="liquidation-details">Details</button>
+    </div>
+    <div id="liquidation-details" hidden>
+      <p>Mortgage owned properties or sell buildings to cover the debt. The board and property panel remain usable.</p>
+      <button type="button" class="action-btn danger" id="btn-liquidate-bankruptcy">Declare bankruptcy</button>
+      <small>This alert clears automatically once the debt is resolved.</small>
     </div>
   `;
+  card.querySelector('.debt-amount-val').textContent = '$' + amountNeeded.toLocaleString();
+  const toggle = card.querySelector('.liquidation-details-toggle');
+  const details = card.querySelector('#liquidation-details');
+  toggle.addEventListener('click', () => {
+    details.hidden = !details.hidden;
+    toggle.textContent = details.hidden ? 'Details' : 'Collapse';
+    toggle.setAttribute('aria-expanded', String(!details.hidden));
+  });
 
   liquidationOverlay.appendChild(card);
 

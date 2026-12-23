@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-test('lobby video stays silent and the sound button mutes effects across reload', async ({page}) => {
+test('static lobby art stays silent and the sound button mutes effects across reload', async ({page}) => {
   await page.addInitScript(() => {
     window.tones = 0;
     if (!window.AudioContext) return;
@@ -23,7 +23,11 @@ test('lobby video stays silent and the sound button mutes effects across reload'
   await sound.click();
   if (webAudio) expect(await page.evaluate(() => window.tones)).toBeGreaterThan(0);
   await expect(sound).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.lobby-scene')).toHaveJSProperty('muted', true);
+  // The revised lobby uses an original still SVG, not an autoplay video.
+  await expect(page.locator('#lobby-page')).toBeVisible();
+  const art = await page.locator('#lobby-page').evaluate(el => getComputedStyle(el, '::before').backgroundImage);
+  expect(art).toContain('islands.svg');
+  expect(await page.locator('#lobby-page video[autoplay]:not([muted])').count()).toBe(0);
 });
 
 test('music follows master mute, visibility and the saved room setting', async ({page}) => {

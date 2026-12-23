@@ -32,6 +32,7 @@ Open [localhost on port 5173](http://localhost:5173). Vite proxies the Socket.IO
 | `npm test` | Rules, auction and trade validation, room policies, movement and dice |
 | `npm run test:e2e` | Gameplay and layouts in Chrome. Install Google Chrome and keep `npm run dev` running in a second terminal. |
 | `node test/load.js` | Local multiplayer burst with 20 rooms, 100 players and 20 reconnects using in-memory storage |
+| `node test/five-player.js` | One private game through victory on localhost port 3000. Pass a deployment URL to test a server you operate. Five clients compare snapshots through a timeout, reconnect, auction and trade. Accepted cash transfers accelerate debt so four players can declare bankruptcy. |
 | `npm run build` | Production bundle including audio and artwork |
 | `npm audit` | Dependency advisories including development tooling |
 | `node test/redis-recovery.js` | Cross-server play and forced restarts. Set `REDIS_URL` to a disposable test Redis database first. |

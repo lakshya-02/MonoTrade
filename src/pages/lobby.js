@@ -18,7 +18,7 @@ export function getAvatarSVG(avatar, color) {
 
 let isPublic = false;
 let publicStart = null;
-let publicClockOffset = 0;
+
 let lobbyTimer;
 
 /* ── Internal lobby state ─────────────────────────────────────── */
@@ -164,7 +164,7 @@ export function renderLobby(roomCodeParam) {
     state.gameStarted = false;
     isPublic = false;
     publicStart = null;
-    publicClockOffset = 0;
+
   }
   setupPage();
 }
@@ -310,8 +310,7 @@ function buildWaitingState() {
 }
 
 function handleCountdown({ startsAt, serverTime }) {
-  if (Number.isFinite(serverTime)) publicClockOffset = Date.now() - serverTime;
-  publicStart = startsAt;
+  publicStart = startsAt ? performance.now() + startsAt - (serverTime ?? Date.now()) : null;
   updateCountdown();
 }
 
@@ -319,7 +318,7 @@ function updateCountdown() {
   const el = document.getElementById('public-countdown');
   if (!el) return;
   el.dataset.active = String(Boolean(publicStart));
-  const seconds = Math.max(0, Math.ceil((publicStart + publicClockOffset - Date.now()) / 1000));
+  const seconds = Math.max(0, Math.ceil((publicStart - performance.now()) / 1000));
   el.textContent = !publicStart ? 'Waiting for another player…' : seconds ? `Starting in ${seconds}s` : 'Starting…';
 }
 
@@ -529,7 +528,7 @@ function bindWaitingEvents() {
       state.lobbySettings = null;
       isPublic = false;
       publicStart = null;
-    publicClockOffset = 0;
+
       state.currentPlayer.isHost = false;
       lobbyState = 'initial';
       location.hash = '#lobby';
@@ -611,8 +610,7 @@ function handlePlayerJoined(data) {
   const practice = pendingAction === 'practice' && data.roomCode && data.visibility === 'private';
   if (data.roomCode) {
     isPublic = data.visibility === 'public';
-    if (Number.isFinite(data.serverTime)) publicClockOffset = Date.now() - data.serverTime;
-    if ('startsAt' in data) publicStart = data.startsAt;
+    if ('startsAt' in data) handleCountdown(data);
     if (data.settings) state.lobbySettings = { startingMoney: 1500, turnTimer: 90, soloMode: false, ...data.settings };
   }
   pendingAction = null;

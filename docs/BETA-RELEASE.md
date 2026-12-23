@@ -1,0 +1,30 @@
+# MonoTrade beta release
+
+MonoTrade retains original branding. No college or third-party board-game marks are used in the refreshed artwork. This release keeps the existing server-authoritative game and persistence design; it is not a new client-only game.
+
+## Beta findings addressed
+
+- **Lobby:** synchronize countdown from server time, use a monotonic client clock, and recheck qualification and deadlines before starting.
+- **Auction:** retain the six-second standard opener and bounded bid extensions, with a 15-second total ceiling for standard-mode auctions. The server settles once and preserves the next turn and funded bids.
+- **Game integrity:** enforce turn, ownership, funds, bankruptcy and victory on the server. Keep the latest five-player safety and auction tests from main.
+- **Voting:** require a genuine majority of eligible peers and at least two votes; the final pair cannot vote-kick each other. No unilateral host kicks during an active match. Duplicate and expired votes cannot remove players.
+- **Identity and privacy:** share links locate rooms, not seats. Existing seat recovery requires a room-scoped reconnect token; same-instance active seat takeovers are rejected and successful reconnects rotate tokens. Private chat and trade terms go only to the participants; public financial updates remain visible to the room. No public socket IDs or reconnect tokens in snapshots.
+- **Abuse resistance:** bound allowed events, payloads, per-connection/room/worker request bursts, pending work, and room creation. Redis uses atomic versioned saves, public directory limits and a capacity registry; chat dispatch avoids rewriting a full room snapshot. These application controls are not a guarantee against distributed network attacks or coordinated anonymous accounts.
+- **Presentation:** original city-district board illustration, logo, 12 counters and property-type icons; rounded cards and panels, subtle dither, dark and light themes, sorted color/type portfolio, side trade inbox, game emojis, and smooth, interruptible pawn/dice movement with reduced-motion support. Asset provenance: ASSET-NOTES.md.
+
+## Architecture and release gates
+
+Vite frontend, Node/Express and Socket.IO for real-time state, Redis for versioned authoritative room state and cross-instance events. Vercel hosts the existing production deployment. Local tests use memory or a disposable Redis database, never production credentials or abuse traffic. Real device/browser coverage is distinct from automated desktop and mobile-size Chrome tests. With the configured 300-second function duration, clients must support reconnect rather than assume an indefinitely open connection.
+
+## Remaining work
+
+Voice chat is not in this release. A dependable cross-network voice feature needs authenticated room signaling, an opt-in mic, per-user mute, explicit disconnect cleanup and private relay infrastructure (TURN) configured and tested. Do not simulate voice chat with a microphone button that does not establish a real connection. Provider-edge DDoS protection, anonymous identity/Sybil resistance, full physical mobile-device and multi-browser testing remain separate follow-up work. Do not grant or expose production credentials for testing.
+## Reference benchmark (Richup.io)
+
+Observed normal private-room gameplay in Chrome: three ordinary turns, purchases, rent and bot moves; property deed details; read-only room rules; a second tab with the same guest was refused while the original seat was active. A separate browser encountered a Cloudflare human-verification challenge. No intrusive access, source copying, automated request flood or security probes were performed.
+
+Visual takeaways: large and readable dice, quiet board center, short recent-action log, consistent text hierarchy and colored property ownership markers. Preserve MonoTrade's original visual identity, rules, original artwork and accessibility. Further visual concepts are separate from the tested release.
+
+Public sources: [Richup privacy policy](https://richup.io/privacy-policy), [friendships and blocks](https://blog.richup.io/richup-v1-15-friendships-and-blocks/). These describe DigitalOcean hosting, Cloudflare security/Turnstile, optional authentication and logged-in-only rooms. Exact internal implementation and attack resilience are not publicly established.
+
+Next security milestones: Vercel edge rate monitoring and carefully tuned WebSocket upgrade limits ([official rate limiting](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)); shared Redis admission/action budgets that protect active play during admission abuse; optional server-side [Turnstile token validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) for suspicious new sessions without challenging valid reconnects. Avoid IP-only hard blocks on campus NAT and measure false positives before enforcement. No public-site stress or attack tests.

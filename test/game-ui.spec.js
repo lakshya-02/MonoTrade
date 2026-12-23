@@ -279,6 +279,10 @@ test.describe('Monotrade gameplay UI', () => {
     const errors = watchErrors(host);
     const guestErrors = watchErrors(guest);
     await guest.setViewportSize({ width: 390, height: 844 });
+    await host.addInitScript(() => {
+      const now = Date.now;
+      Date.now = () => now() + 120000;
+    });
     await host.goto(baseURL);
     await host.locator('#username-input').fill('PublicHost');
     await host.locator('#btn-public-rooms').click();
@@ -291,6 +295,7 @@ test.describe('Monotrade gameplay UI', () => {
     await guest.locator(`#public-list button[data-room-code="${code}"]`).click();
     await expect(guest.locator('.lobby-room-code')).toHaveText(code);
     const countdown = host.locator('#public-countdown');
+    await expect(countdown).toHaveText(/Starting in 1\ds/);
     await expect(countdown).toHaveAttribute('data-active', 'true');
     await guest.evaluate(() => window.state.socket.disconnect());
     await expect(countdown).toHaveAttribute('data-active', 'false');
@@ -427,4 +432,53 @@ test.describe('Monotrade gameplay UI', () => {
     await closeOptionalDecision(page);
     expect(errors).toEqual([]);
   });
+});
+
+// Deterministic browser layout fixture; the real debt/economy path is separately
+// covered by five-player.js and the live mortgage playtest.
+test('debt notice stays on screen and leaves the board accessible', async ({ page }) => {
+  await startSoloGame(page, 'DebtLayoutQA');
+  await page.evaluate(async () => {
+    const socket = window.state.socket;
+    const snapshot = await new Promise(resolve => {
+      socket.once('game-state-update', ({ gameState }) => resolve(gameState));
+      socket.emit('get-game-state');
+    });
+    const id = window.gameState.myPlayerId;
+    snapshot.players[id].money = -56;
+    snapshot.players[id].properties = [1];
+    snapshot.turnPhase = 'pending-action';
+    snapshot.pendingAction = { type: 'must-liquidate', playerId: id, amountNeeded: 56 };
+    // Inject only the captured client snapshot into the view; do not mutate the server.
+    for (const handler of socket.listeners('game-state-update')) handler({ gameState: snapshot });
+  });
+  const notice = page.locator('.liquidation-overlay-container .liquidation-card');
+  await expect(notice).toBeVisible();
+  for (const [width, height] of [[1366, 768], [390, 844], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    const details = notice.locator('.liquidation-details-toggle');
+    await expect(details).toHaveAttribute('aria-expanded','false');
+    await details.click();
+    await expect(details).toHaveAttribute('aria-expanded','true');
+    await notice.locator('#btn-liquidate-bankruptcy').scrollIntoViewIfNeeded();
+    await expect(notice.locator('#btn-liquidate-bankruptcy')).toBeInViewport({ ratio: 1 });
+    page.once('dialog', dialog => dialog.dismiss());
+    await notice.locator('#btn-liquidate-bankruptcy').click();
+    await expect(notice).toBeVisible();
+    await details.click();
+    await expect(details).toHaveAttribute('aria-expanded','false');
+    const noticeBox = await notice.boundingBox();
+    expect(noticeBox.x).toBeGreaterThanOrEqual(0);
+    expect(noticeBox.y).toBeGreaterThanOrEqual(0);
+    expect(noticeBox.x + noticeBox.width).toBeLessThanOrEqual(width + 1);
+    expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(height + 1);
+    const ownedTileAccessible = await page.locator('.board-tile[data-pos="1"]').evaluate(element => {
+      const b = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+    });
+    expect(ownedTileAccessible, `Owned tile at ${width}x${height}`).toBe(true);
+  }
+  await page.locator('.board-tile[data-pos="1"]').click();
+  await expect(page.locator('.prop-card button').filter({ hasText: /Mortgage/ })).toBeVisible();
 });

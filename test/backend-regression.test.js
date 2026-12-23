@@ -121,7 +121,7 @@ test('real loopback sockets enforce lobby clock, membership, quorum, private cha
   const vote = await request(a,'vote-kick',{targetPlayerId:'d'},'vote-kick-updated');
   assert.equal(vote.requiredVotes,2);
   assert.equal(vote.yesVotes,1);
-  assert.match((await request(a,'vote-kick',{targetPlayerId:'d'},'error')).message,/already voted/i);
+  assert.equal((await request(a,'vote-kick',{targetPlayerId:'d'},'vote-kick-updated')).yesVotes,1);
   const kicked=wait(d,'kicked');
   const resolved=wait(a,'vote-kick-resolved');
   b.emit('vote-kick',{targetPlayerId:'d'});

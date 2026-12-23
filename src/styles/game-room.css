@@ -2559,3 +2559,89 @@ body.game-active .game-layout .portfolio-count { color:var(--mt-accent)!importan
 body.game-active.dark-theme .game-page {
   background: url('/dither.svg') 0 0 / 8px 8px repeat, radial-gradient(ellipse at top,#212723,#080908 70%);
 }
+/* Empty chat and announcements must remain readable from the first paint. */
+body.game-active .game-layout .chat-empty {
+  color: var(--mt-ink);
+  opacity: 1;
+  animation: none;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
+}
+body.game-active .game-layout .chat-empty-icon {
+  display: block;
+  width: 28px;
+  height: 28px;
+  font-size: 0 !important;
+  opacity: 1;
+  background: var(--mt-muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-5 3v-5a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2zm3 5v2h10V8zm0 4v2h7v-2z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+body.game-active .game-layout .chat-msg-system {
+  opacity: 1;
+  animation: none;
+}
+body.game-active .game-layout .chat-msg-system .chat-msg-text {
+  color: var(--mt-muted);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+}
+/* Debt notices are self-contained non-modal status cards, never deed popovers. */
+body.game-active .liquidation-overlay-container {
+  inset: auto auto 12px 12px;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+  transform: none;
+}
+body.game-active .liquidation-card {
+  --debt-alert: #a52232;
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: min(300px, calc(100vw - 24px));
+  max-height: min(320px, 45dvh);
+  overflow: auto;
+  background: var(--mt-surface);
+  color: var(--mt-ink);
+  border: 1px solid var(--mt-outline);
+  border-left: 4px solid var(--debt-alert);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px #0003;
+  padding: 12px;
+  pointer-events: auto;
+  font: 600 13px/1.4 var(--font-body);
+}
+body.dark-theme.game-active .liquidation-card { --debt-alert: #ffb8bf; }
+body.game-active .liquidation-summary { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+body.game-active .liquidation-summary h2 { font-size: 15px; margin: 0 0 3px; color:var(--debt-alert); }
+body.game-active .liquidation-card .debt-amount-val { color:var(--debt-alert); }
+body.game-active .liquidation-details-toggle {
+  background: var(--mt-raised);
+  color: var(--mt-ink);
+  border: 1px solid var(--mt-outline);
+  padding: 8px 12px;
+  min-height: 44px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+body.game-active #liquidation-details p { margin: 10px 0; color: var(--mt-ink); }
+body.game-active #liquidation-details small { display:block; margin-top:8px; color:var(--mt-muted); }
+body.game-active #btn-liquidate-bankruptcy {
+  width:100%;
+  min-height:44px;
+  border: 1px solid var(--debt-alert);
+  border-radius: 999px;
+  background:var(--mt-surface);
+  color:var(--debt-alert);
+}
+@media(max-width:720px) {
+  body.game-active .liquidation-overlay-container { bottom:max(76px, env(safe-area-inset-bottom)); left:12px; right:auto; }
+  body.game-active .liquidation-card { width:min(300px,calc(100vw - 24px)); max-height:35dvh; }
+}
+/* The responsive properties drawer takes priority over the floating notice. */
+body.game-active.game-sidebar-open .liquidation-overlay-container { z-index:2; }
+/* Landscape phones have enough width to expand the debt card without clipping its action. */
+@media (min-width: 721px) and (max-height: 500px) {
+  body.game-active .liquidation-card { max-height: min(320px, 62dvh, calc(100dvh - 24px)); }
+}
