@@ -48,6 +48,7 @@ export class DiceRollController {
     this.requestId = null;
     this.timeoutId = null;
     this.destroyed = false;
+    this.receivedRequestIds = new Set();
   }
 
   isBusy() {
@@ -89,6 +90,16 @@ export class DiceRollController {
     return true;
   }
 
+  rememberResult(requestId) {
+    if (!requestId) return true; // Bot events may have no request ID.
+    if (this.receivedRequestIds.has(requestId)) return false;
+    this.receivedRequestIds.add(requestId);
+    if (this.receivedRequestIds.size > 128) {
+      this.receivedRequestIds.delete(this.receivedRequestIds.values().next().value);
+    }
+    return true;
+  }
+
   receiveResult(requestId) {
     if (this.destroyed) {
       return false;
@@ -98,7 +109,9 @@ export class DiceRollController {
       return false;
     }
 
+    if (!this.rememberResult(requestId)) return false;
     this.clearTimeout();
+    this.requestId = requestId;
     this.transition(DICE_ROLL_STATES.RESULT_RECEIVED, { requestId });
     return true;
   }
@@ -108,6 +121,7 @@ export class DiceRollController {
       return false;
     }
 
+    if (!this.rememberResult(requestId)) return false;
     this.clearTimeout();
     this.requestId = requestId;
     this.transition(DICE_ROLL_STATES.RESULT_RECEIVED, { requestId, remote: true });
@@ -115,6 +129,7 @@ export class DiceRollController {
   }
 
   reject({ requestId, message } = {}) {
+    if (requestId && this.receivedRequestIds.has(requestId)) return false;
     if (this.requestId && requestId && requestId !== this.requestId) {
       return false;
     }
@@ -133,6 +148,7 @@ export class DiceRollController {
   }
 
   complete(detail = {}) {
+    if (detail.requestId && this.requestId !== detail.requestId) return false;
     this.clearTimeout();
     this.transition(DICE_ROLL_STATES.TURN_COMPLETE, detail);
     this.requestId = null;

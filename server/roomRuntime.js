@@ -15,11 +15,15 @@ function decode(value) {
 // on the winning snapshot without leaking a speculative dice roll to clients.
 const commit = `
   if (redis.call('hget', KEYS[1], 'version') or '') ~= ARGV[1] then return 0 end
+  redis.call('zremrangebyscore', KEYS[4], '-inf', ARGV[8])
+  if ARGV[1] == '' and ARGV[3] ~= '' and redis.call('zcard', KEYS[4]) >= tonumber(ARGV[9]) then return 2 end
   if ARGV[3] == '' then
     redis.call('del', KEYS[1])
+    redis.call('zrem', KEYS[4], KEYS[1])
   else
     redis.call('hset', KEYS[1], 'version', ARGV[2], 'room', ARGV[3])
     redis.call('expire', KEYS[1], ARGV[4])
+    redis.call('zadd', KEYS[4], tonumber(ARGV[8]) + tonumber(ARGV[4]) * 1000, KEYS[1])
   end
   if ARGV[5] == '1' then
     redis.call('zadd', KEYS[2], ARGV[6], KEYS[1])
@@ -34,6 +38,12 @@ function installRoomRuntime(io, apply) {
   const prefix = (process.env.ROOM_NAMESPACE || 'monotrade:v1') + ':';
   const directory = prefix + 'public';
   const channel = prefix + 'events';
+  const registry = prefix + 'room-capacity';
+  const maxRooms = 500;
+  const maxListedRooms = 100;
+  const maxConnections = 500;
+  let globalBudget = { tokens: 500, updated: Date.now() };
+  const roomBudgets = new Map();
   const local = new Map();
   const timers = new Map();
   const url = process.env.REDIS_URL;
@@ -48,10 +58,11 @@ function installRoomRuntime(io, apply) {
     for (const socket of io.sockets.sockets.values()) socket.conn.close();
   });
 
-  function deliver({ code, clients, events, deadline }) {
+  function deliver({ code, clients, events, deadline, transient }) {
     for (const [ids, event, payload] of events) {
       for (const id of ids) io.sockets.sockets.get(id)?.emit(event, payload);
     }
+    if (transient) return;
     clearTimeout(timers.get(code));
     timers.delete(code);
     if (!redis && local.has(code) && !clients.some(id => io.sockets.sockets.has(id))) {
@@ -76,9 +87,9 @@ function installRoomRuntime(io, apply) {
   }
 
   async function list() {
-    if (!redis) return local;
+    if (!redis) return new Map([...local].filter(([,room]) => room.visibility === 'public' && !room.gameStarted).slice(0, maxListedRooms));
     await redis.zremrangebyscore(directory, '-inf', Date.now() - 86400000);
-    const keys = await redis.zrange(directory, 0, -1);
+    const keys = await redis.zrange(directory, 0, maxListedRooms - 1);
     const rooms = new Map();
     if (keys.length) {
       const pipeline = redis.pipeline();
@@ -127,6 +138,13 @@ function installRoomRuntime(io, apply) {
       }
       const before = await read(code);
       if (event === 'create-room' && before) continue;
+      if (!redis && event === 'create-room' && local.size >= maxRooms) {
+        return raw?.emit('error', { message: 'Room capacity reached. Try again later.' });
+      }
+      if (before && event !== 'deadline' && event !== 'disconnect' && [...before.deadlines.values()].some(due => due <= Date.now())) {
+        await run(null, 'deadline', { code });
+        continue;
+      }
       if (action === 'quick-play' && event === 'join-room' &&
           (!before || before.visibility !== 'public' || before.gameStarted || before.players.length >= before.settings.maxPlayers)) continue;
       if (current && !before?.players.some(p => p.socketId === id)) {
@@ -134,15 +152,33 @@ function installRoomRuntime(io, apply) {
         if (event !== 'disconnect') raw.emit('room-error', { message: 'This seat is no longer active here.' });
         return;
       }
+      if (event === 'join-room' && !current) {
+        const existing = before?.players.find(player => player.id === input.playerId);
+        if (existing?.connected && existing.socketId !== id && io.sockets.sockets.has(existing.socketId)) {
+          return raw.emit('room-error', { message: 'Reconnect denied: this seat is still connected.' });
+        }
+      }
       const version = before?.version || '';
       const rooms = new Map();
       if (before) rooms.set(code, redis ? before : decode(serialize(before).toString('base64')));
       const events = [];
-      const clients = () => rooms.get(code)?.players.map(p => p.socketId) || [];
+      const clients = () => rooms.get(code)?.players.filter(p => p.connected !== false).map(p => p.socketId) || [];
+      const sanitizePlayer = player => {
+        if (!player || typeof player !== 'object') return player;
+        const { socketId, reconnectToken, ...publicPlayer } = player;
+        return publicPlayer;
+      };
+      const sanitize = payload => {
+        if (!payload || typeof payload !== 'object') return payload;
+        const safe = { ...payload };
+        if (safe.player) safe.player = sanitizePlayer(safe.player);
+        if (Array.isArray(safe.players)) safe.players = safe.players.map(sanitizePlayer);
+        return safe;
+      };
       const to = (target, except) => ({
         emit(name, payload) {
           const ids = target === code ? clients().filter(i => i !== except) : [target];
-          events.push([ids, name, payload]);
+          events.push([ids, name, sanitize(payload)]);
         }
       });
       if (event === 'deadline') {
@@ -158,6 +194,20 @@ function installRoomRuntime(io, apply) {
         for (const [,name,payload] of events) raw?.emit(name, payload);
         return;
       }
+      if (event === 'get-game-state') {
+        for (const [,name,payload] of events) raw?.emit(name,payload);
+        return;
+      }
+      if (event === 'send-chat') {
+        if (redis) {
+          const published = await redis.eval("if (redis.call('hget', KEYS[1], 'version') or '') ~= ARGV[1] then return 0 end redis.call('publish', KEYS[2], ARGV[2]) return 1", 2, prefix + code, channel, version, JSON.stringify({ code, clients: clients(), events, deadline: null, transient: true }));
+          if (!published) continue;
+        } else {
+          if (local.get(code)?.version !== before?.version) continue;
+          deliver({ code, clients: clients(), events, deadline: null, transient: true });
+        }
+        return;
+      }
       if (room?.engine?.gameOver) room.deadlines.clear();
       const deadline = room?.deadlines.size ? Math.min(...room.deadlines.values()) : null;
       const packet = { code, clients: clients(), events, deadline };
@@ -166,9 +216,10 @@ function installRoomRuntime(io, apply) {
         room.createdAt ??= Date.now();
       }
       if (redis) {
-        const saved = await redis.eval(commit, 3, prefix + code, directory, channel, version,
+        const saved = await redis.eval(commit, 4, prefix + code, directory, channel, registry, version,
           room?.version || '', room ? serialize(room).toString('base64') : '', room?.gameStarted ? 604800 : 86400,
-          room?.visibility === 'public' && !room.gameStarted ? 1 : 0, room?.createdAt || 0, JSON.stringify(packet));
+          room?.visibility === 'public' && !room.gameStarted ? 1 : 0, room?.createdAt || 0, JSON.stringify(packet), Date.now(), maxRooms);
+        if (saved === 2) return raw?.emit('error', { message: 'Room capacity reached. Try again later.' });
         if (!saved) continue;
       } else {
         if (local.get(code)?.version !== before?.version) continue;
@@ -187,8 +238,49 @@ function installRoomRuntime(io, apply) {
     'unmortgage-property', 'propose-trade', 'respond-trade', 'auction-bid', 'send-chat'
   ]);
 
+  const actions = new Set([...requiresObject, 'list-public-rooms', 'start-game', 'roll-dice', 'buy-property',
+    'decline-property', 'pass-auction', 'end-turn', 'pay-jail-fee', 'use-jail-card', 'disconnect',
+    'get-game-state', 'auction-pass', 'declare-bankruptcy']);
+  const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id) && !(id in Object.prototype) && id !== 'everyone';
+  const charge = (bucket, rate, max, cost = 1) => {
+    const now = Date.now();
+    bucket.tokens = Math.min(max, bucket.tokens + Math.max(0, now - bucket.updated) * rate / 1000);
+    bucket.updated = now;
+    if (bucket.tokens < cost) return false;
+    bucket.tokens -= cost;
+    return true;
+  };
   io.on('connection', socket => {
+    if (io.sockets.sockets.size > maxConnections) { socket.disconnect(true); return; }
+    const budget = { tokens: 24, updated: Date.now() };
+    const joinBudget = { tokens: 8, updated: Date.now() };
+    const chatBudget = { tokens: 6, updated: Date.now() };
+    let violations = 0;
+    let queued = 0;
     socket.use(([event, data], next) => {
+      if (!actions.has(event) || event === 'disconnect') return;
+      const cost = event === 'list-public-rooms' ? 3 : 1;
+      let roomBudget = null;
+      const roomCode = socket.data.roomCode;
+      if (roomCode) {
+        if (!roomBudgets.has(roomCode)) {
+          if (roomBudgets.size >= maxRooms * 2) {
+            for (const [code, bucket] of roomBudgets) if (Date.now() - bucket.updated > 60000) roomBudgets.delete(code);
+          }
+          if (roomBudgets.size >= maxRooms * 2) roomBudgets.delete(roomBudgets.keys().next().value);
+          roomBudgets.set(roomCode, { tokens: 50, updated: Date.now() });
+        }
+        roomBudget = roomBudgets.get(roomCode);
+      }
+      const joins = ['create-room','join-room','quick-play'].includes(event);
+      if (queued >= 16 || !charge(budget,8,24,cost) || !charge(globalBudget,300,500,cost)
+          || (roomBudget && !charge(roomBudget,25,50,cost)) || (joins && !charge(joinBudget,1,8))
+          || (event === 'send-chat' && !charge(chatBudget,1,6))) {
+        if (++violations <= 2) socket.emit('error', { message: 'Too many requests. Try again shortly.' });
+        if (violations >= 12) socket.disconnect(true);
+        return;
+      }
+      violations = Math.max(0, violations - 1);
       if (requiresObject.has(event) || (data !== undefined && ['start-game', 'roll-dice'].includes(event))) {
         if (!data || typeof data !== 'object' || Array.isArray(data)
             || (data.settings !== undefined && (!data.settings || typeof data.settings !== 'object' || Array.isArray(data.settings)))) {
@@ -199,22 +291,26 @@ function installRoomRuntime(io, apply) {
         const name = data.username || data.playerName || 'Player';
         if (typeof name !== 'string' || /[<>]/.test(name)
             || (data.playerId !== undefined && (typeof data.playerId !== 'string'
-              || !/^[a-zA-Z0-9_-]{1,128}$/.test(data.playerId) || data.playerId in Object.prototype))) {
+              || !validId(data.playerId)))) {
           return socket.emit('error', { message: 'Invalid player name or ID.' });
         }
       }
+      if (event === 'roll-dice' && data?.requestId !== undefined && !validId(data.requestId)) return socket.emit('error', { message: 'Invalid roll request.' });
+      if (event === 'join-room' && data.reconnectToken !== undefined && data.reconnectToken !== null && (typeof data.reconnectToken !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(data.reconnectToken))) return socket.emit('room-error', { message: 'Invalid session token.' });
+      if (event === 'send-chat' && (typeof data.message !== 'string' || (data.targetPlayerId !== undefined && data.targetPlayerId !== null && data.targetPlayerId !== 'everyone' && !validId(data.targetPlayerId)))) return socket.emit('error', { message: 'Invalid chat request.' });
+      if (['build-house','sell-house','mortgage-property','unmortgage-property'].includes(event) && (!Number.isSafeInteger(data.position) || data.position < 0 || data.position >= 40)) return socket.emit('error', { message: 'Invalid property.' });
       next();
     });
     let queue = Promise.resolve();
     const enqueue = (event, data) => {
+      if (event !== 'disconnect' && !socket.connected && socket.connected !== undefined) return;
+      queued++;
       queue = queue.then(() => run(socket, event, data)).catch(error => {
         console.error('Room command failed', event, error.name, error.message.slice(0,100));
         socket.emit('error', { message: 'Room temporarily unavailable. Please retry.' });
-      });
+      }).finally(() => { queued--; });
     };
-    for (const event of [...requiresObject, 'list-public-rooms', 'start-game', 'roll-dice', 'buy-property',
-      'decline-property', 'pass-auction', 'end-turn', 'pay-jail-fee', 'use-jail-card', 'disconnect',
-      'get-game-state', 'auction-pass', 'declare-bankruptcy']) {
+    for (const event of actions) {
       socket.on(event, data => enqueue(event, data));
     }
   });

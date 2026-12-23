@@ -33,19 +33,19 @@ function injectStyles() {
       --active: #d2f7e9; --line: #d6e4df; --warning: #a42d37;
       position: fixed; width: min(364px, calc(100vw - 24px));
       max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
-      background: var(--paper); color: var(--ink); border-radius: 20px;
+      background: var(--paper); color: var(--ink); border-radius: 28px;
       box-shadow: 0 16px 56px #001e2352; border: 1px solid var(--line);
       font: 500 15px/1.35 var(--font-heading); font-variant-numeric: tabular-nums;
       text-align: left; outline: none;
     }
     body.dark-theme .prop-card {
-      --paper: #103936; --ink: #f1fcf9; --muted: #b8d5d0; --wash: #204a46;
-      --active: #176550; --line: #37605d; --warning: #ffbdbc;
+      --paper: #1c1c1e; --ink: #f7f7f9; --muted: #c7c7cc; --wash: #2c2c2e;
+      --active: #195642; --line: #424245; --warning: #ffbdbc;
     }
     .prop-card-header {
       display: flex; align-items: center; gap: 14px; padding: 15px 18px;
       background: linear-gradient(115deg, color-mix(in srgb, var(--group-color) 22%, var(--paper)), var(--paper));
-      border-bottom: 1px dashed var(--line);
+      border-bottom: 1px solid var(--line);
     }
     .prop-card-header svg {
       flex: none; width: 76px; height: 76px;
@@ -328,6 +328,12 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
   overlay.showModal();
 
   const placeCard = () => {
+    if (window.innerWidth < 520) {
+      card.style.left = Math.max(12, (window.innerWidth - card.offsetWidth) / 2) + 'px';
+      card.style.top = Math.max(12, window.innerHeight - card.offsetHeight - 12) + 'px';
+      card.setAttribute('data-placement', 'bottom-sheet');
+      return;
+    }
     const anchorRect = options.anchorEl?.getBoundingClientRect?.();
     const rect = card.getBoundingClientRect();
     if (!anchorRect || isBuyDecision) {

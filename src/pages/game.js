@@ -5,15 +5,17 @@
 
 import { clearReconnectToken, getReconnectToken, saveReconnectToken, state as globalState, createThemeSwitch } from '../main.js';
 import { transport } from '../network/transport.js';
-import { createBoard, updateBoard, animateTokenMove, destroyBoard } from '../components/board.js';
+import { createBoard, updateBoard, animateTokenMove, cancelTokenMovement, destroyBoard } from '../components/board.js';
 import {
   createDice,
+  cancelDiceAnimation,
   rollDice,
   setDiceStatus,
   setRollButtonState,
   setRollCallback,
   showDiceResult,
 } from '../components/dice.js';
+import { getRollMovement } from '../utils/boardPositionMap.js';
 import { DiceRollController, DICE_ROLL_STATES } from '../controllers/diceRollController.js';
 import { createPlayerPanel, updatePlayerPanel } from '../components/playerPanel.js';
 import { addEvent, clearEvents } from '../components/eventLog.js';
@@ -26,7 +28,7 @@ import { closeCardDrawModal, showCardDrawModal } from '../components/cardModal.j
 import { getBrandLockup } from '../utils/brand.js';
 import {
   GROUP_COLORS,
-  getShortTileName,
+  getShortTileName, getPortfolioGroup, getPortfolioGroupLabel, sortPortfolioPositions,
   getPropertyActionState
 } from '../utils/gameRulesView.js';
 import {
@@ -95,6 +97,7 @@ let activeKeyDownHandler = null;
 let panelMediaController;
 let diceRollController = null;
 let gameRenderGeneration = 0;
+let activeRollPresentation = null;
 
 /* ── Style Injection ──────────────────────────────────────────────────────── */
 function injectStyles() {
@@ -204,6 +207,7 @@ function showToast(text, duration = 3000) {
 
   const toast = document.createElement('div');
   toast.className = 'game-toast';
+  toast.setAttribute('role', 'status');
   toast.textContent = text;
   document.body.appendChild(toast);
 
@@ -258,11 +262,21 @@ function updatePortfolio(state) {
   countEl.textContent = myProps.length;
   listContainer.replaceChildren();
 
-  const sortedProps = myProps.toSorted((a, b) => a - b);
+  const sortedProps = sortPortfolioPositions(myProps, state.board);
+  let previousGroup;
   sortedProps.forEach(pos => {
     const tile = state.board[pos];
     if (!tile) return;
 
+    const group = getPortfolioGroup(tile);
+    if (group !== previousGroup) {
+      const heading = document.createElement('div');
+      heading.className = 'portfolio-group-heading';
+      heading.textContent = getPortfolioGroupLabel(group);
+      heading.style.setProperty('--group-color', GROUP_COLORS[group] || '#94a3b8');
+      listContainer.append(heading);
+      previousGroup = group;
+    }
     const actionState = getPropertyActionState(state, myPlayer, tile);
     const isMortgaged = actionState.mortgaged;
     const houses = actionState.houses;
@@ -457,16 +471,16 @@ function updateActions() {
   }
 
   if (els.voteKickBtn) {
-    const opponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot);
-    const canVoteKick = opponents.length > 0;
+    const opponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot && p.isConnected !== false);
+    const canVoteKick = opponents.length >= 2;
     els.voteKickBtn.classList.toggle('hidden', !canVoteKick);
     els.voteKickBtn.disabled = !canVoteKick;
-    els.voteKickBtn.title = canVoteKick ? 'Start a vote kick' : 'Vote kick needs another active player';
+    els.voteKickBtn.title = canVoteKick ? 'Start a vote kick' : 'Vote kick requires at least three connected players';
   }
 
   if (els.hostControlsBtn) {
     const amHost = !!globalState.currentPlayer?.isHost || !!getMyPlayer()?.isHost;
-    const hasOpponents = gameState.players.some(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot);
+    const hasOpponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot && p.isConnected !== false).length >= 2;
     els.hostControlsBtn.classList.toggle('hidden', !(amHost && hasOpponents));
   }
 
@@ -505,6 +519,12 @@ function updateTurnIndicator() {
 // A newer snapshot can arrive while the dice or pawn are still moving.
 let latestSnapshot;
 let clockOffset;
+function cancelRollPresentation() {
+  activeRollPresentation = null;
+  cancelTokenMovement();
+  cancelDiceAnimation();
+}
+
 function rememberSnapshot(snapshot) {
   latestSnapshot = snapshot;
   clockOffset = snapshot?.serverTime ? Date.now() - snapshot.serverTime : 0;
@@ -512,7 +532,14 @@ function rememberSnapshot(snapshot) {
 
 function updateLocalState(serverState, { deferBoard = false, deferOverlays = false } = {}) {
   if (!serverState) return;
-  if (serverState !== latestSnapshot) rememberSnapshot(serverState);
+  if (serverState !== latestSnapshot) {
+    // A newer authoritative snapshot supersedes any outstanding visual roll.
+    if (activeRollPresentation) {
+      cancelRollPresentation();
+      diceRollController?.reset({ superseded: true });
+    }
+    rememberSnapshot(serverState);
+  }
 
   gameState.board = serverState.board || gameState.board;
   gameState.settings = serverState.settings || gameState.settings;
@@ -629,9 +656,9 @@ function openGameDialog(dialog, titleId) {
 }
 
 function showVoteKickModal() {
-  const opponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot);
-  if (opponents.length === 0) {
-    showToast('Vote kick needs another active player');
+  const opponents = gameState.players.filter(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot && p.isConnected !== false);
+  if (opponents.length < 2) {
+    showToast('Vote kick requires at least three active human players.');
     return;
   }
 
@@ -715,7 +742,7 @@ function showHelpModal() {
       <div class="info-modal-body" style="max-height: 320px; overflow-y: auto;">
         <div class="info-section">
           <h3>The Objective</h3>
-          <p>Buy properties, collect rent, and trade with other players to build your monopoly. Force your opponents into bankruptcy to win the game!</p>
+          <p>Buy properties, collect rent, and trade with other players to build your property empire. Force your opponents into bankruptcy to win the game!</p>
         </div>
         <div class="info-section">
           <h3>Turn Phases</h3>
@@ -741,6 +768,8 @@ function showHelpModal() {
    ══════════════════════════════════════════════════════════════════════════ */
 
 export function render(container, roomCode) {
+  cancelRollPresentation();
+  latestSnapshot = undefined;
   gameRenderGeneration += 1;
   diceRollController?.destroy();
   diceRollController = null;
@@ -792,7 +821,7 @@ export function render(container, roomCode) {
 
   // Global Keyboard Shortcuts
   activeKeyDownHandler = (e) => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open], .trade-overlay, .auction-overlay, .card-modal-overlay, .prop-card')) return;
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]:not(.trade-inbox), .auction-overlay, .prop-card')) return;
     if (e.key === 'Escape' && document.body.classList.contains('game-sidebar-open')) {
       closePanel();
       return;
@@ -1167,6 +1196,7 @@ function wireSocketEvents() {
     closeCardDrawModal();
     // Invalidate any in-flight roll before rejoining with a fresh snapshot.
     gameRenderGeneration += 1;
+    cancelRollPresentation();
     closeTradeModal();
     closeAuction();
     hidePropertyCard();
@@ -1252,15 +1282,21 @@ function wireSocketEvents() {
   transport.on('dice-rolled', async (data) => {
     const listenerGeneration = gameRenderGeneration;
     const { playerId, requestId, dice, result } = data;
-    const player = getPlayer(playerId);
 
     const accepted = playerId === gameState.myPlayerId
       ? diceRollController?.receiveResult(requestId)
       : diceRollController?.beginRemoteResult(requestId);
-    if (accepted === false) {
-      updateLocalState(data.gameState);
-      return;
-    }
+    // Ignore duplicate or mismatched result IDs; never reapply their stale snapshots.
+    if (accepted === false) return;
+    const superseded = activeRollPresentation !== null;
+    cancelRollPresentation();
+    if (superseded && latestSnapshot) updateLocalState(latestSnapshot);
+    const player = getPlayer(playerId);
+    const presentation = {};
+    activeRollPresentation = presentation;
+    const isCurrent = () => activeRollPresentation === presentation
+      && listenerGeneration === gameRenderGeneration
+      && latestSnapshot === data.gameState;
 
     addEvent(
       `${player?.name || 'Player'} rolled ${dice[0]} and ${dice[1]} (${dice[0] + dice[1]})${dice[0] === dice[1] ? ', doubles' : ''}.`,
@@ -1268,20 +1304,18 @@ function wireSocketEvents() {
     );
 
     const oldPosition = player?.position ?? 0;
-    const rollTotal = dice[0] + dice[1];
-    const expectedPosition = (oldPosition + rollTotal) % 40;
     const finalPlayers = Array.isArray(data.gameState?.players)
       ? data.gameState.players
       : Object.values(data.gameState?.players || {});
     const finalPlayerState = finalPlayers.find(candidate => candidate.id === playerId);
-    const animationState = structuredClone(gameState);
+    const movement = getRollMovement(oldPosition, dice, finalPlayerState?.position ?? result?.position ?? oldPosition, result?.events);
     rememberSnapshot(data.gameState);
 
     try {
       diceRollController?.transition(DICE_ROLL_STATES.ROLLING, { playerId, requestId });
       SoundManager.playDiceRoll();
       await withTimeout(rollDice(dice[0], dice[1]), 1200);
-      if (listenerGeneration !== gameRenderGeneration || latestSnapshot !== data.gameState) return;
+      if (!isCurrent()) return;
 
       updateLocalState(data.gameState, { deferBoard: true, deferOverlays: true });
 
@@ -1289,19 +1323,18 @@ function wireSocketEvents() {
         diceRollController?.transition(DICE_ROLL_STATES.CAMERA_FOCUS, { position: result.position });
         diceRollController?.transition(DICE_ROLL_STATES.PLAYER_MOVING, { playerId });
 
-        const teleported = result.position !== expectedPosition && result.position !== oldPosition;
         await withTimeout(
           animateTokenMove(
             playerId,
             oldPosition,
-            teleported ? expectedPosition : result.position,
-            animationState,
-            teleported ? result.position : undefined,
+            movement.toPosition,
+            null,
+            movement.teleportPosition,
             finalPlayerState?.inJail,
           ),
           5000,
         );
-        if (listenerGeneration !== gameRenderGeneration || latestSnapshot !== data.gameState) return;
+        if (!isCurrent()) return;
       }
 
       diceRollController?.transition(DICE_ROLL_STATES.RESOLVING_TILE, { playerId });
@@ -1324,12 +1357,13 @@ function wireSocketEvents() {
         showCardDrawModal(cardDrawEvent.cardType, cardDrawEvent.card);
       }
     } catch (error) {
-      if (listenerGeneration !== gameRenderGeneration || latestSnapshot !== data.gameState) return;
+      if (!isCurrent()) return;
       console.error('[game] Roll presentation failed:', error);
       updateLocalState(data.gameState);
       setDiceStatus('The result was applied, but its animation could not finish.');
     } finally {
-      if (listenerGeneration === gameRenderGeneration) {
+      if (isCurrent()) {
+        activeRollPresentation = null;
         diceRollController?.complete({ playerId, requestId });
         updateActions();
       }
@@ -1425,7 +1459,7 @@ function wireSocketEvents() {
   transport.on('trade-proposed', (data) => {
     const { trade } = data;
     const sender = getPlayer(trade.fromId);
-    showTradeProposal(trade, sender, gameState);
+    showTradeProposal({ ...trade, endsAt: trade.endsAt ? trade.endsAt + (Number.isFinite(data.serverTime ?? data.gameState?.serverTime) ? Date.now() - (data.serverTime ?? data.gameState.serverTime) : 0) : undefined }, sender, gameState);
     addEvent(`🤝 Incoming trade proposal from ${sender?.name || 'Player'}`, 'info');
     SoundManager.playCardDraw();
   });
@@ -1433,13 +1467,13 @@ function wireSocketEvents() {
   transport.on('trade-sent', (data) => {
     const { trade } = data;
     const targetPlayer = getPlayer(trade.toId);
-    showPendingTradeProposal(trade, targetPlayer, gameState);
+    showPendingTradeProposal({ ...trade, endsAt: trade.endsAt ? trade.endsAt + (Number.isFinite(data.serverTime ?? data.gameState?.serverTime) ? Date.now() - (data.serverTime ?? data.gameState.serverTime) : 0) : undefined }, targetPlayer, gameState);
   });
 
   transport.on('trade-resolved', (data) => {
     closeTradeModal(data.tradeId);
     const { accepted } = data;
-    addEvent(accepted ? '✅ Trade accepted and completed!' : '❌ Trade offer declined.', 'system');
+    addEvent(accepted ? 'Trade accepted and completed!' : 'Trade offer declined.', 'system');
     if (accepted) {
       SoundManager.playPurchase();
       showToast('Trade completed!');
@@ -1633,6 +1667,7 @@ export function destroyGame() {
   panelMediaController?.abort();
   document.querySelectorAll('dialog.game-dialog').forEach(dialog => dialog.close());
   gameRenderGeneration += 1;
+  cancelRollPresentation();
   document.documentElement.classList.remove('game-active-root');
   document.body.classList.remove('game-active');
   document.body.classList.remove('game-sidebar-open');

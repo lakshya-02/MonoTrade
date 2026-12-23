@@ -8,6 +8,15 @@ let resultEl = null;
 let availabilityEl = null;
 let statusEl = null;
 let styleInjected = false;
+let rollGeneration = 0;
+const activeDieAnimations = new Set();
+
+export function cancelDiceAnimation() {
+  rollGeneration += 1;
+  for (const animation of activeDieAnimations) animation.cancel();
+  activeDieAnimations.clear();
+}
+
 
 const DOT_MAP = {
   1: ['mc'],
@@ -211,6 +220,7 @@ function createSingleDie(label) {
 }
 
 export function createDice(container) {
+  cancelDiceAnimation();
   injectStyles();
 
   const area = document.createElement('div');
@@ -269,7 +279,7 @@ function renderResult(v1, v2) {
   }
 }
 
-function animateDie(element, value, delay, reverse = false) {
+function animateDie(element, value, delay, reverse = false, generation) {
   const finalTransform = toDiceTransform(value);
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (reduceMotion || typeof element.animate !== 'function') {
@@ -295,12 +305,16 @@ function animateDie(element, value, delay, reverse = false) {
     },
   );
 
+  activeDieAnimations.add(animation);
+  let timeout;
   return Promise.race([
     animation.finished.catch(() => undefined),
-    new Promise((resolve) => setTimeout(resolve, duration + delay + 100)),
+    new Promise((resolve) => { timeout = setTimeout(resolve, duration + delay + 100); }),
   ]).finally(() => {
+    clearTimeout(timeout);
+    activeDieAnimations.delete(animation);
     animation.cancel();
-    element.style.transform = finalTransform;
+    if (generation === rollGeneration) element.style.transform = finalTransform;
   });
 }
 
@@ -314,19 +328,22 @@ export async function rollDice(v1, v2) {
     isDoubles: first === second,
   };
 
+  cancelDiceAnimation();
+  const generation = rollGeneration;
   if (!die1El || !die2El) return result;
   if (resultEl) resultEl.textContent = '';
   if (statusEl) statusEl.textContent = 'Dice rolling.';
 
   await Promise.all([
-    animateDie(die1El, first, 0),
-    animateDie(die2El, second, 60, true),
+    animateDie(die1El, first, 0, false, generation),
+    animateDie(die2El, second, 60, true, generation),
   ]);
-  renderResult(first, second);
+  if (generation === rollGeneration) renderResult(first, second);
   return result;
 }
 
 export function showDiceResult(v1, v2) {
+  cancelDiceAnimation();
   if (!die1El || !die2El) return;
   die1El.style.transform = toDiceTransform(v1);
   die2El.style.transform = toDiceTransform(v2);

@@ -68,3 +68,20 @@ test('mortgage action is blocked while any building exists in the color group', 
   assert.equal(result.allowed, false);
   assert.equal(result.reason, 'Sell buildings first');
 });
+
+test('portfolio ordering groups color sets before transportation and utilities without mutating player ownership', async () => {
+  const { sortPortfolioPositions, getPortfolioGroup, getPortfolioGroupLabel } = await import('../src/utils/gameRulesView.js');
+  const board = [];
+  for (const tile of [
+    {position:1,type:'property',group:'brown'},
+    {position:5,type:'railroad',group:'railroad'},
+    {position:6,type:'property',group:'light-blue'},
+    {position:12,type:'utility',group:'utility'},
+    {position:15,type:'railroad',group:'railroad'},
+    {position:39,type:'property',group:'blue'}
+  ]) board[tile.position] = tile;
+  const owned = [12,39,5,6,1,15];
+  assert.deepEqual(sortPortfolioPositions(owned, board), [1,6,39,5,15,12]);
+  assert.deepEqual(owned, [12,39,5,6,1,15]);
+  assert.equal(getPortfolioGroupLabel(getPortfolioGroup(board[6])), 'Light blue');
+});

@@ -47,7 +47,7 @@ class GameEngine {
     this.winner = null;
     this.pendingAction = null;
     this.auction = null;
-    this.auctionDurationMs = (settings.auctionSeconds ?? 6) * 1000;
+    this.auctionDurationMs = ([6,10,15].includes(settings.auctionSeconds) ? settings.auctionSeconds : 6) * 1000;
     this.trades = new Map();
     this.tradeIdCounter = 0;
     this.actionLog = [];
@@ -432,6 +432,7 @@ class GameEngine {
     }
 
     const durationMs = this.auctionDurationMs;
+    const now = Date.now();
     this.auction = {
       position,
       property: space.name,
@@ -439,7 +440,8 @@ class GameEngine {
       currentBidder: null,
       mode: 'open',
       durationMs,
-      endsAt: Date.now() + durationMs,
+      endsAt: now + durationMs,
+      hardEndsAt: now + 15000,
       participants,
       currentTurnIndex: 0
     };
@@ -491,8 +493,9 @@ class GameEngine {
     if (this.auction.participants.every(p => p.passed || p.id === playerId)) {
       return this._resolveAuction();
     }
-    this.auction.endsAt = Date.now() + this.auction.durationMs;
-    this.addLog(`${player.name} bid $${bidAmount} on ${this.auction.property}. Auction timer reset to ${Math.round(this.auction.durationMs / 1000)}s.`, 'info');
+    this.auction.hardEndsAt ??= this.auction.endsAt;
+    this.auction.endsAt = Math.min(this.auction.hardEndsAt, Date.now() + this.auction.durationMs);
+    this.addLog(`${player.name} bid $${bidAmount} on ${this.auction.property}. Auction closes in ${Math.ceil((this.auction.endsAt - Date.now()) / 1000)}s.`, 'info');
 
     return {
       success: true,
@@ -878,8 +881,11 @@ class GameEngine {
       status: 'pending'
     };
 
+    for (const [id, old] of this.trades) {
+      if (this.trades.size < 100) break;
+      if (old.status !== 'pending') this.trades.delete(id);
+    }
     this.trades.set(tradeId, trade);
-    this.addLog(`${fromPlayer.name} proposed a trade to ${toPlayer.name}.`, 'info');
 
     return {
       success: true,
@@ -910,11 +916,6 @@ class GameEngine {
     if (accepted && trade.toId !== playerId) return { error: 'Only the recipient can accept a trade' };
     if (!accepted) {
       trade.status = 'rejected';
-      if (playerId === trade.fromId) {
-        this.addLog(`${fromPlayer.name} cancelled their proposed trade.`, 'system');
-      } else {
-        this.addLog(`${toPlayer.name} rejected the trade from ${fromPlayer.name}.`, 'system');
-      }
       return { success: true, result: 'rejected' };
     }
 

@@ -357,7 +357,7 @@ test.describe('Monotrade gameplay UI', () => {
     );
     expect(new Set(markerColors).size).toBe(2);
     expect(markerColors).toContain('#a981ff');
-    await expect(host.locator('#right-votekick-btn')).toBeVisible();
+    await expect(host.locator('#right-votekick-btn')).toBeHidden();
     await expect(guest.locator('.host-controls-btn')).toBeHidden();
 
     await host.screenshot({ path: path.join(evidenceDir, 'e2e-two-player-game.png') });
@@ -369,11 +369,35 @@ test.describe('Monotrade gameplay UI', () => {
       color: player.color,
     })));
     expect(refreshed).toEqual(identities.map(({ avatar, color }) => ({ avatar, color })));
+    // A recipient disappearing during a private draft must not broadcast that draft.
+    const guestId = await guest.evaluate(() => window.gameState.myPlayerId);
+    await host.locator('#chat-recipient').selectOption(guestId);
+    await host.locator('#chat-input').fill('private draft');
+    await host.evaluate(async id => {
+      const { updateChatRecipients } = await import('/src/components/chat.js');
+      const { players, myPlayerId } = window.gameState;
+      updateChatRecipients(players.map(p => p.id === id ? {...p, isConnected:false} : p), myPlayerId);
+    }, guestId);
+    await expect(host.locator('#chat-recipient')).toHaveValue('');
+    await host.locator('#chat-input').press('Enter');
+    await expect(host.locator('#chat-input')).toHaveValue('private draft');
+    await expect(guest.getByText('private draft', {exact:true})).toHaveCount(0);
+    await host.evaluate(async () => {
+      const { updateChatRecipients } = await import('/src/components/chat.js');
+      const {players,myPlayerId} = window.gameState;
+      updateChatRecipients(players,myPlayerId);
+    });
+    await host.locator('#chat-recipient').selectOption(guestId);
+    await host.locator('#chat-input').fill('');
     await host.locator('.topbar-trade-btn').click();
     await host.locator('.trade-player-card').click();
     await host.locator('#trade-offer-money').fill('25');
     await host.locator('#trade-send-btn').click();
     await expect(host.locator('#trade-pending-overlay')).toBeVisible();
+    await expect(guest.locator('.trade-inbox')).toBeVisible();
+    await expect(guest.locator('.trade-inbox:modal')).toHaveCount(0);
+    await expect(guest.locator('#trade-proposal-overlay .trade-inbox-toggle')).toHaveAttribute('aria-expanded', 'false');
+    await guest.locator('#trade-proposal-overlay .trade-inbox-toggle').click();
     await guest.locator('.trade-btn-accept').click();
     await expect(host.locator('.trade-overlay')).toHaveCount(0);
     await expect.poll(() => guest.evaluate(() => window.gameState.players.map(p => p.money))).toEqual([1475, 1525]);

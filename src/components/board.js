@@ -42,6 +42,16 @@ let tokensLayerEl = null;
 let playerTokens = {}; // playerId -> tokenElement
 let boardResizeObserver = null;
 let lastBoardState = null;
+let activeTokenMove = null;
+
+export function cancelTokenMovement() {
+  const movement = activeTokenMove;
+  activeTokenMove = null;
+  if (!movement) return;
+  movement.animation?.cancel();
+  movement.token.removeAttribute('data-moving-position');
+}
+
 
 // Only bundled artwork enters this parser. Names and prices use textContent.
 function artwork(markup) {
@@ -127,6 +137,7 @@ function buildTile(space, edge) {
  */
 export function createBoard(container, gameState, clickCallback) {
 
+  cancelTokenMovement();
   tileRefs = {};
   const spaces = resolveBoardSpaces(gameState);
 
@@ -245,6 +256,7 @@ export function createBoard(container, gameState, clickCallback) {
  */
 export function updateBoard(gameState) {
   if (!boardEl || !gameState) return;
+  cancelTokenMovement();
   lastBoardState = gameState;
 
   const players = gameState.players || [];
@@ -338,6 +350,8 @@ export function updateBoard(gameState) {
 
         const { x, y } = getMarkerOffset(idx, total, tileSize, pos);
         token.classList.toggle('in-jail', !!player.inJail);
+        // Snapshot rendering snaps; only authoritative roll events animate.
+        token.style.setProperty('transition', 'none', 'important');
         token.style.left = `${tile.offsetLeft + tile.offsetWidth / 2}px`;
         token.style.top = `${tile.offsetTop + tile.offsetHeight / 2}px`;
         token.style.setProperty('--token-dx', `${x}px`);
@@ -476,61 +490,72 @@ export function updateBoard(gameState) {
  * @param {boolean} [teleportInJail]
  * @returns {Promise<void>}
  */
-export function animateTokenMove(playerId, fromPos, toPos, gameState, teleportToPos, teleportInJail) {
+export async function animateTokenMove(playerId, fromPos, toPos, gameState, teleportToPos, teleportInJail) {
+  cancelTokenMovement();
   const token = playerTokens[playerId];
-  const player = gameState.players?.find((candidate) => candidate.id === playerId);
-  const steps = getMovementPath(fromPos, toPos);
+  if (!token) return;
+  const movement = { token, animation: null };
+  activeTokenMove = movement;
+  const isCurrent = () => activeTokenMove === movement && token.isConnected;
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const stepDuration = reducedMotion ? 0 : 86;
+  const steps = getMovementPath(fromPos, toPos);
+  const finalPosition = teleportToPos ?? toPos;
+  const stepDuration = Math.min(145, Math.max(85, 1420 / Math.max(1, steps.length)));
 
-  const moveTokenTo = (position) => {
+  const place = (position) => {
     const tile = tileRefs[position]?.el;
-    if (!tile || !token) return;
-    token.style.left = `${tile.offsetLeft + tile.offsetWidth * 0.5}px`;
-    token.style.top = `${tile.offsetTop + tile.offsetHeight * 0.5}px`;
+    if (!tile || !isCurrent()) return false;
+    token.style.left = `${tile.offsetLeft + tile.offsetWidth / 2}px`;
+    token.style.top = `${tile.offsetTop + tile.offsetHeight / 2}px`;
     token.style.setProperty('--token-dx', '0px');
     token.style.setProperty('--token-dy', '0px');
     token.setAttribute('data-moving-position', String(position));
+    return true;
   };
-
-  return new Promise((resolve) => {
-    let stepIndex = 0;
-
-    const finish = () => {
-      const finalPosition = teleportToPos !== undefined ? teleportToPos : toPos;
-      moveTokenTo(finalPosition);
-      if (player) {
-        player.position = finalPosition;
-        if (teleportInJail !== undefined) player.inJail = teleportInJail;
-      }
-      if (token) {
-        token.classList.add('landing');
-        setTimeout(() => token.classList.remove('landing'), reducedMotion ? 0 : 260);
-      }
-      resolve();
-    };
-
-    const advance = () => {
-      if (stepIndex >= steps.length) {
-        if (teleportToPos !== undefined && teleportToPos !== toPos && !reducedMotion) {
-          setTimeout(finish, 130);
-        } else {
-          finish();
-        }
-        return;
-      }
-
-      moveTokenTo(steps[stepIndex]);
-      stepIndex += 1;
-      if (stepDuration === 0) {
-        advance();
-      } else {
-        setTimeout(advance, stepDuration);
-      }
-    };
-
-    advance();
-  });
+  try {
+    if (reducedMotion || typeof token.animate !== 'function') {
+      place(finalPosition);
+      return;
+    }
+    // Animate the compositor-only translate property, keeping clustered marker transforms separate.
+    for (const position of steps) {
+      if (!isCurrent()) return;
+      const oldLeft = Number.parseFloat(token.style.left) + (Number.parseFloat(token.style.getPropertyValue('--token-dx')) || 0);
+      const oldTop = Number.parseFloat(token.style.top) + (Number.parseFloat(token.style.getPropertyValue('--token-dy')) || 0);
+      if (!place(position)) return;
+      const dx = oldLeft - Number.parseFloat(token.style.left);
+      const dy = oldTop - Number.parseFloat(token.style.top);
+      movement.animation = token.animate([
+        { translate: `${dx}px ${dy}px`, easing: 'cubic-bezier(.25,.9,.45,1)' },
+        { translate: `${dx * .42}px ${dy * .42 - 5}px`, offset: .58, easing: 'ease-in' },
+        { translate: '0px 0px' },
+      ], { duration: stepDuration });
+      await movement.animation.finished.catch(() => {});
+    }
+    if (!isCurrent()) return;
+    if (finalPosition !== toPos) {
+      // A card or jail rule is not an ordinary clockwise roll. Fade instead of crossing the board.
+      movement.animation = token.animate([{ opacity: 1 }, { opacity: 0.15 }], { duration: 100, fill: 'forwards' });
+      await movement.animation.finished.catch(() => {});
+      if (!isCurrent()) return;
+      movement.animation.cancel();
+      place(finalPosition);
+      movement.animation = token.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 100 });
+      await movement.animation.finished.catch(() => {});
+    }
+    if (isCurrent()) {
+      place(finalPosition);
+      if (teleportInJail !== undefined) token.classList.toggle('in-jail', teleportInJail);
+      token.classList.add('landing');
+      setTimeout(() => token.classList.remove('landing'), 260);
+    }
+  } finally {
+    if (activeTokenMove === movement) {
+      movement.animation?.cancel();
+      activeTokenMove = null;
+      token.removeAttribute('data-moving-position');
+    }
+  }
 }
 
 /**
@@ -550,6 +575,7 @@ export function getDiceSlot() {
 }
 
 export function destroyBoard() {
+  cancelTokenMovement();
   boardResizeObserver?.disconnect();
   boardResizeObserver = null;
   boardEl = null;

@@ -13,6 +13,32 @@ export const GROUP_COLORS = {
   utility: '#4aa3a3'
 };
 
+const PROPERTY_GROUPS = [
+  ['brown', 'Brown'], ['lightblue', 'Light blue'], ['pink', 'Pink'],
+  ['orange', 'Orange'], ['red', 'Red'], ['yellow', 'Yellow'],
+  ['green', 'Green'], ['blue', 'Dark blue'], ['railroad', 'Railroads'], ['utility', 'Utilities']
+];
+
+export function getPortfolioGroup(tile) {
+  if (!tile) return 'other';
+  if (tile.type === 'railroad' || tile.type === 'utility') return tile.type;
+  if (tile.group === 'light-blue') return 'lightblue';
+  if (tile.group === 'dark-blue' || tile.group === 'darkblue') return 'blue';
+  return PROPERTY_GROUPS.some(([id]) => id === tile.group) ? tile.group : 'other';
+}
+export function getPortfolioGroupLabel(group) {
+  return PROPERTY_GROUPS.find(([id]) => id === group)?.[1] || 'Other';
+}
+export function sortPortfolioPositions(positions, board) {
+  return [...positions].filter(pos => board[pos]).sort((a,b) => {
+    const rank = pos => {
+      const index = PROPERTY_GROUPS.findIndex(([id]) => id === getPortfolioGroup(board[pos]));
+      return index < 0 ? PROPERTY_GROUPS.length : index;
+    };
+    return rank(a) - rank(b) || a - b;
+  });
+}
+
 const SHORT_NAMES = {
   'GO': 'GO',
   'Community Chest': 'Chest',

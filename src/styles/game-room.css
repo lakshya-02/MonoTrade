@@ -2483,3 +2483,79 @@ body.dark-theme.game-active .game-layout .tool-btn.theme-switch { color: #ffcb63
 .room-details { background: transparent; color: #c1eadf; border: 0; cursor: pointer; font: 600 14px var(--font-heading); padding: 5px; }
 .room-details:hover { text-decoration: underline; }
 .info-modal-card input[type=range] { vertical-align: middle; accent-color: #40d8a3; }
+/* MonoTrade beta refinement. Shared semantic surfaces preserve legibility across themes. */
+body.game-active {
+  --mt-surface: #fdfbf5; --mt-raised: #f0eee7; --mt-ink: #22231e;
+  --mt-muted: #535850; --mt-outline: #d3d8cf; --mt-accent: #075e47;
+  --mt-on-accent: #fff; --mt-private: #86346b;
+}
+body.game-active.dark-theme {
+  --mt-surface: #1c1c1e; --mt-raised: #2c2c2e; --mt-ink: #f5f5f7;
+  --mt-muted: #c7c7cc; --mt-outline: #424245; --mt-accent: #b3e9d3;
+  --mt-on-accent: #10372b; --mt-private: #f1abd9;
+}
+body.game-active .game-page {
+  background: radial-gradient(#6662 .8px, transparent 1px) 0 0 / 5px 5px, linear-gradient(145deg,#edeae1,#e4ebe5);
+}
+body.game-active.dark-theme .game-page {
+  background: radial-gradient(#fff1 .65px,transparent .85px) 0 0 / 6px 6px, radial-gradient(ellipse at top,#212723,#080908 70%);
+}
+body.game-active .game-layout :is(.right-sidebar-controls,.sidebar-players,.sidebar-portfolio,.sidebar-tabbed-panel,.share-game-panel,.player-card),
+body.game-active.dark-theme .game-layout :is(.right-sidebar-controls,.sidebar-players,.sidebar-portfolio,.sidebar-tabbed-panel,.share-game-panel,.player-card) {
+  background: var(--mt-surface); color: var(--mt-ink); border: 1px solid var(--mt-outline);
+  border-radius: 20px; box-shadow: 0 4px 20px #00000012;
+}
+body.game-active .game-layout :is(.right-sidebar-controls,.sidebar-players,.sidebar-portfolio,.sidebar-tabbed-panel,.share-game-panel,.player-card):hover {
+  transform: none; box-shadow: 0 4px 20px #00000012;
+}
+body.game-active .game-layout :is(.share-game-title,.pc-name,.portfolio-item-name,.portfolio-header,.chat-msg-name,.chat-msg-text,.chat-recipient-label,.chat-empty,.portfolio-empty-state,.sidebar-tab-btn,.room-details) { color:var(--mt-ink); }
+body.game-active .game-layout :is(.pc-money,.portfolio-item-details,.chat-msg-time,.chat-msg-system .chat-msg-text,.chat-header-title,.chat-msg-text,.portfolio-group-heading) { color:var(--mt-muted); }
+body.game-active .game-layout :is(.chat-input-field,.chat-recipient-select,.share-game-url,.chat-recipient-row,.chat-input-row,.sidebar-tab-btn:not(.active),.game-command-btn,.tool-btn),
+body.game-active.dark-theme .game-layout :is(.chat-input-field,.chat-recipient-select,.share-game-url,.chat-recipient-row,.chat-input-row,.sidebar-tab-btn:not(.active),.game-command-btn,.tool-btn) {
+  background: var(--mt-raised); color:var(--mt-ink); border-color: var(--mt-outline); border-radius: 14px;
+}
+body.game-active .game-layout :is(.sidebar-tab-btn.active,.chat-send-btn,.share-game-copy) { background:var(--mt-accent); color:var(--mt-on-accent); border-color:transparent; border-radius: 20px; }
+body.game-active .game-layout :is(.chat-input-row,.chat-recipient-row) { background: transparent; border-radius:0; }
+body.game-active .chat-embedded { background:transparent; color:var(--mt-ink); }
+body.game-active .chat-recipient-select { color:var(--mt-ink); min-height:36px; }
+body.game-active .chat-recipient-select option { color:var(--mt-ink); background:var(--mt-surface); }
+body.game-active .chat-msg-private-indicator { color:var(--mt-private); }
+body.game-active .chat-msg-name, body.game-active .chat-msg-text { font-size: 13px; line-height:1.5; }
+body.game-active .chat-reactions { display:flex; gap:3px; overflow-x:auto; padding:4px 7px; flex-shrink:0; scrollbar-width:thin; }
+body.game-active .chat-reactions button { background:var(--mt-raised); color:var(--mt-ink); border:1px solid var(--mt-outline); border-radius:12px; min-width:36px; height:38px; font-size:19px; cursor:pointer; }
+body.game-active .chat-reactions button:active { transform:scale(.93); }
+body.game-active .portfolio-group-heading { display:flex; align-items:center; gap:7px; padding:8px 6px 3px; font-weight:700; font-size:12px; }
+body.game-active .portfolio-group-heading::before { content:''; width:9px; height:9px; border-radius:50%; background:var(--group-color); }
+body.game-active .portfolio-item { background:var(--mt-raised); color:var(--mt-ink); border:1px solid var(--mt-outline); border-radius:14px; }
+body.game-active .portfolio-item-name { font-size:13px; }
+body.game-active .portfolio-item-details { font-size:11px; }
+body.game-active .sidebar-tabbed-panel .chat-input-field { min-width:0; }
+body.game-active .game-toast { color:var(--mt-ink); background:var(--mt-raised); border:1px solid var(--mt-outline); border-radius:999px; }
+body.game-active .draw-front { background:var(--mt-surface); color:var(--mt-ink); border:1px solid var(--mt-outline); border-radius:28px; padding:0 18px 20px; }
+body.game-active .draw-front h2 { color:var(--mt-on-accent); background:var(--mt-accent); border-radius:22px; margin-top:12px; }
+body.game-active .card-dismiss-hint { background:var(--mt-accent); color:var(--mt-on-accent); border-radius:999px; }
+body.game-active :is(button,select,input):focus-visible { outline:2px solid var(--mt-accent); outline-offset:2px; }
+@media (max-width:720px) {
+  body.game-active.game-sidebar-open .game-layout .game-sidebar { background:var(--mt-surface)!important; border-radius:24px!important; }
+  body.game-active .chat-reactions button { min-width:44px; height:44px; }
+  body.game-active dialog.card-modal-overlay { margin:auto auto 12px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  body.game-active :is(.chat-msg,.chat-live-dot,.trade-overlay,.prop-card,.draw-card,.card-dismiss-hint) { animation:none !important; transition:none !important; }
+}
+body.dark-theme .lobby-page { background:#080908; }
+body.dark-theme .lobby-card { background:#1c1c1e; border:1px solid #424245; border-radius:28px; }
+.lobby-page .lobby-card { border-radius:28px; }
+/* Theme-specific foregrounds for labels that previously stayed white in light mode. */
+body.game-active .game-brand-lockup .brand-wordmark span { color:var(--mt-ink); }
+body.light-theme.game-active .game-brand-lockup .brand-wordmark strong { color:#826019; }
+body.game-active .timer-text { color:var(--mt-ink); }
+body.light-theme.game-active .timer-fg { stroke:#167959; }
+body.light-theme.game-active .timer-fg.warning { stroke:#9b650b; }
+body.light-theme.game-active .timer-fg.critical { stroke:#c62a37; }
+body.light-theme.game-active .chat-input-field::placeholder { color:#676d64; opacity:1; }
+body.game-active .pc-prop-label { color:var(--mt-muted); }
+body.game-active .game-layout .portfolio-count { color:var(--mt-accent)!important; }
+body.game-active.dark-theme .game-page {
+  background: url('/dither.svg') 0 0 / 8px 8px repeat, radial-gradient(ellipse at top,#212723,#080908 70%);
+}

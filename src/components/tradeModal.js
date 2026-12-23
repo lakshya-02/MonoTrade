@@ -1,4 +1,4 @@
-import { GROUP_COLORS, getColorGroupPositions, getOwnedHouses } from '../utils/gameRulesView.js';
+import { GROUP_COLORS, getColorGroupPositions, getOwnedHouses, sortPortfolioPositions } from '../utils/gameRulesView.js';
 import { getSocket } from '../main.js';
 import { getPlayerAvatar, getPlayerColor, getTokenSvg } from '../utils/playerIdentity.js';
 
@@ -27,7 +27,7 @@ export function syncTradeModal(state) {
 export function closeTradeModal(tradeId) {
   if (!overlay || (tradeId !== undefined && overlay.dataset.tradeId !== String(tradeId))) return;
   clearInterval(countdownTimer);
-  overlay.close();
+  if (overlay.open) overlay.close();
   overlay.remove();
   overlay = null;
 }
@@ -36,7 +36,7 @@ function dialog(id, title, trade) {
   closeTradeModal();
   overlay = document.createElement('dialog');
   overlay.id = id;
-  overlay.className = 'trade-overlay';
+  overlay.className = trade ? 'trade-overlay trade-inbox' : 'trade-overlay';
   overlay.setAttribute('aria-label', title);
   overlay.innerHTML = `
     <style>
@@ -48,9 +48,22 @@ function dialog(id, title, trade) {
         font:500 15px/1.35 var(--font-heading); font-variant-numeric:tabular-nums;
       }
       body.dark-theme .trade-overlay {
-        --paper:#103936; --ink:#f1fcf9; --wash:#204a46; --muted:#b8d5d0; --line:#37605d;
+        --paper:#1c1c1e; --ink:#f7f7f9; --wash:#2c2c2e; --muted:#c7c7cc; --line:#424245;
       }
       .trade-overlay::backdrop { background:#031e2477 }
+      .trade-overlay.trade-inbox { position:fixed; inset:auto 12px 12px auto; margin:0;
+        width:min(328px, calc(100vw - 24px)); max-height: min(72dvh, 580px); z-index:1200;
+        border-radius:24px; box-shadow:0 8px 28px #0003; }
+      .trade-inbox .trade-card { padding:12px; }
+      .trade-inbox .trade-config { grid-template-columns:1fr; }
+      .trade-inbox .trade-card h2 { font-size:16px; flex:1; }
+      .trade-inbox .trade-prop-list { max-height:12dvh; }
+      .trade-inbox .trade-side { padding:9px; }
+      .trade-inbox .trade-body[hidden] { display:none; }
+      .trade-inbox .trade-inbox-toggle { flex:none; min-height:44px; }
+      @media(max-width:720px) {
+        .trade-overlay.trade-inbox { inset:auto 8px max(62px,env(safe-area-inset-bottom)) auto; width:min(320px,calc(100vw - 16px)); max-height:55dvh; }
+      }
       .trade-card { padding:18px; overflow-wrap:anywhere }
       .trade-card header,.trade-actions,.trade-player-card,.trade-prop-item,.trade-summary {
         display:flex; align-items:center; gap:8px; justify-content:space-between;
@@ -109,7 +122,7 @@ function dialog(id, title, trade) {
 }
 
 export function showTradeModal(currentPlayer, players, gameState) {
-  if (!canTrade(gameState)) return;
+  if (!canTrade(gameState) || overlay?.dataset.tradeId !== undefined) return;
   const body = dialog('trade-modal-overlay', 'Propose a trade');
   renderStep1(body, players, currentPlayer, gameState);
   overlay.showModal();
@@ -183,7 +196,7 @@ function tradeSide(container, player, kind, state, proposal) {
   const list = document.createElement('div');
   list.className = 'trade-prop-list';
   list.id = `trade-${kind}-props`;
-  for (const pos of (proposal || player).properties) {
+  for (const pos of sortPortfolioPositions((proposal || player).properties, state.board)) {
     const space = state.board[pos];
     const item = document.createElement(proposal ? 'div' : 'label');
     item.className = 'trade-prop-item';
@@ -267,8 +280,22 @@ function showProposal(trade, other, state, incoming) {
       closeTradeModal();
     };
   }
-  overlay.showModal();
-  const deadline = Date.now() + 30000;
+  // Non-modal inbox: the board remains interactive. No focus stealing.
+  const toggle = document.createElement('button');
+  toggle.className = 'trade-inbox-toggle';
+  toggle.textContent = 'Details';
+  toggle.setAttribute('aria-expanded', 'false');
+  overlay.querySelector('h2').after(toggle);
+  body.hidden = true;
+  toggle.onclick = () => {
+    body.hidden = !body.hidden;
+    toggle.setAttribute('aria-expanded', String(!body.hidden));
+    toggle.textContent = body.hidden ? 'Details' : 'Collapse';
+  };
+  overlay.setAttribute('open', '');
+  overlay.setAttribute('aria-label', (incoming ? 'Trade from ' : 'Trade sent to ') + other.name);
+  overlay.querySelector('h2').textContent = (incoming ? 'Trade from ' : 'Sent to ') + other.name;
+  const deadline = Number.isFinite(trade.endsAt) ? trade.endsAt : Date.now() + 30000;
   countdownTimer = setInterval(() => {
     const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     body.querySelector('progress').value = seconds;

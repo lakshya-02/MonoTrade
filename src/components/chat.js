@@ -365,7 +365,8 @@ function sendMessage() {
   if (!text) return;
 
   const select = document.getElementById('chat-recipient');
-  const targetPlayerId = select ? select.value : 'everyone';
+  const targetPlayerId = select?.value;
+  if (!targetPlayerId) return;
 
   const socket = getSocket();
   if (socket) {
@@ -456,11 +457,31 @@ export function createChat(container) {
   const recipientSelect = document.createElement('select');
   recipientSelect.className = 'chat-recipient-select';
   recipientSelect.id = 'chat-recipient';
+  recipientSelect.setAttribute('aria-label', 'Send message to');
   recipientSelect.innerHTML = '<option value="everyone">Everyone</option>';
   
   recipientRow.appendChild(recipientLabel);
   recipientRow.appendChild(recipientSelect);
   bodyEl.appendChild(recipientRow);
+  const reactions = document.createElement('div');
+  reactions.className = 'chat-reactions';
+  reactions.setAttribute('aria-label', 'Board game emojis');
+  for (const [emoji, label] of [['🎲','Dice'], ['🏠','House'], ['🏨','Hotel'],['🚆','Railway'], ['💰','Cash'], ['🤝','Trade'], ['🏆','Win'], ['😂','Laugh']]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = emoji;
+    button.title = label;
+    button.setAttribute('aria-label', 'Insert ' + label + ' emoji');
+    button.onclick = () => {
+      if (inputField.value.length + emoji.length > inputField.maxLength) return;
+      const start = inputField.selectionStart ?? inputField.value.length;
+      const end = inputField.selectionEnd ?? start;
+      inputField.setRangeText(emoji, start, end, 'end');
+      inputField.focus();
+    };
+    reactions.append(button);
+  }
+  bodyEl.append(reactions);
 
   // Input row
   const inputRow = document.createElement('div');
@@ -571,7 +592,7 @@ export function addChatMessage(playerName, playerColor, message, isPrivate = fal
     const name = document.createElement('span');
     name.className = 'chat-msg-name';
     name.textContent = playerName;
-    name.style.color = playerColor || 'rgba(255,255,255,0.85)';
+    // Keep sender text readable in both themes; token conveys player color.
 
     const time = document.createElement('span');
     time.className = 'chat-msg-time';
@@ -654,7 +675,7 @@ export function updateChatRecipients(players, myPlayerId) {
   select.innerHTML = '<option value="everyone">Everyone</option>';
 
   players.forEach(p => {
-    if (p.id !== myPlayerId && !p.isBankrupt) {
+    if (p.id !== myPlayerId && !p.isBankrupt && p.isConnected !== false) {
       const opt = document.createElement('option');
       opt.value = p.id;
       opt.textContent = `${p.name} (${getTokenType(p.avatar)})`;
@@ -662,9 +683,13 @@ export function updateChatRecipients(players, myPlayerId) {
     }
   });
 
-  if (Array.from(select.options).some(opt => opt.value === currentVal)) {
+  if (currentVal && Array.from(select.options).some(opt => opt.value === currentVal)) {
     select.value = currentVal;
   } else {
-    select.value = 'everyone';
+    // A disconnected private recipient must never silently turn a draft into a public message.
+    const unavailable = new Option('Recipient unavailable — choose again', '');
+    unavailable.disabled = true;
+    select.prepend(unavailable);
+    select.value = '';
   }
 }

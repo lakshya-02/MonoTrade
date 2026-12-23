@@ -18,6 +18,7 @@ export function getAvatarSVG(avatar, color) {
 
 let isPublic = false;
 let publicStart = null;
+let publicClockOffset = 0;
 let lobbyTimer;
 
 /* ── Internal lobby state ─────────────────────────────────────── */
@@ -163,6 +164,7 @@ export function renderLobby(roomCodeParam) {
     state.gameStarted = false;
     isPublic = false;
     publicStart = null;
+    publicClockOffset = 0;
   }
   setupPage();
 }
@@ -180,9 +182,6 @@ export function destroyLobby() {
 
 function buildLobbyHTML() {
   return `<main class="lobby-page" id="lobby-page">
-    <video class="lobby-scene" muted loop playsinline aria-hidden="true" preload="none">
-      <source src="/lobby.mp4" type="video/mp4">
-    </video>
     <header class="lobby-tools">
       <button id="btn-how"><b>?</b> How to play</button>
       <button id="btn-sound" aria-label="Sound" aria-pressed="${!SoundManager.isMuted()}"></button>
@@ -208,20 +207,11 @@ function setupPage() {
   sceneCleanup?.();
   document.getElementById('app').innerHTML = buildLobbyHTML();
   document.getElementById('btn-how').onclick = () => document.getElementById('how').showModal();
-  const video = document.querySelector('.lobby-scene');
-  const motion = matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 960px)');
-  const syncScene = () => {
-    if (!motion.matches) video.pause();
-    else video.play().catch(() => {});
-  };
-  video.onplaying = () => video.classList.add('ready');
-  motion.onchange = syncScene;
   wideRoom.onchange = () => {
     const settings = document.getElementById('room-settings');
     if (settings && !settings.contains(document.activeElement)) settings.open = wideRoom.matches;
   };
-  sceneCleanup = () => { motion.onchange = wideRoom.onchange = null; video.pause(); };
-  syncScene();
+  sceneCleanup = () => { wideRoom.onchange = null; };
   const sound = document.getElementById('btn-sound');
   sound.before(createThemeSwitch());
   const updateSound = () => {
@@ -319,7 +309,8 @@ function buildWaitingState() {
     <button id="btn-leave-lobby">Leave room</button></div>`;
 }
 
-function handleCountdown({ startsAt }) {
+function handleCountdown({ startsAt, serverTime }) {
+  if (Number.isFinite(serverTime)) publicClockOffset = Date.now() - serverTime;
   publicStart = startsAt;
   updateCountdown();
 }
@@ -328,7 +319,7 @@ function updateCountdown() {
   const el = document.getElementById('public-countdown');
   if (!el) return;
   el.dataset.active = String(Boolean(publicStart));
-  const seconds = Math.max(0, Math.ceil((publicStart - Date.now()) / 1000));
+  const seconds = Math.max(0, Math.ceil((publicStart + publicClockOffset - Date.now()) / 1000));
   el.textContent = !publicStart ? 'Waiting for another player…' : seconds ? `Starting in ${seconds}s` : 'Starting…';
 }
 
@@ -538,6 +529,7 @@ function bindWaitingEvents() {
       state.lobbySettings = null;
       isPublic = false;
       publicStart = null;
+    publicClockOffset = 0;
       state.currentPlayer.isHost = false;
       lobbyState = 'initial';
       location.hash = '#lobby';
@@ -619,7 +611,8 @@ function handlePlayerJoined(data) {
   const practice = pendingAction === 'practice' && data.roomCode && data.visibility === 'private';
   if (data.roomCode) {
     isPublic = data.visibility === 'public';
-    publicStart = data.startsAt;
+    if (Number.isFinite(data.serverTime)) publicClockOffset = Date.now() - data.serverTime;
+    if ('startsAt' in data) publicStart = data.startsAt;
     if (data.settings) state.lobbySettings = { startingMoney: 1500, turnTimer: 90, soloMode: false, ...data.settings };
   }
   pendingAction = null;

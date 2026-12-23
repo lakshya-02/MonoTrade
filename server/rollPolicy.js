@@ -8,7 +8,8 @@ class RollRequestGate {
     const key = `${roomCode}:${playerId}`;
     const previous = this.requests.get(key);
 
-    if (previous?.requestId && requestId && previous.requestId === requestId) {
+    const seen = previous?.seen || (previous?.requestId ? [previous.requestId] : []);
+    if (requestId && seen.includes(requestId)) {
       return { accepted: false, reason: 'This roll request was already processed.' };
     }
 
@@ -16,7 +17,7 @@ class RollRequestGate {
       return { accepted: false, reason: 'A roll is already being processed.' };
     }
 
-    this.requests.set(key, { requestId: requestId || null, acceptedAt: now });
+    this.requests.set(key, { requestId: requestId || null, acceptedAt: now, seen: requestId ? [...seen, requestId].slice(-128) : seen });
     return { accepted: true };
   }
 
