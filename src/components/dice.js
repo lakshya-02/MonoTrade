@@ -15,6 +15,9 @@ export function cancelDiceAnimation() {
   rollGeneration += 1;
   for (const animation of activeDieAnimations) animation.cancel();
   activeDieAnimations.clear();
+  for (const die of [die1El, die2El]) {
+    if (die?.dataset.pendingFace) settleDie(die, Number(die.dataset.pendingFace));
+  }
 }
 
 
@@ -90,6 +93,20 @@ function injectStyles() {
     .die-face[data-val="4"] { transform: rotateX(90deg) translateZ(30px); }
     .die-face[data-val="5"] { transform: rotateY(-90deg) translateZ(30px); }
     .die-face[data-val="6"] { transform: rotateY(180deg) translateZ(30px); }
+
+    /* The actual result is flat and explicit: nested 3D contexts can render
+       the back of a cube (or no face) in some browser compositors. Preserve
+       the full cube for the transient roll, not the authoritative result. */
+    .die-cube[data-settled-face] {
+      transform: none !important;
+      transform-style: flat;
+    }
+    .die-cube[data-settled-face] .die-face:not(.settled-face) { display: none; }
+    .die-cube[data-settled-face] .die-face.settled-face {
+      display: grid;
+      transform: none !important;
+      backface-visibility: visible;
+    }
 
     .die-dot {
       display: none;
@@ -203,6 +220,17 @@ function createFace(value) {
   return face;
 }
 
+function settleDie(element, value) {
+  element.style.transform = toDiceTransform(value);
+  element.dataset.settledFace = String(value);
+  delete element.dataset.pendingFace;
+  for (const face of element.querySelectorAll('.die-face')) {
+    const active = face.dataset.val === String(value);
+    face.classList.toggle('settled-face', active);
+    face.setAttribute('aria-hidden', String(!active));
+  }
+}
+
 function createSingleDie(label) {
   const wrapper = document.createElement('div');
   wrapper.className = 'die-perspective';
@@ -215,6 +243,7 @@ function createSingleDie(label) {
     cube.appendChild(createFace(value));
   }
 
+  settleDie(cube, 1);
   wrapper.appendChild(cube);
   return { wrapper, cube };
 }
@@ -280,13 +309,14 @@ function renderResult(v1, v2) {
 }
 
 function animateDie(element, value, delay, reverse = false, generation) {
-  const finalTransform = toDiceTransform(value);
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (reduceMotion || typeof element.animate !== 'function') {
-    element.style.transform = finalTransform;
+    settleDie(element, value);
     return Promise.resolve();
   }
 
+  element.dataset.pendingFace = String(value);
+  delete element.dataset.settledFace;
   const direction = reverse ? -1 : 1;
   const duration = 990;
   const landing = toDiceTransform(value, { x: 2, y: 2 * direction });
@@ -314,7 +344,7 @@ function animateDie(element, value, delay, reverse = false, generation) {
     clearTimeout(timeout);
     activeDieAnimations.delete(animation);
     animation.cancel();
-    if (generation === rollGeneration) element.style.transform = finalTransform;
+    if (generation === rollGeneration) settleDie(element, value);
   });
 }
 
@@ -345,8 +375,8 @@ export async function rollDice(v1, v2) {
 export function showDiceResult(v1, v2) {
   cancelDiceAnimation();
   if (!die1El || !die2El) return;
-  die1El.style.transform = toDiceTransform(v1);
-  die2El.style.transform = toDiceTransform(v2);
+  settleDie(die1El, v1);
+  settleDie(die2El, v2);
   renderResult(Number(v1), Number(v2));
 }
 
