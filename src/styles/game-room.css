@@ -2812,3 +2812,5 @@ body.game-active .game-board-area .board-center-event > :nth-child(n+4) { displa
 @media(prefers-reduced-motion:reduce) {
   body.game-active .game-board-area .dice-area :is(.dice-roll-btn,.dice-end-turn-btn,.dice-context-actions .action-btn) { transition:none; }
 }
+/* Drawer label must not be gold on the light ivory surface. */
+body.game-active .game-sidebar .drawer-header { color:var(--mt-ink); }

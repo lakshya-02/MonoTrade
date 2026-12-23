@@ -116,7 +116,9 @@ class GameEngine {
           const positionEvents = this.resolvePosition(player.id);
           events.push(...positionEvents);
           
-          if (player.money < 0) {
+          // Landing can already create a rent debt. Preserve its creditor and owed
+          // amount: the negative balance accounts for both bail and the rent.
+          if (player.money < 0 && this.pendingAction?.type !== 'must-liquidate') {
             this.pendingAction = {
               type: 'must-liquidate',
               playerId: player.id,
@@ -570,6 +572,7 @@ class GameEngine {
       this.addLog(`No one bid on ${property}. Property remains unsold.`, 'info');
       this.auction = null;
       this.turnPhase = nextPhase;
+      this.checkDeferredInsolvency();
       return { success: true, result: 'no-buyer', property, position };
     }
 
@@ -589,6 +592,7 @@ class GameEngine {
 
     this.auction = null;
     this.turnPhase = nextPhase;
+    this.checkDeferredInsolvency();
 
     return {
       success: true,
@@ -1319,12 +1323,32 @@ class GameEngine {
     if (this.auction) this.auction.nextPhase = 'waiting';
     this.turnPhase = this.auction ? 'auction' : 'waiting';
     this.pendingAction = null;
+    this.checkDeferredInsolvency();
 
     return {
       extraTurn: false,
       currentPlayer: nextPlayer.name,
       currentPlayerId: nextPlayer.id
     };
+  }
+
+  // Birthday/card payments to another player are settled immediately. If that
+  // charge made a noncurrent player's balance negative, they must raise cash
+  // before their next roll; the recipient has already been paid.
+  checkDeferredInsolvency() {
+    if (this.turnPhase !== 'waiting' || this.pendingAction || this.gameOver) return;
+    const player = this.getCurrentPlayer();
+    if (!player || player.isBankrupt || player.money >= 0) return;
+    this.pendingAction = {
+      type: 'must-liquidate',
+      playerId: player.id,
+      amountNeeded: -player.money,
+      creditorId: null,
+      amountOwed: 0,
+      resumePhase: 'waiting',
+    };
+    this.turnPhase = 'pending-action';
+    this.addLog(`${player.name} must raise $${-player.money} before rolling.`, 'info');
   }
 
   checkBankruptcy(playerId) {
@@ -1353,7 +1377,11 @@ class GameEngine {
 
   checkResolveLiquidation(playerId) {
     const player = this.players.get(playerId);
-    if (player && player.money >= 0 && this.pendingAction && this.pendingAction.type === 'must-liquidate' && this.pendingAction.playerId === playerId) {
+    if (player && this.pendingAction?.type === 'must-liquidate' && this.pendingAction.playerId === playerId) {
+      if (player.money < 0) {
+        this.pendingAction.amountNeeded = Math.abs(player.money);
+        return;
+      }
       if (this.pendingAction.creditorId && this.pendingAction.amountOwed) {
         const creditor = this.players.get(this.pendingAction.creditorId);
         if (creditor) {
@@ -1361,8 +1389,9 @@ class GameEngine {
           this.addLog(`${player.name} paid $${this.pendingAction.amountOwed} rent to ${creditor.name}.`, 'rent');
         }
       }
+      const resumePhase = this.pendingAction.resumePhase;
       this.pendingAction = null;
-      this.turnPhase = this.doublesCount > 0 ? 'rolling' : 'end-turn';
+      this.turnPhase = resumePhase === 'waiting' ? 'waiting' : this.doublesCount > 0 ? 'rolling' : 'end-turn';
       this.addLog(`${player.name} resolved debt and can now continue.`);
     }
   }

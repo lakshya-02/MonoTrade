@@ -250,10 +250,14 @@ test.describe('Monotrade gameplay UI', () => {
       await page.setViewportSize({ width, height });
       await expect(page.locator('.dice-roll-btn')).toBeInViewport({ ratio: 1 });
       for (const tab of ['players', 'properties', 'chat']) {
-        await page.locator(`[data-tab="${tab}"]`).click();
+        const trigger = page.locator(`[data-tab="${tab}"]`);
+        await trigger.focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('.drawer-header button')).toBeFocused();
         const content = tab === 'players' ? '.game-sidebar .sidebar-players' : '#tab-pane-' + tab;
         await expect(page.locator(content)).toBeInViewport();
-        await page.locator('.drawer-header button').click();
+        await page.keyboard.press('Escape');
+        await expect(trigger).toBeFocused();
       }
     }
     expect(errors).toEqual([]);
@@ -397,13 +401,19 @@ test.describe('Monotrade gameplay UI', () => {
     await host.locator('.topbar-trade-btn').click();
     await host.locator('.trade-player-card').click();
     await host.locator('#trade-offer-money').fill('25');
+    const guestReturnFocus = guest.locator('.board-tile[data-pos="1"]');
+    await guestReturnFocus.focus();
     await host.locator('#trade-send-btn').click();
     await expect(host.locator('#trade-pending-overlay')).toBeVisible();
     await expect(guest.locator('.trade-inbox')).toBeVisible();
     await expect(guest.locator('.trade-inbox:modal')).toHaveCount(0);
     await expect(guest.locator('#trade-proposal-overlay .trade-inbox-toggle')).toHaveAttribute('aria-expanded', 'false');
-    await guest.locator('#trade-proposal-overlay .trade-inbox-toggle').click();
-    await guest.locator('.trade-btn-accept').click();
+    await expect(guestReturnFocus).toBeFocused();
+    await guest.keyboard.press('t');
+    await expect(guest.locator('#trade-proposal-overlay .trade-inbox-toggle')).toBeFocused();
+    await guest.locator('.trade-btn-accept').focus();
+    await guest.keyboard.press('Enter');
+    await expect(guestReturnFocus).toBeFocused();
     await expect(host.locator('.trade-overlay')).toHaveCount(0);
     await expect.poll(() => guest.evaluate(() => window.gameState.players.map(p => p.money))).toEqual([1475, 1525]);
     guest.once('dialog', dialog => dialog.accept());

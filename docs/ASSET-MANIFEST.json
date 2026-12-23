@@ -1,0 +1,264 @@
+{
+  "schema": 1,
+  "purpose": "Existing original board-game assets; not a third-party package",
+  "assets": [
+    {
+      "path": "public/pieces/chance.webp",
+      "bytes": 2638,
+      "sha256": "63c6eeb74ec036bdc1d4a1b3ee428b2ea2cae46968b73c0bb9d35a1ba273f4f2",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "property-icon",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/chest.webp",
+      "bytes": 2548,
+      "sha256": "a507df3ee9b7793c77af1716c2aa84dedf5159189dd3be3953dd2419418e87e3",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "property-icon",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/gem.webp",
+      "bytes": 4224,
+      "sha256": "bcae6607be25af0c01ef445d66ecc78f64681c33198334f75a4d40c02000ba38",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "property-icon",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/go.webp",
+      "bytes": 2968,
+      "sha256": "b0ecc0fbd5f2539e493062bb1f8f15704a3c7118a98aefddc32882a6f6b28f76",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "property-icon",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/jail.webp",
+      "bytes": 2964,
+      "sha256": "9c7dfca6e3a427e6f823d5b838d932c39dc34b9febb8741a749e6e6375fd3574",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "property-icon",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/park.webp",
+      "bytes": 4276,
+      "sha256": "3bcaea79de5ce2793cf4a03f2984354e881f48b92cf8de17866de567a2aebf88",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "property-icon",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/pawn-aqua.webp",
+      "bytes": 6088,
+      "sha256": "1efd76437eddf2eac5a5c351a203faf2ff6c41c62253a5334fa02842750a6357",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "token",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/pawn-blue.webp",
+      "bytes": 4444,
+      "sha256": "fa683f0ffa46ff94c7df8c63c2776ef49ce9a4623b2d071b74c61c8311447e8b",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "token",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/pawn-copper.webp",
+      "bytes": 5306,
+      "sha256": "a4438fed00524702a9c1845e035dc483c8b703c454c5f648b0de73a5dc1a91c5",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "token",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/pawn-coral.webp",
+      "bytes": 5304,
+      "sha256": "9c3d46b9271aaf64c1097333018da004f10923515e2a85d1a2f3de476ec41fcb",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "token",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/pawn-gold.webp",
+      "bytes": 6010,
+      "sha256": "fe05218aaa840bfd71a7586c8dba76b6941d8cf999e1e70488a29d68295e11e6",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "token",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/pawn-lime.webp",
+      "bytes": 6124,
+      "sha256": "2eafc0a8cd3f57dc7c17ee50fc25d779d4e978d0ab696ed3c20474eaa10fc221",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "token",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/pawn-mint.webp",
+      "bytes": 6052,
+      "sha256": "c923ac32897877b9c6cd6a8698db0a3fb9f74c4049a6687d4ca94068642d7ed1",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "token",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/pawn-orange.webp",
+      "bytes": 5948,
+      "sha256": "593a5280796a60c4361ad82977329fe3826c73dd22151a1edad4d8b6e164356c",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "token",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/pawn-pearl.webp",
+      "bytes": 4522,
+      "sha256": "0d7dd07f9b007c1228d2f874451c3524d79b2a81dd8a9fa9654f9cfe8ddc3ff9",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "token",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/pawn-pink.webp",
+      "bytes": 4294,
+      "sha256": "936769750dbc37f105c3623fec4c2c70bd42b096fed39b37685253097608940a",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "token",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/pawn-slate.webp",
+      "bytes": 4942,
+      "sha256": "530c71866e27d9b762daf359b0ebf600409a7c5bc9988ac30559b97af5a7b649",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "token",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/pawn-violet.webp",
+      "bytes": 5568,
+      "sha256": "356ec4bcb6d2090f564ac713dc8b0ffbf96057615b96f2589370855761ea3e3d",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "token",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/police.webp",
+      "bytes": 4400,
+      "sha256": "687a0fac48db2191b82d43b8cfe8a363501fbcb05d668aa8ae03281d1f9992b5",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "property-icon",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/power.webp",
+      "bytes": 3248,
+      "sha256": "f73d6cd6d1a9df08dc41d34ab6a3ee52c7cf80b419c4df46d58f5ec0c4bdc6cf",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "property-icon",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/tax.webp",
+      "bytes": 2968,
+      "sha256": "216af060a2a4b397054a1896f51f7691fd0e1cd7f2833c5d2b6da31af26c6236",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "property-icon",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/train.webp",
+      "bytes": 3262,
+      "sha256": "a73c4e34c5cd4200d09464db915cf916b6f5d4a623b83b7abb822cac30537b3b",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "property-icon",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/pieces/water.webp",
+      "bytes": 3774,
+      "sha256": "ecb2d8402ef2b29502d3ea26a0b95cf26114b1820eb98d08f0a11122806473c0",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "property-icon",
+      "width": 128,
+      "height": 128,
+      "alpha": true
+    },
+    {
+      "path": "public/monotrade.svg",
+      "bytes": 919,
+      "sha256": "4e1e8eb9025ef02c0894cc136419000c0d879f8df1d3defc192b20a936775cde",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "vector-art"
+    },
+    {
+      "path": "public/islands.svg",
+      "bytes": 3291,
+      "sha256": "bec04b34d4db9194f0aeab0280a1b4918be8165d58e2f78883512a0a135d4d7e",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "vector-art"
+    },
+    {
+      "path": "public/skyline.svg",
+      "bytes": 2386,
+      "sha256": "53254fa06b0a401317f39939ad1b353072923ecea92e1147fb5e22429bf4dc2e",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "vector-art"
+    },
+    {
+      "path": "public/dither.svg",
+      "bytes": 221,
+      "sha256": "56f2d969c29092ad43682edda57f05814832e7d54236edc6296288a028c0ff1c",
+      "source": "Original MonoTrade artwork; see ASSET-NOTES.md",
+      "type": "vector-art"
+    }
+  ]
+}

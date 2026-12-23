@@ -4,6 +4,7 @@ import { getPlayerAvatar, getPlayerColor, getTokenSvg } from '../utils/playerIde
 
 let overlay;
 let countdownTimer;
+let inboxReturnFocus;
 
 function available(player) {
   return player && !player.isBankrupt && player.isConnected !== false;
@@ -27,13 +28,26 @@ export function syncTradeModal(state) {
 export function closeTradeModal(tradeId) {
   if (!overlay || (tradeId !== undefined && overlay.dataset.tradeId !== String(tradeId))) return;
   clearInterval(countdownTimer);
+  const restoreInboxFocus = overlay.classList.contains('trade-inbox') && overlay.contains(document.activeElement);
+  const previousFocus = inboxReturnFocus;
+  inboxReturnFocus = null;
   if (overlay.open) overlay.close();
   overlay.remove();
   overlay = null;
+  if (restoreInboxFocus) {
+    const candidates = [previousFocus, document.querySelector('.topbar-trade-btn'),
+      document.querySelector('.game-page > .sidebar-tab-header .sidebar-tab-btn'),
+      document.querySelector('.dice-roll-btn'), document.querySelector('.board-tile')];
+    const target = candidates.find(el => el instanceof HTMLElement && el.isConnected &&
+      el !== document.body && !el.disabled && !el.closest('[inert]') &&
+      el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+    target?.focus({ preventScroll: true });
+  }
 }
 
 function dialog(id, title, trade) {
   closeTradeModal();
+  if (trade) inboxReturnFocus = document.activeElement;
   overlay = document.createElement('dialog');
   overlay.id = id;
   overlay.className = trade ? 'trade-overlay trade-inbox' : 'trade-overlay';
@@ -122,13 +136,21 @@ function dialog(id, title, trade) {
 }
 
 export function showTradeModal(currentPlayer, players, gameState) {
-  if (!canTrade(gameState) || overlay?.dataset.tradeId !== undefined) return;
+  if (!canTrade(gameState)) return;
+  if (overlay?.dataset.tradeId !== undefined) {
+    // The existing keyboard shortcut reaches the pending inbox without stealing focus on receipt.
+    const toggle = overlay.querySelector('.trade-inbox-toggle');
+    if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click();
+    toggle?.focus({ preventScroll: true });
+    return;
+  }
   const body = dialog('trade-modal-overlay', 'Propose a trade');
   renderStep1(body, players, currentPlayer, gameState);
   overlay.showModal();
 }
 
 function renderStep1(body, players, currentPlayer, gameState) {
+  const focusedPlayerId = body.contains(document.activeElement) ? document.activeElement.dataset.playerId : null;
   delete overlay.dataset.partnerId;
   const otherPlayers = players.filter(p => p.id !== currentPlayer.id && available(p));
   body.replaceChildren();
@@ -144,6 +166,7 @@ function renderStep1(body, players, currentPlayer, gameState) {
   otherPlayers.forEach((p) => {
     const pc = document.createElement('button');
     pc.className = 'trade-player-card';
+    pc.dataset.playerId = p.id;
     pc.addEventListener('click', () => {
       renderStep2(body, currentPlayer, p, gameState);
       body.querySelector('button').focus();
@@ -172,6 +195,10 @@ function renderStep1(body, players, currentPlayer, gameState) {
   });
 
   body.appendChild(grid);
+  if (focusedPlayerId) {
+    const target = [...grid.querySelectorAll('button')].find(btn => btn.dataset.playerId === focusedPlayerId);
+    (target || overlay.querySelector('header button'))?.focus({ preventScroll: true });
+  }
 }
 
 

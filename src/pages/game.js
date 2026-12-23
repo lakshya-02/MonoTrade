@@ -1097,7 +1097,15 @@ export function render(container, roomCode) {
   for (const btn of tabs) {
     btn.addEventListener('click', () => {
       if (compact.matches && btn.classList.contains('active')) closePanel();
-      else setPanel(btn.dataset.tab);
+      else {
+        setPanel(btn.dataset.tab);
+        // Keyboard activation enters the drawer rather than leaving focus on the tab bar.
+        if (compact.matches) setTimeout(() => {
+          if (btn.classList.contains('active') && document.activeElement === btn) {
+            drawerHeader.querySelector('button')?.focus({ preventScroll: true });
+          }
+        }, 240);
+      }
     });
   }
   const leftSidebar = document.createElement('aside');

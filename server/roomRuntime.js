@@ -1,7 +1,8 @@
 const { randomInt, randomUUID } = require('node:crypto');
 const { serialize, deserialize } = require('node:v8');
 const { GameEngine } = require('./gameEngine');
-const { getPublicRoomSummaries } = require('./roomPolicy');
+const { getPublicRoomSummaries, canReconnect } = require('./roomPolicy');
+const { DistributedAbuseGate } = require('./distributedAbuseGate');
 
 // v8 preserves the engine's Maps, Sets, deck order and shared references.
 function decode(value) {
@@ -43,12 +44,16 @@ function installRoomRuntime(io, apply) {
   const maxListedRooms = 100;
   const maxConnections = 500;
   let globalBudget = { tokens: 500, updated: Date.now() };
+  const discoveryBudget = { tokens: 240, updated: Date.now() };
+  let discoveryCache = null;
+  let discoveryInFlight = null;
   const roomBudgets = new Map();
   const local = new Map();
   const timers = new Map();
   const url = process.env.REDIS_URL;
   if (!url && process.env.VERCEL_ENV === 'production') throw Error('Production rooms require Redis');
   const redis = url ? new (require('ioredis'))(url, { maxRetriesPerRequest: 2, connectTimeout: 5000 }) : null;
+  const distributedGate = new DistributedAbuseGate(redis, prefix);
   const subscriber = redis && redis.duplicate();
   const ready = subscriber?.subscribe(channel);
   ready?.catch(() => console.error('Room subscription unavailable'));
@@ -104,14 +109,46 @@ function installRoomRuntime(io, apply) {
     return rooms;
   }
 
-  async function run(raw, action, data) {
-    await ready;
-    if (action === 'list-public-rooms') {
-      if (typeof data === 'function') data(getPublicRoomSummaries(await list()).map(
-        ({ code, playerCount, maxPlayers }) => ({ code, count: playerCount, capacity: maxPlayers })
-      ));
-      return;
+  function cachedDiscovery(maxAge = 10000) {
+    return discoveryCache && Date.now() - discoveryCache.at <= maxAge ? discoveryCache.rows : [];
+  }
+
+  async function discover(raw, callback) {
+    if (typeof callback !== 'function') return;
+    try {
+      await ready;
+      if (!await distributedGate.allow(raw, 'list-public-rooms', null)) return callback(cachedDiscovery());
+      if (discoveryCache && Date.now() - discoveryCache.at <= 2000) return callback(discoveryCache.rows);
+      if (!discoveryInFlight) {
+        discoveryInFlight = list().then(rooms => {
+          const rows = getPublicRoomSummaries(rooms).map(
+            ({code,playerCount,maxPlayers}) => ({code,count:playerCount,capacity:maxPlayers})
+          );
+          discoveryCache = {rows, at:Date.now()};
+          return rows;
+        }).finally(() => { discoveryInFlight = null; });
+      }
+      return callback(await discoveryInFlight);
+    } catch {
+      // A listing outage must not cause unbounded retries or false room joins.
+      return callback(cachedDiscovery());
     }
+  }
+
+  async function run(raw, action, data) {
+    if (action === 'list-public-rooms') return discover(raw, data);
+    await ready;
+    // Deadlines/disconnects must settle even while client traffic is throttled.
+    const budgeted = raw && action !== 'disconnect' && action !== 'deadline';
+    const reconnectProbe = Boolean(budgeted && action === 'join-room' &&
+      typeof data?.reconnectToken === 'string' && /^[A-Za-z0-9_-]{32}$/.test(data.reconnectToken));
+    const admission = budgeted && !reconnectProbe &&
+      (!raw.data.roomCode || ['create-room','join-room','quick-play'].includes(action));
+    if ((admission || reconnectProbe) && !await distributedGate.allow(raw, reconnectProbe ? 'reconnect-probe' : action, null)) {
+      return raw.emit('error', { message: 'Too many requests. Try again shortly.' });
+    }
+    let charged = Boolean(admission);
+    let reconnectCharged = false;
     const id = raw?.id;
     const current = raw?.data.roomCode;
     if (current && ['create-room', 'quick-play', 'join-room'].includes(action)
@@ -138,6 +175,22 @@ function installRoomRuntime(io, apply) {
       }
       const before = await read(code);
       if (event === 'create-room' && before) continue;
+      if (reconnectProbe) {
+        // Possession of a token-shaped string is not authentication. Require
+        // the current room's existing non-kicked seat and exact stored token.
+        // An invalid reconnect may never become a fresh lobby join.
+        if (!before || !canReconnect(before, input.playerId, input.reconnectToken)) {
+          return raw.emit('room-error', { message: 'Reconnect session expired. Please rejoin from a fresh invite.' });
+        }
+        if (!reconnectCharged) {
+          if (!await distributedGate.allow(raw,'reconnect-verified',{roomCode:code,playerId:input.playerId})) {
+            return raw.emit('error', { message: 'Reconnect rate limit reached. Try again shortly.' });
+          }
+          reconnectCharged = true;
+          charged = true;
+        }
+      }
+
       if (!redis && event === 'create-room' && local.size >= maxRooms) {
         return raw?.emit('error', { message: 'Room capacity reached. Try again later.' });
       }
@@ -157,6 +210,16 @@ function installRoomRuntime(io, apply) {
         if (existing?.connected && existing.socketId !== id && io.sockets.sockets.has(existing.socketId)) {
           return raw.emit('room-error', { message: 'Reconnect denied: this seat is still connected.' });
         }
+      }
+      // Never charge a target room merely because a stranger supplied its code.
+      // Validate the stored socket membership first; charge once, even on CAS retry.
+      if (budgeted && !charged) {
+        const player = before?.players.find(p => p.socketId === id && p.connected !== false);
+        if (!player) return raw.emit('room-error', { message: 'This seat is no longer active here.' });
+        if (!await distributedGate.allow(raw, action, { roomCode: code, playerId: player.id })) {
+          return raw.emit('error', { message: 'Too many requests. Try again shortly.' });
+        }
+        charged = true;
       }
       const version = before?.version || '';
       const rooms = new Map();
@@ -253,16 +316,19 @@ function installRoomRuntime(io, apply) {
   io.on('connection', socket => {
     if (io.sockets.sockets.size > maxConnections) { socket.disconnect(true); return; }
     const budget = { tokens: 24, updated: Date.now() };
+    const listBudget = { tokens: 4, updated: Date.now() };
     const joinBudget = { tokens: 8, updated: Date.now() };
     const chatBudget = { tokens: 6, updated: Date.now() };
     let violations = 0;
     let queued = 0;
     socket.use(([event, data], next) => {
       if (!actions.has(event) || event === 'disconnect') return;
-      const cost = event === 'list-public-rooms' ? 3 : 1;
+      const listing = event === 'list-public-rooms';
+      if (listing && typeof data !== 'function') return;
+      const cost = 1;
       let roomBudget = null;
       const roomCode = socket.data.roomCode;
-      if (roomCode) {
+      if (roomCode && !listing) {
         if (!roomBudgets.has(roomCode)) {
           if (roomBudgets.size >= maxRooms * 2) {
             for (const [code, bucket] of roomBudgets) if (Date.now() - bucket.updated > 60000) roomBudgets.delete(code);
@@ -273,10 +339,14 @@ function installRoomRuntime(io, apply) {
         roomBudget = roomBudgets.get(roomCode);
       }
       const joins = ['create-room','join-room','quick-play'].includes(event);
-      if (queued >= 16 || !charge(budget,8,24,cost) || !charge(globalBudget,300,500,cost)
+      const budgetExceeded = listing
+        ? !charge(listBudget,1,4) || !charge(discoveryBudget,60,240)
+        : !charge(budget,8,24,cost) || !charge(globalBudget,300,500,cost)
           || (roomBudget && !charge(roomBudget,25,50,cost)) || (joins && !charge(joinBudget,1,8))
-          || (event === 'send-chat' && !charge(chatBudget,1,6))) {
-        if (++violations <= 2) socket.emit('error', { message: 'Too many requests. Try again shortly.' });
+          || (event === 'send-chat' && !charge(chatBudget,1,6));
+      if (queued >= 16 || budgetExceeded) {
+        if (listing) data(cachedDiscovery());
+        if (++violations <= 2 && !listing) socket.emit('error', { message: 'Too many requests. Try again shortly.' });
         if (violations >= 12) socket.disconnect(true);
         return;
       }
