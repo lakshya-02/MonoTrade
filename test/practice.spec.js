@@ -24,10 +24,44 @@ for (const pip of [false, true]) {
     // Play through non-property landings using the real server dice.
     const auction = page.locator('body:not(:has(.card-modal-overlay[open])) .prop-btn-danger').filter({ hasText: /^Auction$/ });
     const action = page.locator('.card-dismiss-hint:visible, body:not(:has(dialog[open])) :is(.dice-roll-btn, .dice-end-turn-btn):visible:enabled');
-    while (true) {
+    // A solo turn can transition from End turn to Roll while WebKit is checking
+    // the old element's actionability. Re-read the authoritative phase and
+    // enabled controls after a timeout; only retry a genuinely superseded action.
+    const readActionState = () => page.evaluate(() => {
+      const state = window.gameState;
+      const visible = el => el && !!el.getBoundingClientRect().width && !!el.getBoundingClientRect().height && getComputedStyle(el).visibility !== 'hidden';
+      const dialogOpen = !!document.querySelector('dialog[open]');
+      const candidates = ['.card-dismiss-hint', '.dice-roll-btn', '.dice-end-turn-btn'];
+      return {
+        phase: state.phase,
+        turn: state.currentTurnPlayerId,
+        pending: state.pendingAction?.type || null,
+        positions: state.players.map(p => [p.id, p.position]),
+        available: candidates.filter(selector => {
+          const el = document.querySelector(selector);
+          return visible(el) && !el.disabled && (selector === '.card-dismiss-hint' || !dialogOpen);
+        })
+      };
+    });
+    for (let attempts = 0; ; attempts++) {
+      expect(attempts, 'Expected a buy-decision before the bounded practice loop ends').toBeLessThan(75);
       await action.or(auction).first().waitFor({ timeout: 15000 });
       if (await auction.isVisible()) break;
-      await action.first().click({ timeout: 5000 });
+      const before = await readActionState();
+      const selected = before.available[0];
+      if (!selected) {
+        await expect.poll(async () => (await auction.isVisible()) || (await readActionState()).available.length > 0).toBeTruthy();
+        continue;
+      }
+      try {
+        await page.locator(selected + ':visible:enabled').first().click({ timeout: 1500 });
+      } catch (error) {
+        if (error.name !== 'TimeoutError') throw error;
+        const after = await readActionState();
+        const progressed = JSON.stringify([before.phase, before.turn, before.pending, before.positions]) !== JSON.stringify([after.phase, after.turn, after.pending, after.positions]);
+        const superseded = !after.available.includes(selected) && (after.available.length > 0 || await auction.isVisible());
+        if (!progressed || !superseded) throw error;
+      }
     }
     await auction.click();
     await expect(clock).toHaveText('Ⅱ');
