@@ -33,16 +33,16 @@ export function showAuctionModal(property, players, currentPlayerId, auctionStat
   overlay.innerHTML = `
     <style>
       .auction-overlay {
-        --paper:#fffefa; --ink:#113b37; --wash:#eaf2ef; --muted:#496761; --line:#cdded9;
+        --paper:#3a2525; --ink:#fff8f0; --wash:#201725; --muted:#e8d7d2; --line:#88666d;
         width:min(490px, calc(100vw - 24px)); max-height:94dvh; margin:auto; padding:0;
         color:var(--ink); background:var(--paper); border:1px solid var(--line);
-        border-radius:20px; box-shadow:0 18px 66px #00191655;
+        border-radius:20px; box-shadow:0 18px 66px #100c1d99;
         font:400 14px/1.45 Inter,sans-serif; font-variant-numeric:tabular-nums;
       }
       body.dark-theme .auction-overlay {
-        --paper:#1a302d; --ink:#f5f1e6; --wash:#122521; --muted:#c0cec5; --line:#49605a;
+        --paper:#3a2525; --ink:#fff8f0; --wash:#201725; --muted:#e8d7d2; --line:#88666d;
       }
-      .auction-overlay::backdrop { background:#031e2477 }
+      .auction-overlay::backdrop { background:#100c1dbb }
       .auction-card { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding:20px; overflow-wrap:anywhere }
       .auction-prop-banner,.auction-lead,.auction-custom-row,.auction-history li {
         display:flex; align-items:center; gap:10px; justify-content:space-between;
@@ -52,11 +52,11 @@ export function showAuctionModal(property, players, currentPlayerId, auctionStat
       .auction-prop-name { font-size:23px; font-weight:600 }
       .auction-overlay small,.auction-history summary { font-size:12px; color:var(--muted) }
       .auction-lead { background:var(--wash); padding:12px 14px; border:1px solid var(--line); border-radius:14px }
-      .auction-bid-amount { font-weight:600; font-size:34px; line-height:1.15;color:#e9c77f }
+      .auction-bid-amount { font-weight:600; font-size:34px; line-height:1.15;color:#fff8f0 }
       .auction-timer-heading {display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
       #auction-clock {font-size:20px;font-weight:600;white-space:nowrap;}
-      .auction-timer-bar { margin-top:6px; background:var(--line); height:8px; border-radius:8px; overflow:hidden }
-      .auction-timer-fill { height:100%; background:#e9c77f; transition:width .1s linear }
+      .auction-timer-bar { margin-top:6px; background:var(--wash); height:8px; border-radius:8px; overflow:hidden }
+      .auction-timer-fill { height:100%; background:#ff8888; transition:width .1s linear }
       .auction-controls { display:grid; gap:10px }
       .auction-quick-bids { display:grid; grid-template-columns:repeat(4,1fr); gap:6px }
       .auction-overlay :is(button,input) {
@@ -64,11 +64,11 @@ export function showAuctionModal(property, players, currentPlayerId, auctionStat
         min-height:44px; color:var(--ink); background:var(--wash); border:1px solid var(--line);
       }
       .auction-overlay button { cursor:pointer }
-      .auction-overlay button:enabled:hover { border-color:#e9c77f }
-      .auction-overlay :focus-visible {outline:2px solid #e9c77f;outline-offset:2px;}
+      .auction-overlay button:enabled:hover { border-color:#ff8888 }
+      .auction-overlay :focus-visible {outline:2px solid #ff8888;outline-offset:2px;}
       .auction-overlay :disabled { opacity:.5; cursor:default }
       .auction-overlay .auction-bid-btn {
-        background:#f0e6cf; color:#1d302a; border-color:#f0e6cf;
+        background:#000080; color:#fff8f0; border-color:#8078bd;
       }
       .auction-quick-btn span { display:block; font-size:12px; font-weight:400; color:var(--muted); }
       .auction-overlay input { flex:1; padding-inline:10px; background:var(--paper) }
@@ -175,7 +175,7 @@ export function updateAuction(state, players, myId) {
     const ms = Math.max(0, state.endsAt - Date.now());
     clock.textContent = Math.ceil(ms / 1000) + 's left';
     fill.style.width = Math.min(100, ms * 100 / state.durationMs) + '%';
-    fill.style.background = ms < 1500 ? '#f46a62' : '';
+    fill.style.background = ms < 1500 ? '#ff0000' : '';
     if (!ms) {
       clearInterval(timer);
       for (const control of overlay.querySelectorAll('input, button')) control.disabled = true;

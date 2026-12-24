@@ -13,20 +13,21 @@ export function showCardDrawModal(type, text) {
   dialog.setAttribute('aria-describedby', 'draw-effect');
   dialog.innerHTML = `
     <style>
-      .card-modal-overlay .card-3d-container {width:min(340px,calc(100vw - 32px));gap:10px;--deck:#234b42;}
-      .card-modal-overlay .card-3d-container.chance {--deck:#754451;}
+      .card-modal-overlay .card-3d-container {width:min(340px,calc(100vw - 32px));gap:10px;--deck:#000080;}
+      .card-modal-overlay .card-3d-container.chance {--deck:#9e2a3a;}
       .card-modal-overlay .draw-front,.card-modal-overlay .draw-back {
-        border:1px solid #c2a56b;border-radius:18px;overflow:hidden;
+        border:1px solid #88666d;border-radius:18px;overflow:hidden;
       }
-      .card-modal-overlay .draw-front {background:#f0e6cf;color:#18342c;padding-bottom:20px;}
-      .card-modal-overlay .draw-front h2 {font:600 21px/1.2 Inter,sans-serif;border-radius:0;padding:14px;background:var(--deck);color:#f5f1e6;}
+      .card-modal-overlay .draw-back {background:var(--deck);color:#fff8f0;}
+      .card-modal-overlay .draw-front {background:#f0e6cf;color:#3a2525;padding-bottom:20px;}
+      .card-modal-overlay .draw-front h2 {font:600 21px/1.2 Inter,sans-serif;border-radius:0;padding:14px;background:var(--deck);color:#fff8f0;}
       .card-modal-overlay .draw-front .tile-art {margin:14px auto;filter:none;}
-      .card-modal-overlay .draw-front #draw-effect {color:#18342c;font:500 16px/1.5 Inter,sans-serif;padding-inline:18px;overflow-wrap:anywhere;}
+      .card-modal-overlay .draw-front #draw-effect {color:#3a2525;font:500 16px/1.5 Inter,sans-serif;padding-inline:18px;overflow-wrap:anywhere;}
       .card-modal-overlay .card-dismiss-hint {
-        min-height:46px;background:#f0e6cf;color:#1d302a;border:1px solid #f0e6cf;
+        min-height:46px;background:#000080;color:#fff8f0;border:1px solid #8078bd;
         border-radius:12px;font:600 15px/1.2 Inter,sans-serif;box-shadow:none;
       }
-      .card-modal-overlay .card-dismiss-hint:focus-visible {outline:2px solid #335548;outline-offset:-4px;}
+      .card-modal-overlay .card-dismiss-hint:focus-visible {outline:2px solid #ff8888;outline-offset:-4px;}
       @media(max-height:520px) {
         .card-modal-overlay .draw-front {padding-bottom:14px;}
         .card-modal-overlay .draw-front h2 {padding:10px;font-size:19px;}

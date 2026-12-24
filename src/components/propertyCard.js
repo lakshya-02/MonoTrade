@@ -28,20 +28,20 @@ function injectStyles() {
       width: 100%; height: 100dvh; max-width: none; max-height: none;
       background: transparent;
     }
-    .prop-overlay::backdrop { background: #031e2459; }
+    .prop-overlay::backdrop { background: #100c1d99; }
     .prop-card {
-      --paper: #fffefa; --ink: #163935; --muted: #48625f; --wash: #eff4f1;
-      --active: #d2f7e9; --line: #d6e4df; --warning: #a42d37;
+      --paper: #3a2525; --ink: #fff8f0; --muted: #e8d7d2; --wash: #201725;
+      --active: #5a3039; --line: #88666d; --warning: #ffb5b5;
       position: fixed; width: min(364px, calc(100vw - 24px));
       max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
       background: var(--paper); color: var(--ink); border-radius: 20px;
-      box-shadow: 0 16px 42px #001e2340; border: 1px solid var(--line);
+      box-shadow: 0 16px 42px #100c1d80; border: 1px solid var(--line);
       font: 400 14px/1.45 Inter, sans-serif; font-variant-numeric: tabular-nums;
       text-align: left; outline: none;
     }
     body.dark-theme .prop-card {
-      --paper: #1a302d; --ink: #f5f1e6; --muted: #c0cec5; --wash: #122521;
-      --active: #30473b; --line: #49605a; --warning: #ffbdbc;
+      --paper: #3a2525; --ink: #fff8f0; --muted: #e8d7d2; --wash: #201725;
+      --active: #5a3039; --line: #88666d; --warning: #ffb5b5;
     }
     .prop-card-header {
       display: flex; align-items: center; gap: 14px; padding: 16px 18px;
@@ -91,10 +91,10 @@ function injectStyles() {
       font: 600 14px Inter, sans-serif;
     }
     .prop-btn-secondary { grid-column: 1 / -1; }
-    .prop-btn-primary { background: #f0e6cf; color: #1d302a; border-color: #f0e6cf; }
+    .prop-btn-primary { background: #000080; color: #fff8f0; border-color: #8078bd; }
     .prop-btn-close { background: transparent; }
-    .prop-btn:enabled:hover { border-color: #e9c77f; }
-    .prop-btn:focus-visible { outline: 2px solid #e9c77f; outline-offset: 2px; }
+    .prop-btn:enabled:hover { border-color: #ff8888; }
+    .prop-btn:focus-visible { outline: 2px solid #ff8888; outline-offset: 2px; }
     .prop-btn:disabled { opacity: .58; cursor: not-allowed; }
     .prop-warning { color: var(--warning); font-weight: 650; }
     @media (max-height: 680px) {

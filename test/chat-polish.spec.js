@@ -7,6 +7,7 @@ async function practice(page) {
   await page.locator('#username-input').fill('Chat polish QA');
   await page.locator('#btn-practice').click();
   await expect(page).toHaveURL(/#game\//);
+  await expect(page.locator('.player-token')).toHaveCount(2);
   await expect(page.locator('#chat-input')).toBeVisible({timeout:10000});
 }
 
@@ -136,6 +137,7 @@ test('late echo clears unchanged draft without user retry; changed draft stays',
 });
 
 test('private waiting room picker and broadcast, private recipient isolation and actual server dedupe', async({browser})=>{
+  test.setTimeout(60000); // three real seats plus lobby-to-game transition
   const contexts=await Promise.all(Array.from({length:3},()=>browser.newContext({viewport:{width:1440,height:900}})));
   try {
     const [host,guest,observer]=await Promise.all(contexts.map(c=>c.newPage()));
@@ -150,6 +152,10 @@ test('private waiting room picker and broadcast, private recipient isolation and
       await expect(page.locator('#chat-input')).toBeVisible();
     }
     await expect(host.getByRole('button',{name:'Emoji picker'})).toBeVisible();
+    for(const page of [host,guest]) {
+      await expect(page.locator('#chat-input')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+      await expect(page.locator('.chat-message-list')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    }
     await expect(host.locator('#chat-emoji-picker')).toBeHidden();
     await host.getByRole('button',{name:'Emoji picker'}).click();
     await expect(host.getByRole('button',{name:'Insert House emoji'})).toBeVisible();
@@ -176,6 +182,27 @@ test('private waiting room picker and broadcast, private recipient isolation and
     expect(result.accepted).toBe(true); expect(result.duplicate).toBe(true);
     await expect(guest.getByText('One private broadcast',{exact:true})).toHaveCount(1);
     await expect(observer.getByText('One private broadcast',{exact:true})).toHaveCount(0);
+    // Compact waiting rooms intentionally have no chat table. Verify phone
+    // private delivery through the actual in-game drawer instead.
+    await host.locator('#btn-start-game').click();
+    await Promise.all([host,guest,observer].map(page=>page.waitForURL(/#game\//)));
+    await Promise.all([host,guest,observer].map(page=>expect(page.locator('.player-token')).toHaveCount(3)));
+    await expect(host.locator('#chat-input')).toBeVisible();
+    await guest.setViewportSize({width:390,height:844});
+    await guest.locator('[data-tab="chat"]').click();
+    await expect(guest.locator('#chat-input')).toBeVisible();
+    await expect(guest.locator('#chat-input')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    const hostId=await host.evaluate(()=>window.state.currentPlayer.id);
+    const phoneRecipient=guest.locator('#chat-recipient');
+    // WebKit once painted this select while its inherited visibility remained hidden.
+    await expect(phoneRecipient).toHaveCSS('visibility','visible');
+    await expect(phoneRecipient).toBeInViewport({ratio:1});
+    await phoneRecipient.selectOption(hostId,{timeout:5000});
+    await guest.locator('#chat-input').fill('Mobile private reply');
+    await guest.locator('#chat-send-btn').click();
+    await expect(host.getByText('Mobile private reply',{exact:true})).toHaveCount(1);
+    await expect(guest.locator('#chat-input')).toHaveValue('');
+    await expect(observer.getByText('Mobile private reply',{exact:true})).toHaveCount(0);
   } finally { await Promise.all(contexts.map(c=>c.close())); }
 });
 
@@ -213,4 +240,32 @@ test('legacy room echoes still confirm but an unknown receipt capability cannot 
   await page.evaluate(()=>window.echoChat(0,{chatId:undefined}));
   await expect(input).toHaveValue('');
   await expect(status).toBeHidden();
+});
+
+test('lightweight composer stays transparent and confirms real messages on desktop and phone', async({page})=>{
+  await practice(page);
+  async function checkComposer(expectEmpty) {
+    for(const selector of ['#game-chat','.chat-body','.chat-message-list','.chat-input-row','.chat-recipient-row','#chat-input','#chat-recipient','.chat-emoji-toggle']) {
+      await expect(page.locator(selector)).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    }
+    await expect(page.locator('#chat-input')).toHaveAttribute('placeholder','Message');
+    await expect(page.locator('#chat-input')).toBeInViewport({ratio:1});
+    if(expectEmpty) {
+      await expect(page.locator('.chat-empty')).toHaveText('Say hi to the table');
+      await expect(page.locator('.chat-empty-icon')).toHaveCount(0);
+    }
+  }
+  await checkComposer(true);
+  await page.locator('#chat-input').fill('Desktop table chat');
+  await page.locator('#chat-send-btn').click();
+  await expect(page.getByText('Desktop table chat',{exact:true})).toHaveCount(1);
+  await expect(page.locator('#chat-input')).toHaveValue('');
+  await expect(page.locator('.chat-empty')).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('[data-tab="chat"]').click();
+  await checkComposer(false);
+  await page.locator('#chat-input').fill('Phone table chat');
+  await page.locator('#chat-send-btn').click();
+  await expect(page.getByText('Phone table chat',{exact:true})).toHaveCount(1);
+  await expect(page.locator('#chat-input')).toHaveValue('');
 });

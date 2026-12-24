@@ -79,6 +79,23 @@ function artwork(markup) {
   return document.importNode(source.body.firstElementChild, true);
 }
 
+// Property flags fill the outer tile, independent of the rotated content
+// wrapper. Non-property spaces retain their ordinary original artwork.
+function renderTileArtwork(tile, content, space) {
+  tile.querySelector(':scope > .tile-flag-background')?.remove();
+  content.querySelector('.tile-icon')?.remove();
+  const visual = artwork(getTileIcon(space, { fullFlag: true }));
+  if (visual.classList.contains('tile-flag-background')) {
+    tile.prepend(visual);
+  } else {
+    const icon = document.createElement('div');
+    icon.className = 'tile-icon';
+    icon.append(visual);
+    content.prepend(icon);
+  }
+}
+
+
 /* ── Build a single tile element ─────────────────────────────── */
 function setTileName(node, space) {
   const shortName = getShortTileName(space);
@@ -186,10 +203,7 @@ function buildTile(space, edge) {
   const content = document.createElement('div');
   content.className = 'tile-content';
 
-  const icon = document.createElement('div');
-  icon.className = 'tile-icon';
-  icon.append(artwork(getTileIcon(space, { countryMap: true })));
-  content.appendChild(icon);
+  renderTileArtwork(tile, content, space);
 
   // Name
   const name = document.createElement('div');
@@ -480,14 +494,8 @@ export function updateBoard(gameState) {
 
         const content = ref.el.querySelector('.tile-content');
         if (content) {
-          let iconEl = content.querySelector('.tile-icon');
-          if (!iconEl) {
-            iconEl = document.createElement('div');
-            iconEl.className = 'tile-icon';
-            content.insertBefore(iconEl, content.firstChild);
-          }
           if (typeChanged || nameChanged) {
-            iconEl.replaceChildren(artwork(getTileIcon(spaceData, { countryMap: true })));
+            renderTileArtwork(ref.el, content, spaceData);
           }
 
           const nameEl = content.querySelector('.tile-name');

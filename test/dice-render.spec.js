@@ -9,7 +9,7 @@ const source = path.resolve(__dirname, '../src');
 const allowed = new Set([
   'components/dice.js', 'utils/diceOrientationMap.js',
   'styles/index.css', 'styles/lobby.css', 'styles/game.css', 'styles/board.css',
-  'styles/dice.css', 'styles/game-room.css',
+  'styles/dice.css', 'styles/game-room.css', 'styles/tiles.css', 'styles/table-layout.css',
 ]);
 async function mountDice(page) {
   await page.route(fixture + '/**', async route => {
@@ -17,7 +17,8 @@ async function mountDice(page) {
     if (!file) {
       return route.fulfill({ contentType:'text/html', body: `<!doctype html><html>
         <meta charset="utf-8"><link rel="stylesheet" href="/styles/index.css">
-        <body class="game-active">
+        <link rel="stylesheet" href="/styles/tiles.css"><link rel="stylesheet" href="/styles/table-layout.css">
+        <body class="dark-theme game-active">
           <main class="game-page"><div class="game-layout"><section class="game-board-area">
             <div class="monopoly-board-wrapper"><div class="monopoly-board">
               <div class="board-center"><div id="board-dice-slot" class="board-center-dice"></div></div>
@@ -109,4 +110,27 @@ test('reduced motion displays the actual face immediately without animations', a
   await verifyRenderedValues(page, [4,6]);
   await expect(page.locator('.dice-result')).toContainText('Total: 10');
   expect(await page.locator('.die-cube').evaluateAll(dice => dice.every(die => !die.getAnimations().length))).toBe(true);
+});
+
+test('rolling and settled dice share one ivory face and dark pip palette', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion:'no-preference' });
+  await mountDice(page);
+  const colors = () => page.locator('.die-face').evaluateAll(faces => faces.map(face => {
+    const css = getComputedStyle(face);
+    const pip = getComputedStyle(face.querySelector('.die-dot.visible'));
+    return {face: css.backgroundImage, border: css.borderTopColor, radius: css.borderTopLeftRadius, pip: pip.backgroundColor};
+  }));
+  const settled = await colors();
+  await page.evaluate(async () => {
+    const dice = await import('/components/dice.js');
+    window.pendingPaletteRoll = dice.rollDice(2, 5);
+  });
+  await expect(page.locator('.die-cube[data-pending-face]')).toHaveCount(2);
+  const rolling = await colors();
+  expect(new Set(rolling.map(JSON.stringify)).size).toBe(1);
+  expect(new Set(settled.map(JSON.stringify)).size).toBe(1);
+  expect(rolling).toEqual(settled);
+  await page.evaluate(() => window.pendingPaletteRoll);
+  await verifyRenderedValues(page, [2,5]);
+  expect(await colors()).toEqual(settled);
 });

@@ -5,6 +5,7 @@ const { Server } = require('socket.io');
 const { GameEngine } = require('./gameEngine');
 const { practiceStep, answerPracticeTrade } = require('./practice');
 const { RollRequestGate } = require('./rollPolicy');
+const { isEndTurnReady } = require('./endTurnPolicy');
 const {
   assignReconnectToken,
   rotateReconnectToken,
@@ -130,6 +131,20 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       engine.endTurn();
       startTurnTimer(roomCode);
       io.to(roomCode).emit('turn-changed', { gameState: engine.getState() });
+      return;
+    }
+
+    if (currentRoom.settings?.endTurnRuleVersion === 1 && isEndTurnReady(engine)
+        && engine.endTurnReadyFor === currentPlayer.id && engine.endTurnReadyAt <= Date.now()) {
+      currentPlayer.missedTurns = 0;
+      rollRequestGate.finishTurn(roomCode, currentPlayer.id);
+      engine.endTurn();
+      startTurnTimer(roomCode);
+      io.to(roomCode).emit('turn-changed', { gameState: engine.getState(), autoEnded: true });
+      if (engine.gameOver) {
+        clearTurnTimer(roomCode);
+        io.to(roomCode).emit('game:over', { winner: engine.winner, gameState: engine.getState() });
+      }
       return;
     }
 
@@ -447,7 +462,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       engine: null,
       visibility: isPublic ? 'public' : 'private',
       startsAt: null,
-      settings: roomSettings(data.settings, isPublic, 1, 1),
+      settings: roomSettings(data.settings, isPublic, 1, 1, 1),
       deadlines: new Map(),
       rolls: new Map(),
       kickedPlayerIds: new Set(),
@@ -899,7 +914,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     if (room.visibility === 'public' && room.players.length > 1) return;
     const isPublic = room.players.length === 1 && settings.privateRoom === false;
     room.visibility = isPublic ? 'public' : 'private';
-    room.settings = roomSettings(settings, isPublic, room.players.length, room.settings?.taxRuleVersion);
+    room.settings = roomSettings(settings, isPublic, room.players.length, room.settings?.taxRuleVersion, room.settings?.endTurnRuleVersion);
     io.to(code).emit('lobby-settings-updated', { settings: room.settings, visibility: room.visibility });
     updatePublicCountdown(room);
   });

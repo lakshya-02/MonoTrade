@@ -31,6 +31,8 @@ let copyTimeout = null;
 let connectionHint = '';
 let pendingAction = null;
 let joinTargetCode = '';
+let rosterNotice = '';
+let rosterNoticeRoom = '';
 
 /** Normalize mixed server/client player identity fields */
 function normalizePlayer(p = {}) {
@@ -191,7 +193,6 @@ function buildLobbyHTML() {
     </video>
     <header class="lobby-tools">
       <button id="btn-how"><b>?</b> How to play</button>
-      <button id="btn-motion" type="button" aria-label="Pause background video" title="Pause background video" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5v14M15 5v14"/></svg></button>
       <button id="btn-sound" aria-label="Sound" aria-pressed="${!SoundManager.isMuted()}"></button>
     </header>
     <div class="lobby-stage">
@@ -204,13 +205,13 @@ function buildLobbyHTML() {
           <img class="lobby-intro-art" src="/islands.svg#still" alt="" width="1440" height="820">
         </div>
       </div>
-      <section id="lobby-card" class="lobby-card"></section>
+      <section id="lobby-card" class="lobby-card"></section><span id="room-join-announcer" class="sr-only" role="status" aria-live="polite"></span>
     </div>
     <dialog id="how" class="rules-guide" aria-labelledby="how-title">
       <header class="rules-guide-header"><span>Player guide</span><h2 id="how-title">Rules &amp; instructions</h2><p>Buy properties, collect rent and be the last player standing.</p></header>
       <div class="rules-guide-facts"><span><strong>$1,500</strong> default cash</span><span><strong>2–5</strong> players</span><span><strong>5 sec</strong> default bid</span></div>
       <ol class="rules-steps">
-        <li class="rules-step"><span aria-hidden="true">01</span><div><strong>Roll &amp; move</strong><p>Roll the dice, follow the board and collect $200 when passing GO. Doubles give you another roll unless you go to jail. New rooms draw a tax bill when you land on tax.</p></div></li>
+        <li class="rules-step"><span aria-hidden="true">01</span><div><strong>Roll &amp; move</strong><p>Roll the dice, follow the board and collect $200 when passing GO. Doubles give you another roll unless you go to jail. New rooms draw a tax bill on tax tiles and automatically end a ready turn after 15 seconds.</p></div></li>
         <li class="rules-step"><span aria-hidden="true">02</span><div><strong>Buy or auction</strong><p>Buy available properties or pass to auction. A valid bid resets the timer within the hard auction limit.</p></div></li>
         <li class="rules-step"><span aria-hidden="true">03</span><div><strong>Collect rent</strong><p>Earn rent when other players land on your properties. Select any board tile to inspect its deed and rent ladder.</p></div></li>
         <li class="rules-step"><span aria-hidden="true">04</span><div><strong>Trade &amp; build</strong><p>Use the trade panel to offer cash and properties. Complete a color group, then build evenly for higher rent.</p></div></li>
@@ -231,19 +232,15 @@ function setupPage() {
   howDialog.addEventListener('close', () => howButton.focus({ preventScroll: true }));
   const video = document.querySelector('.lobby-scene');
   const motion = matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 960px)');
-  const motionButton = document.getElementById('btn-motion');
-  let paused = localStorage.getItem('monotrade_background_paused') === 'true';
   const syncScene = () => {
-    const eligible = motion.matches && lobbyState !== 'waiting';
-    motionButton.hidden = !eligible;
-    motionButton.setAttribute('aria-label', paused ? 'Play background video' : 'Pause background video');
-    motionButton.title = motionButton.getAttribute('aria-label');
-    motionButton.innerHTML = paused ? '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 5 12 7-12 7z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5v14M15 5v14"/></svg>';
-    if (!eligible || paused || document.hidden) { video.pause(); video.classList.remove('ready'); }
-    else video.play().catch(() => {});
+    if (!motion.matches || lobbyState === 'waiting' || document.hidden) {
+      video.pause();
+      video.classList.remove('ready');
+    } else {
+      video.play().catch(() => {});
+    }
   };
   video.onplaying = () => video.classList.add('ready');
-  motionButton.onclick = () => { paused = !paused; localStorage.setItem('monotrade_background_paused', String(paused)); syncScene(); };
   document.addEventListener('visibilitychange', syncScene);
   sceneSync = syncScene;
   motion.onchange = syncScene;
@@ -306,6 +303,7 @@ function buildWaitingState() {
   const alone = state.currentPlayer.isHost && state.players.length === 1;
   const expanded = document.getElementById('room-settings')?.open ?? (wideRoom.matches && !isPublic);
   const settings = state.lobbySettings;
+  const openSeats = Math.max(0, (settings.maxPlayers || 5) - state.players.length);
   const options = (values, current, format) => values.map(n =>
     `<option value="${n}" ${n === current ? 'selected' : ''}>${format(n)}</option>`).join('');
   const timerLabel = n => n >= 3600 ? 'Unlimited' : n + ' sec';
@@ -317,12 +315,13 @@ function buildWaitingState() {
     </div>
     <div class="waiting-grid">
     <div class="room-roster">
-    <h3>Players <small>${state.players.length} / ${settings.maxPlayers}</small></h3>
+    <h3 class="room-roster-heading">Players <small>${state.players.length} / ${settings.maxPlayers}</small><span class="open-seat-count">${openSeats ? `${openSeats} open ${openSeats === 1 ? 'seat' : 'seats'}` : 'Room full'}</span></h3>
+      ${rosterNoticeRoom === state.roomCode && rosterNotice ? `<p class="room-join-notice">${escapeHTML(rosterNotice)}</p>` : ''}
     <div id="player-list">${state.players.map(p => `
       <div class="lobby-player-card-3d lobby-row">
         ${getAvatarSVG(p.avatar, p.color)}
         <strong>${escapeHTML(p.name)}${p.id === state.currentPlayer.id ? ' (you)' : ''}</strong>
-        <small>${!p.connected ? 'Offline' : p.isHost && !isPublic ? 'Host' : 'Ready'}</small>
+        <small>${!p.connected ? 'Offline' : p.isHost && !isPublic ? 'Host' : 'Joined'}</small>
         ${host && !p.isHost ? `<button class="btn-kick" aria-label="Remove ${escapeHTML(p.name)}" data-player-id="${escapeHTML(p.id)}" data-player-name="${escapeHTML(p.name)}">×</button>` : ''}
       </div>`).join('')}</div>
     <fieldset><legend>Choose your game piece</legend><div class="token-options">${renderTokenButtons({compact:true})}</div></fieldset>
@@ -340,8 +339,8 @@ function buildWaitingState() {
     ${host ? `
       <label>Starting cash<select id="setting-starting-money">${options([1000,1500,2000,2500,5000], settings.startingMoney, n => '$' + n)}</select></label>
       <label>Turn timer<select id="setting-turn-timer">${options([30,60,90,120,99999], settings.turnTimer, timerLabel)}</select></label>
-      <label>Auction timer<select id="setting-auction" aria-describedby="bid-note">${options([5,6,10,15], settings.auctionSeconds, timerLabel)}</select></label>
-      <small id="bid-note">Valid bids reset the countdown, within the 15-second auction limit.</small>` : ''}
+      <label>Auction timer<select id="setting-auction" aria-describedby="bid-note">${options(settings.endTurnRuleVersion === 1 ? [4,5] : [5,6,10,15], settings.auctionSeconds, timerLabel)}</select></label>
+      <small id="bid-note">Valid bids reset the countdown, within the 15-second auction limit. ${settings.endTurnRuleVersion === 1 ? 'Once actions are complete, the turn ends automatically in 15 seconds.' : ''}</small>` : ''}
     </div></details>` : ''}
     ${host && alone ? `<label class="solo" for="setting-solo-mode"><input type="checkbox" id="setting-solo-mode" ${settings.soloMode ? 'checked' : ''}> Solo practice</label>` : ''}
     ${host ? '' : `<div class="rules-summary">Starting cash $${Number(settings.startingMoney)} · ${timerLabel(Number(settings.turnTimer))} per turn · ${settings.auctionSeconds}s per bid</div>`}
@@ -650,6 +649,8 @@ function handleSocketDisconnect() {
 }
 
 function handlePlayerJoined(data) {
+  const priorRoom = state.roomCode;
+  const priorIds = new Set(state.players.map(player => player.id));
   const practice = pendingAction === 'practice' && data.roomCode && data.visibility === 'private';
   if (data.roomCode) {
     if ('visibility' in data) isPublic = data.visibility === 'public';
@@ -661,6 +662,16 @@ function handlePlayerJoined(data) {
     saveReconnectToken(data.roomCode, data.reconnectToken);
   }
   state.players = normalizePlayers(data.players || state.players);
+  const room = data.roomCode || priorRoom;
+  if (room !== rosterNoticeRoom) { rosterNoticeRoom = room; rosterNotice = ''; }
+  if (priorRoom === room) {
+    const joined = state.players.filter(player => player.id !== state.currentPlayer.id && !priorIds.has(player.id));
+    if (joined.length) {
+      rosterNotice = `${joined.map(player => player.name).join(', ')} joined the room`;
+      const announcer = document.getElementById('room-join-announcer');
+      if (announcer) announcer.textContent = rosterNotice;
+    }
+  }
   
   // Update host status if we are in the players list
   const me = state.players.find(p => p.id === state.currentPlayer.id);
@@ -702,7 +713,9 @@ function handlePlayerJoined(data) {
 }
 
 function handlePlayerLeft(data) {
+  const departed = state.players.find(p => p.id === data.playerId);
   state.players = normalizePlayers(data.players || state.players.filter(p => p.id !== data.playerId));
+  if (departed) { rosterNoticeRoom = state.roomCode; rosterNotice = departed.name + ' left the room'; const announcer = document.getElementById('room-join-announcer'); if (announcer) announcer.textContent = rosterNotice; }
   
   // Update host status if it got transferred to us
   const me = state.players.find(p => p.id === state.currentPlayer.id);

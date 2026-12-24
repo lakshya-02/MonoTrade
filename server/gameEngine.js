@@ -53,7 +53,7 @@ class GameEngine {
     this.winner = null;
     this.pendingAction = null;
     this.auction = null;
-    this.auctionDurationMs = ([5,6,10,15].includes(settings.auctionSeconds) ? settings.auctionSeconds : 5) * 1000;
+    this.auctionDurationMs = ((settings.endTurnRuleVersion === 1 ? [4,5] : [5,6,10,15]).includes(settings.auctionSeconds) ? settings.auctionSeconds : 5) * 1000;
     this.trades = new Map();
     this.tradeIdCounter = 0;
     this.actionLog = [];
@@ -573,7 +573,11 @@ class GameEngine {
   _resolveAuction() {
     const winner = this.auction.currentBidder;
     const position = this.auction.position;
-    const nextPhase = this.auction.nextPhase || 'end-turn';
+    const current = this.getCurrentPlayer();
+    // A pending purchase after doubles must resume the same player's extra
+    // roll, whether the deed sells or remains unsold. Explicit waiting is
+    // still required when the former current player surrendered mid-auction.
+    const nextPhase = this.auction.nextPhase || (this.doublesCount > 0 && current && !current.inJail && !current.isBankrupt ? 'rolling' : 'end-turn');
 
     const winnerPlayer = this.players.get(winner);
     if (!winnerPlayer || winnerPlayer.isBankrupt || winnerPlayer.money < this.auction.currentBid) {
@@ -1581,6 +1585,7 @@ class GameEngine {
       auction: this.auction,
       serverTime: Date.now(),
       turnExpiresAt: this.turnExpiresAt || null,
+      endTurnReadyAt: this.endTurnReadyAt || null,
       turnTimer: this.turnExpiresAt ? Math.max(0, Math.ceil((this.turnExpiresAt - Date.now()) / 1000)) : null,
       mortgagedProperties: Array.from(this.mortgagedProperties),
       actionLog: this.actionLog,

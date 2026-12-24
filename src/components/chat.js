@@ -85,7 +85,7 @@ function injectStyles() {
       min-width: 18px;
       height: 18px;
       border-radius: 9px;
-      background: #FF6B6B;
+      background: #000080;
       color: #fff;
       font-size: 10px;
       font-weight: 700;
@@ -93,7 +93,7 @@ function injectStyles() {
       align-items: center;
       justify-content: center;
       padding: 0 5px;
-      box-shadow: 0 2px 8px rgba(255, 107, 107, 0.4);
+      box-shadow: 0 2px 8px rgba(0, 0, 128, 0.22);
       opacity: 0;
       transform: scale(0);
       transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -119,8 +119,8 @@ function injectStyles() {
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: #4ECDC4;
-      box-shadow: 0 0 6px rgba(78, 205, 196, 0.6);
+      background: #bcb8ef;
+      box-shadow: 0 0 6px rgba(188, 184, 239, 0.2);
       flex-shrink: 0;
       animation: chatLivePulse 2s ease-in-out infinite;
     }
@@ -225,14 +225,13 @@ function injectStyles() {
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      padding: 24px;
+      gap: 0;
+      padding: 12px 8px;
       color: var(--text-muted);
       font-size: 12px;
-      font-style: italic;
-      animation: chatMsgIn 0.22s ease;
+      font-style: normal;
+      text-align: center;
     }
-    .chat-empty-icon { font-size: 28px; opacity: 0.5; }
 
     /* ── Input Area ──────────────────────────────────────────────── */
     .chat-input-row {
@@ -265,8 +264,8 @@ function injectStyles() {
       width: 32px; height: 32px;
       border-radius: 50%;
       border: none;
-      background: #4ECDC4;
-      color: #0d0b14;
+      background: #bcb8ef;
+      color: #171124;
       font-size: 14px;
       cursor: pointer;
       display: flex;
@@ -276,46 +275,69 @@ function injectStyles() {
       transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
     }
     .chat-send-btn:hover {
-      background: #5ee0d6;
+      background: #d8d8ff;
       transform: scale(1.1);
-      box-shadow: 0 4px 14px rgba(78,205,196,0.35);
+      box-shadow: 0 4px 14px rgba(188,184,239,0.2);
     }
     .chat-send-btn:active { transform: scale(0.92); }
     .chat-send-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
-    /* One dark Jade & Gold composer in the waiting room and live game. */
+    /* One transparent night composer in the waiting room and live game. */
     body.dark-theme #game-chat {
-      --bg-secondary: #1a3b39; --bg-card: #254a46; --bg-card-hover: #355e58;
-      --glass-border: #4b716b; --text-primary: #f4f7f2; --text-secondary: #e3f0e7;
-      --text-muted: #b9cec8; --accent-primary: #55d6a4;
-      background: #1a3b39; color: #f4f7f2; border-color: #4b716b;
+      --bg-secondary: #3a2525; --bg-card: #201725; --bg-card-hover: #5a3039;
+      --glass-border: #88666d; --text-primary: #fff8f0; --text-secondary: #fff8f0;
+      --text-muted: #e8d7d2; --accent-primary: #9e2a3a;
+      background: transparent; color: #fff8f0; border-color: #88666d;
     }
     body.dark-theme #game-chat :is(.chat-body,.chat-message-list) {
-      background: #1a3b39; color: #f4f7f2;
+      background: transparent; color: #fff8f0;
     }
     body.dark-theme #game-chat .chat-message-list {min-height: 44px; padding: 8px;}
     body.dark-theme #game-chat :is(.chat-recipient-row,.chat-input-row) {
-      color: #b9cec8; background: #1a3b39; border-color: #4b716b;
-      padding: 6px 8px; gap: 6px; flex-shrink: 0;
+      color: #e8d7d2; background: transparent; border-color: #88666d66;
+      padding: 4px 6px; gap: 4px; flex-shrink: 0;
     }
     body.dark-theme #game-chat .chat-recipient-select,
     body.dark-theme #game-chat .chat-input-field {
       min-width: 0; height: 36px; margin: 0; padding: 0 8px;
-      color: #f4f7f2; background: #102b2a; border: 1px solid #4b716b; border-radius: 10px;
+      color: #fff8f0; background-color: transparent; border: 1px solid #88666d; border-radius: 8px;
     }
-    body.dark-theme #game-chat .chat-input-field {width: 0; font-size: 13px;}
-    body.dark-theme #game-chat .chat-input-field::placeholder {color: #b9cec8;}
-    body.dark-theme #game-chat .chat-recipient-select option {background: #102b2a;color:#f4f7f2;}
+    body.dark-theme #game-chat .chat-recipient-select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23e8d7d2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+      background-repeat:no-repeat; background-size:16px; background-position:right 8px center;
+      padding-right:28px; appearance:none;
+    }
+    body.dark-theme #game-chat .chat-input-field {width: 0; font-size: 13px; background:transparent;}
+    body.dark-theme #game-chat .chat-input-field:focus {border-color:#ff8888; background:transparent;}
+    body.dark-theme #game-chat .chat-input-field::placeholder {color: #e8d7d2;}
+    body.dark-theme #game-chat .chat-recipient-select option {background: #201725;color:#fff8f0;}
     body.dark-theme #game-chat .chat-send-btn {
       width: 36px; height: 36px; flex-shrink: 0; padding: 0; margin: 0;
-      color: #102b2a; background: #55d6a4; border: 1px solid #55d6a4; border-radius: 12px; box-shadow:none;
+      color: #e8d7d2; background: transparent; border: 1px solid #88666d; border-radius: 8px; box-shadow:none;
+      transition:background-color 120ms ease,border-color 120ms ease,color 120ms ease;
+    }
+    body.dark-theme #game-chat .chat-send-btn:enabled:hover {
+      color:#fff8f0; background:#9e2a3a1a; border-color:#ff8888; transform:none; box-shadow:none;
+    }
+    body.dark-theme #game-chat .chat-send-btn:active {transform:none;}
+    /* The desktop waiting room has its own table styles. Keep the same
+       transparent controls there without changing the lobby layout. */
+    body.dark-theme #lobby-page #game-chat :is(.chat-input-field,.chat-recipient-select,.chat-input-row,.chat-recipient-row,.chat-emoji-toggle,.chat-send-btn) {
+      background-color:transparent;
+    }
+    body.dark-theme #lobby-page #game-chat .chat-send-btn {
+      color:#e8d7d2; border:1px solid #88666d;
+    }
+    body.dark-theme #lobby-page #game-chat :is(.chat-send-btn,.chat-emoji-toggle):hover,
+    body.dark-theme #lobby-page #game-chat .chat-emoji-toggle[aria-expanded="true"] {
+      background-color:#9e2a3a1a; border-color:#ff8888;
     }
     body.dark-theme #game-chat :is(.chat-input-field,.chat-recipient-select,.chat-send-btn):focus-visible {
-      outline: 2px solid #efc76e; outline-offset: 1px;
+      outline: 2px solid #ff8888; outline-offset: 1px;
     }
-    body.dark-theme #game-chat .chat-header-title {color:#f4f7f2;}
-    body.dark-theme #game-chat .chat-msg-system .chat-msg-text {color:#b9cec8;}
-    body.dark-theme #game-chat .chat-msg-private-indicator {color:#ffc2f1;}
-    body.dark-theme #game-chat .chat-send-status {color:#efc76e;}
+    body.dark-theme #game-chat .chat-header-title {color:#fff8f0;}
+    body.dark-theme #game-chat .chat-msg-system .chat-msg-text {color:#e8d7d2;}
+    body.dark-theme #game-chat .chat-msg-private-indicator {color:#ffb5b5;}
+    body.dark-theme #game-chat .chat-send-status {color:#ffb5b5;}
     @media (pointer: coarse) {
       body.dark-theme #game-chat :is(.chat-input-field,.chat-send-btn,.chat-recipient-select) {height:44px;}
       body.dark-theme #game-chat .chat-send-btn {width:44px;}
@@ -323,27 +345,27 @@ function injectStyles() {
     #game-chat .chat-input-field { min-width: 0; width: 0; }
     #game-chat .chat-emoji-toggle {
       width: 36px; height: 36px; padding: 0; display: grid; place-items: center;
-      flex: 0 0 auto; color: var(--text-primary, #f4f7f2); font: 600 16px/1 system-ui;
-      background: var(--bg-card, #254a46); border: 1px solid var(--glass-border, #4b716b);
-      border-radius: 12px; cursor: pointer;
+      flex: 0 0 auto; color: var(--text-primary, #fff8f0); font: 600 16px/1 system-ui;
+      background: transparent; border: 1px solid var(--glass-border, #88666d);
+      border-radius: 8px; cursor: pointer;
     }
     #game-chat .chat-emoji-toggle[aria-expanded="true"], #game-chat .chat-emoji-toggle:hover {
-      background: var(--bg-card-hover, #355e58); border-color: var(--accent-primary, #55d6a4);
+      background: var(--bg-card-hover, #5a3039); border-color: var(--accent-primary, #9e2a3a);
     }
     #game-chat .chat-emoji-picker {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); gap: 5px;
-      flex: 0 0 auto; padding: 6px 10px; background: var(--bg-card, #254a46);
-      border-top: 1px solid var(--glass-border, #4b716b);
+      flex: 0 0 auto; padding: 6px 10px; background: var(--bg-card, #201725);
+      border-top: 1px solid var(--glass-border, #88666d);
     }
     #game-chat .chat-emoji-picker[hidden] { display: none !important; }
     #game-chat .chat-emoji-picker button {
       min-width: 36px; min-height: 36px; padding: 3px; font-size: 18px; line-height: 1;
-      background: var(--bg-secondary, #1a3b39); color: var(--text-primary, #f4f7f2);
-      border: 1px solid var(--glass-border, #4b716b); border-radius: 9px; cursor: pointer;
+      background: var(--bg-secondary, #3a2525); color: var(--text-primary, #fff8f0);
+      border: 1px solid var(--glass-border, #88666d); border-radius: 9px; cursor: pointer;
     }
-    #game-chat .chat-emoji-picker button:hover { background: var(--bg-card-hover, #355e58); }
+    #game-chat .chat-emoji-picker button:hover { background: var(--bg-card-hover, #5a3039); }
     #game-chat :is(.chat-emoji-toggle, .chat-emoji-picker button):focus-visible {
-      outline: 2px solid #efc76e; outline-offset: 2px;
+      outline: 2px solid #ff8888; outline-offset: 2px;
     }
     @media (pointer: coarse) {
       #game-chat .chat-emoji-toggle { width: 44px; height: 44px; }
@@ -384,26 +406,26 @@ function injectStyles() {
       transition: background 0.2s, border-color 0.2s;
     }
     .chat-recipient-select:focus {
-      background: rgba(78, 205, 196, 0.08);
-      border-color: rgba(78, 205, 196, 0.4);
+      background: rgba(158, 42, 58, 0.12);
+      border-color: rgba(158, 42, 58, 0.4);
     }
     .chat-recipient-select option {
-      background: #1e1b29;
+      background: #171124;
       color: #fff;
     }
 
     /* ── Private Messages ────────────────────────────────────────── */
     .chat-msg.chat-msg-private {
-      background: rgba(230, 78, 205, 0.07) !important;
-      border-left: 3px solid #E64ECD;
+      background: rgba(158,42,58,0.18) !important;
+      border-left: 3px solid #9e2a3a;
     }
     .chat-msg.chat-msg-private:hover {
-      background: rgba(230, 78, 205, 0.12) !important;
+      background: rgba(158,42,58,0.28) !important;
     }
     .chat-msg-private-indicator {
       font-size: 9px;
       font-weight: 750;
-      color: #E64ECD;
+      color: #9e2a3a;
       text-transform: uppercase;
       letter-spacing: 0.5px;
       margin-left: 6px;
@@ -430,11 +452,11 @@ function syncBadge() {
     let text = unreadCount > 99 ? '99+' : unreadCount;
     if (hasUnreadPrivate) {
       text = '🔒 ' + text;
-      badgeEl.style.background = '#E64ECD';
-      badgeEl.style.boxShadow = '0 2px 8px rgba(230, 78, 205, 0.4)';
+      badgeEl.style.background = '#9e2a3a';
+      badgeEl.style.boxShadow = '0 2px 8px rgba(158, 42, 58, 0.22)';
     } else {
-      badgeEl.style.background = '#FF6B6B';
-      badgeEl.style.boxShadow = '0 2px 8px rgba(255, 107, 107, 0.4)';
+      badgeEl.style.background = '#000080';
+      badgeEl.style.boxShadow = '0 2px 8px rgba(0, 0, 128, 0.22)';
     }
     badgeEl.textContent = text;
     badgeEl.classList.add('visible');
@@ -574,7 +596,7 @@ function updateEmptyState() {
   if (!hasMessages && !existing) {
     const empty = document.createElement('div');
     empty.className = 'chat-empty';
-    empty.innerHTML = `<div class="chat-empty-icon">💬</div><span>No messages yet…</span>`;
+    empty.textContent = 'Say hi to the table';
     messageList.appendChild(empty);
   } else if (hasMessages && existing) {
     existing.remove();
@@ -715,7 +737,7 @@ export function createChat(container) {
   inputField.className = 'chat-input-field';
   inputField.id = 'chat-input';
   inputField.setAttribute('aria-label', 'Chat message');
-  inputField.placeholder = 'Say something…';
+  inputField.placeholder = 'Message';
   inputField.maxLength = 200;
   inputField.autocomplete = 'off';
   inputField.value = savedDraft;
@@ -742,7 +764,7 @@ export function createChat(container) {
   emojiToggle.setAttribute('aria-controls', reactions.id);
   emojiToggle.setAttribute('aria-expanded', 'false');
   emojiToggle.title = 'Choose an emoji';
-  emojiToggle.textContent = '\u{1f642}';
+  emojiToggle.innerHTML = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14.5a4.5 4.5 0 0 0 8 0M9 9.5h.01M15 9.5h.01"/></svg>`;
   const closePicker = (restoreFocus = false) => {
     reactions.hidden = true;
     emojiToggle.setAttribute('aria-expanded', 'false');

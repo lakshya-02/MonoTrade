@@ -34,25 +34,36 @@ fs.writeFileSync(path.join(extension,'worker.js'),'chrome.runtime.onInstalled.ad
     await worker.evaluate(async(base)=>{ const tab=(await chrome.tabs.query({})).find(t=>t.url?.startsWith(base+'/')); if (!tab) throw Error('Isolated local tab not found'); await chrome.tabs.setZoom(tab.id,1); },url);
     await page.waitForFunction(()=>innerWidth>1000);
     const before=await dimensions();
-    const zoom=await worker.evaluate(async(base)=>{
-      const tab=(await chrome.tabs.query({})).find(t=>t.url?.startsWith(base+'/'));
-      if (!tab) throw Error('Isolated local tab not found');
-      await chrome.tabs.setZoom(tab.id,2);
-      return await chrome.tabs.getZoom(tab.id);
-    },url);
-    await page.waitForFunction(w=>innerWidth<=w*.55,before.viewport[0]);
-    await page.waitForFunction(()=>document.querySelectorAll('.game-center-area .sidebar-players .player-card').length===2);
-    const after=await dimensions();
-    const layout=await page.evaluate(()=>{
-      const board=document.querySelector('.monopoly-board').getBoundingClientRect();
-      const button=document.querySelector('.dice-roll-btn').getBoundingClientRect();
-      const roster=document.querySelectorAll('.game-center-area .sidebar-players .player-card').length;
-      return {board:[board.x,board.y,board.right,board.bottom],roll:[button.x,button.y,button.right,button.bottom],roster,viewport:[innerWidth,innerHeight]};
-    });
-    console.log(JSON.stringify({zoom,before,after,layout},null,2));
-    await page.screenshot({scale:'css',path:path.join(out,'actual-browser-200-percent.png')});
-    if (zoom!==2 || after.viewport[0]>before.viewport[0]*.55 || after.scroll[0]>after.client[0]+1 || layout.roster!==2 || layout.board[2]-layout.board[0]<200 || layout.board[3]-layout.board[1]<200 ||
-        layout.roll[0]<0 || layout.roll[1]<0 || layout.roll[2]>layout.viewport[0] || layout.roll[3]>layout.viewport[1]) throw Error('200% layout check failed');
-    console.log('PASS: Chrome extension verified actual tab zoom 2.0 and reflow');
+    for (const factor of [1.25,1.5,1.75,2]) {
+      const zoom=await worker.evaluate(async({base,factor})=>{
+        const tab=(await chrome.tabs.query({})).find(t=>t.url?.startsWith(base+'/'));
+        if (!tab) throw Error('Isolated local tab not found');
+        await chrome.tabs.setZoom(tab.id,factor);
+        return await chrome.tabs.getZoom(tab.id);
+      },{base:url,factor});
+      await page.waitForFunction(({w,factor})=>Math.abs(innerWidth-w/factor)<=3,{w:before.viewport[0],factor});
+      if (factor===2) await page.waitForFunction(()=>document.querySelectorAll('.game-center-area .sidebar-players .player-card').length===2);
+      const after=await dimensions();
+      const layout=await page.evaluate(()=>{
+        const board=document.querySelector('.monopoly-board').getBoundingClientRect();
+        const area=document.querySelector('.game-board-area').getBoundingClientRect();
+        const button=document.querySelector('.dice-roll-btn').getBoundingClientRect();
+        const roster=document.querySelectorAll('.game-center-area .sidebar-players .player-card').length;
+        const footer=document.querySelector('.game-page > .sidebar-tab-header')?.getBoundingClientRect();
+        const visibleBottom=Math.min(innerHeight,area.bottom,footer?.height>0?footer.top:innerHeight);
+        const bottomTiles=[...document.querySelectorAll('.board-tile[data-edge="bottom"]')];
+        return {board:[board.x,board.y,board.right,board.bottom],roll:[button.x,button.y,button.right,button.bottom],roster,
+          viewport:[innerWidth,innerHeight],visibleBottom,bottomCount:bottomTiles.length,
+          bottomVisible:bottomTiles.every(tile=>tile.getBoundingClientRect().bottom<=visibleBottom+1)};
+      });
+      console.log(JSON.stringify({zoom,before,after,layout},null,2));
+      await page.screenshot({scale:'css',path:path.join(out,`actual-browser-${Math.round(factor*100)}-percent.png`)});
+      if (Math.abs(zoom-factor)>.001 || after.scroll[0]>after.client[0]+1 || (factor===2&&layout.roster!==2) ||
+          layout.board[2]-layout.board[0]<200 || layout.board[3]-layout.board[1]<200 ||
+          layout.board[0]<-1 || layout.board[1]<-1 || layout.board[2]>layout.viewport[0]+1 || layout.board[3]>layout.visibleBottom+1 ||
+          layout.bottomCount<9 || !layout.bottomVisible ||
+          layout.roll[0]<0 || layout.roll[1]<0 || layout.roll[2]>layout.viewport[0] || layout.roll[3]>layout.viewport[1]) throw Error(`${factor*100}% layout or bottom-row clipping check failed`);
+    }
+    console.log('PASS: Chrome extension verified actual tab zoom 125–200%, reflow and bottom-row visibility');
   } finally { await context.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1});

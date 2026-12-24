@@ -45,7 +45,7 @@ test('quick play left panel stays compact with visible roster and back',async({p
   await expect(page.locator('#btn-quick-play')).toBeVisible();
 });
 
-test('silent cinematic lobby restores all pawn colors and can pause motion', async ({page})=>{
+test('silent cinematic lobby restores all pawn colors and respects reduced motion', async ({page})=>{
   await page.setViewportSize({width:1440,height:900});
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto(baseURL);
@@ -54,13 +54,7 @@ test('silent cinematic lobby restores all pawn colors and can pause motion', asy
   await expect(video).toHaveClass(/ready/);
   await expect(video).toHaveJSProperty('muted',true);
   await expect(video).toHaveCSS('opacity','1');
-  await page.getByRole('button',{name:'Pause background video'}).click();
-  await expect(video).toHaveJSProperty('paused',true);
-  await expect(video).not.toHaveClass(/ready/);
-  await page.reload();
-  await expect(page.getByRole('button',{name:'Play background video'})).toBeVisible();
-  await page.getByRole('button',{name:'Play background video'}).click();
-  await expect(video).toHaveClass(/ready/);
+  await expect(page.getByRole('button',{name:'Pause background video'})).toHaveCount(0);
   await page.emulateMedia({reducedMotion:'reduce'});
   await expect(video).toHaveJSProperty('paused',true);
   await page.locator('#username-input').fill('VideoQA');

@@ -60,6 +60,11 @@ function injectStyles() {
     }
 
     .die-perspective {
+      /* One material for every face, whether it is rolling or settled. */
+      --die-face-fill: linear-gradient(150deg, #fff9e8, #e7ddc1);
+      --die-rim: #c4b99b;
+      --die-pip: #22342b;
+      --die-pip-shadow: inset 0 1px 1px #061711;
       width: 60px;
       height: 60px;
       perspective: 680px;
@@ -83,12 +88,10 @@ function injectStyles() {
       grid-template-columns: repeat(3, 1fr);
       grid-template-rows: repeat(3, 1fr);
       padding: 8px;
-      border: 1px solid rgba(167, 155, 255, 0.74);
-      border-radius: 11px;
-      background: linear-gradient(145deg, #27233b, #11101b 72%);
-      box-shadow:
-        inset 4px 4px 10px rgba(255, 255, 255, 0.08),
-        inset -5px -6px 12px rgba(0, 0, 0, 0.34);
+      border: 1px solid var(--die-rim);
+      border-radius: 6px;
+      background: var(--die-face-fill);
+      box-shadow: inset 0 1px 1px #fff, inset 0 -1px 1px #9c9075;
       backface-visibility: hidden;
     }
 
@@ -120,8 +123,8 @@ function injectStyles() {
       align-self: center;
       justify-self: center;
       border-radius: 50%;
-      background: #f7f5ff;
-      box-shadow: 0 0 7px rgba(139, 124, 255, 0.72);
+      background: var(--die-pip);
+      box-shadow: var(--die-pip-shadow);
     }
 
     .die-dot.visible { display: block; }

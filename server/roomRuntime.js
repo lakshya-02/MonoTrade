@@ -1,3 +1,4 @@
+const { syncEndTurnDeadline } = require('./endTurnPolicy');
 const { randomInt, randomUUID } = require('node:crypto');
 const { serialize, deserialize } = require('node:v8');
 const { GameEngine } = require('./gameEngine');
@@ -244,7 +245,7 @@ function installRoomRuntime(io, apply) {
       // if there are no positively identified live new-protocol seats.
       const existingSeat = reconnectProbe && before?.players.find(p => p.id === input.playerId);
       const legacyGrace = Boolean(redis && existingSeat && !existingSeat.connectionWorkerId &&
-        before.gameStarted && !before.legacyReconnectGraceUsed &&
+        before.gameStarted && before.settings?.endTurnRuleVersion !== 1 && !before.legacyReconnectGraceUsed &&
         before.deadlines.get('turn') <= Date.now() &&
         !before.players.some(p => p.connected && p.connectionWorkerId));
       if (before && !legacyGrace && !['deadline','disconnect','presence-check'].includes(event) && [...before.deadlines.values()].some(due => due <= Date.now())) {
@@ -369,6 +370,21 @@ function installRoomRuntime(io, apply) {
         for (const event of events) {
           const payload = event[2];
           if (payload?.gameState && room.engine) event[2] = { ...payload, gameState: room.engine.getState() };
+        }
+      }
+      // Synchronize the authoritative ready-phase deadline once per committed
+      // mutation, and include it in every corresponding final-state event.
+      if (!rejected && room?.engine && room.settings?.endTurnRuleVersion === 1 && !['get-game-state', 'send-chat'].includes(event)) {
+        syncEndTurnDeadline(room);
+        const state = room.engine.getState();
+        for (const entry of events) {
+          const payload = entry[2];
+          if (payload?.gameState && payload.gameState.currentPlayerId === state.currentPlayerId
+              && payload.gameState.turnPhase === state.turnPhase) {
+            entry[2] = { ...payload, gameState: { ...payload.gameState,
+              turnExpiresAt: state.turnExpiresAt, turnTimer: state.turnTimer,
+              endTurnReadyAt: state.endTurnReadyAt } };
+          }
         }
       }
       if (receiptSeat && room) {

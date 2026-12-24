@@ -66,6 +66,7 @@ const initialGameState = () => ({
   turnDuration: TURN_DURATION, // configured turn length in seconds (null = unlimited)
   roomCode: null,
   settings: null,
+  endTurnReadyAt: null,
   turnExpiresAt: null
 });
 const gameState = initialGameState();
@@ -481,7 +482,14 @@ function updateTimerDisplay(seconds) {
   const radius = 18;
   const circumference = 2 * Math.PI * radius;
   // Scale the ring to the configured turn length, not a hardcoded 90s.
-  const max = gameState.turnDuration || TURN_DURATION;
+  const ending = gameState.settings?.endTurnRuleVersion === 1 && gameState.phase === 'end-turn' && gameState.endTurnReadyAt != null && seconds != null;
+  const max = ending ? 15 : (gameState.turnDuration || TURN_DURATION);
+  const end = els.actionBtns?.endTurn;
+  if (end) {
+    const label = ending ? `End turn · ${seconds}s` : 'End turn';
+    if (end.textContent !== label) end.textContent = label;
+    end.title = ending ? 'Your turn ends automatically when this timer reaches zero.' : '';
+  }
   const fraction = max > 0 ? Math.min(seconds ?? max, max) / max : 0;
   const offset = circumference * (1 - fraction);
   fg.style.strokeDashoffset = offset;
@@ -652,6 +660,7 @@ function updateLocalState(serverState, { deferBoard = false, deferOverlays = fal
   gameState.turnDuration = cfgTimer >= 3600 ? null : cfgTimer;
 
   gameState.turnExpiresAt = serverState.turnExpiresAt ? serverState.turnExpiresAt + clockOffset : null;
+  gameState.endTurnReadyAt = serverState.endTurnReadyAt ? serverState.endTurnReadyAt + clockOffset : null;
 
   // Transform players object map to array
   if (serverState.players) {
@@ -1049,6 +1058,7 @@ export function render(container, roomCode) {
       <p>Starting cash · $${Number(rules.startingMoney || 1500).toLocaleString()}</p>
       <p>Turn timer · ${rules.turnTimer >= 3600 ? 'Unlimited' : Number(rules.turnTimer || 90) + ' seconds'}</p>
       <p>Auction · ${Number(rules.auctionSeconds ?? 5)} seconds per bid</p>
+        ${rules.endTurnRuleVersion === 1 ? '<p>End turn · automatic after 15 seconds</p>' : ''}
       <label>Game volume <input type="range" name="game-volume" min="0" max="100" value="${SoundManager.volume()}" /></label>
       <p><label><input type="checkbox" name="background-music" ${SoundManager.musicEnabled() ? 'checked' : ''}> Background music</label></p>
       <form method="dialog"><button class="info-modal-close">Close</button></form></section>`;

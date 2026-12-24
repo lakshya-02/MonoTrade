@@ -21,6 +21,7 @@ for (const visibility of ['private', 'public']) {
     await page.locator('#btn-create-' + visibility).click();
     const roomCode = await page.locator('.lobby-room-code').innerText();
     await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('.open-seat-count')).toHaveText('4 open seats');
     await checkFit(page);
     const guests = ['Archer', 'AlexandriaSmith', 'Juniper', 'Robin'].map(username => {
       const guest = io(url, { path: '/api/socket', addTrailingSlash: false, transports: ['websocket'] });
@@ -29,12 +30,17 @@ for (const visibility of ['private', 'public']) {
     });
     try {
       await expect(page.locator('#player-list > div')).toHaveCount(5);
+      await expect(page.locator('.open-seat-count')).toHaveText('Room full');
+      for (const name of ['Archer', 'AlexandriaSmith', 'Juniper', 'Robin']) {
+        await expect(page.locator('#player-list > div').filter({hasText: name})).toContainText('Joined');
+      }
+      await expect(page.locator('.room-join-notice')).toContainText('joined the room');
       await checkFit(page);
       await page.setViewportSize({ width: 320, height: 450 });
       if (visibility === 'private') {
         await page.locator('#room-settings summary').click();
-        await page.locator('#setting-auction').selectOption('15');
-        await expect(page.locator('#setting-auction')).toHaveValue('15');
+        await page.locator('#setting-auction').selectOption('4');
+        await expect(page.locator('#setting-auction')).toHaveValue('4');
       }
       await page.locator('#btn-leave-lobby').click();
       await expect(page.locator('#username-input')).toBeVisible();

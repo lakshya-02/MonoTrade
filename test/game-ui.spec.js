@@ -70,7 +70,9 @@ test.describe('Monotrade gameplay UI', () => {
     expect(pawn.x + pawn.width / 2).toBeLessThan(go.x + go.width);
     expect(pawn.y + pawn.height / 2).toBeLessThan(go.y + go.height);
     const images = page.locator('.board-tile image, .player-token image');
-    await expect(images).toHaveCount(19);
+    await expect(images).toHaveCount(17);
+    await expect(page.locator('.board-tile svg.tax-character')).toHaveCount(2);
+    await expect(page.locator('.board-tile svg.tile-flag-background')).toHaveCount(22);
     await images.evaluateAll(nodes => Promise.all(nodes.map(node => {
       const image = new Image();
       image.src = node.getAttribute('href');

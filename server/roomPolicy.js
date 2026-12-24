@@ -154,7 +154,7 @@ function getPublicRoomSummaries(rooms) {
     .sort((a, b) => b.playerCount - a.playerCount);
 }
 
-function roomSettings(input = {}, isPublic = false, occupied = 1, taxRuleVersion = 0) {
+function roomSettings(input = {}, isPublic = false, occupied = 1, taxRuleVersion = 0, endTurnRuleVersion = 0) {
   const maxPlayers = [2, 3, 4, 5].includes(input.maxPlayers) ? input.maxPlayers : 5;
   const rules = isPublic ? {} : input;
   return {
@@ -162,9 +162,10 @@ function roomSettings(input = {}, isPublic = false, occupied = 1, taxRuleVersion
     maxPlayers: Math.max(occupied, maxPlayers),
     startingMoney: [1000, 1500, 2000, 2500, 5000].includes(rules.startingMoney) ? rules.startingMoney : 1500,
     turnTimer: [30, 60, 90, 120, 99999].includes(rules.turnTimer) ? rules.turnTimer : 90,
-    auctionSeconds: [5, 6, 10, 15].includes(rules.auctionSeconds) ? rules.auctionSeconds : 5,
+    auctionSeconds: (endTurnRuleVersion === 1 ? [4, 5] : [5, 6, 10, 15]).includes(rules.auctionSeconds) ? rules.auctionSeconds : 5,
     soloMode: rules.soloMode === true,
     ...(taxRuleVersion === 1 ? { taxRuleVersion: 1 } : {}),
+    ...(endTurnRuleVersion === 1 ? { endTurnRuleVersion: 1 } : {}),
   };
 }
 

@@ -48,12 +48,12 @@ function dialog(id, title, trade) {
   overlay.innerHTML = `
     <style>
       .trade-overlay {
-        --paper:#1a3b39; --ink:#f4f7f2; --wash:#102b2a; --muted:#b9cec8;
-        --line:#4b716b; --gold:#efc76e; --mint:#55d6a4;
+        --paper:#3a2525; --ink:#fff8f0; --wash:#201725; --muted:#e8d7d2;
+        --line:#88666d; --focus:#ff8888; --give:#ffb5b5; --get:#d8d8ff; --selection:#9e2a3a;
         box-sizing:border-box; width:min(520px,calc(100vw - 32px)); max-height:88dvh;
         position:fixed; inset:0 16px 0 auto; margin:auto 0; z-index:5002; padding:0;
         color:var(--ink); background:var(--paper); border:1px solid var(--line);
-        border-radius:20px; box-shadow:0 20px 60px #061b19aa;
+        border-radius:20px; box-shadow:0 20px 60px #100c1daa;
         font:500 14px/1.45 Inter,system-ui,sans-serif; font-variant-numeric:tabular-nums;
         overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
       }
@@ -66,7 +66,7 @@ function dialog(id, title, trade) {
       }
       .trade-card header { padding-bottom:12px; border-bottom:1px solid var(--line) }
       .trade-card h2 { font-size:21px; font-weight:650; line-height:1.2; color:inherit; margin:0; flex:1 }
-      .trade-card header strong { color:var(--gold); white-space:nowrap; font-size:15px }
+      .trade-card header strong { color:var(--give); white-space:nowrap; font-size:15px }
       .trade-body,.trade-player-grid,.trade-side,.trade-prop-list,.trade-form { display:grid; gap:12px }
       .trade-body { margin-top:12px }
       .trade-overlay :is(button,input[type=number]) {
@@ -75,24 +75,24 @@ function dialog(id, title, trade) {
         color:var(--ink); background:var(--wash); border:1px solid var(--line);
       }
       .trade-overlay button { cursor:pointer; transition:background-color 120ms ease,border-color 120ms ease }
-      .trade-overlay button:enabled:hover { border-color:var(--gold) }
+      .trade-overlay button:enabled:hover { border-color:var(--focus) }
       .trade-overlay button:disabled { opacity:.55; cursor:not-allowed }
-      .trade-overlay :focus-visible { outline:2px solid var(--gold); outline-offset:2px }
+      .trade-overlay :focus-visible { outline:2px solid var(--focus); outline-offset:2px }
       .trade-overlay header button { padding:0; width:44px; flex:none; font-size:22px }
       .trade-overlay.minimized header { padding:0;border:0 }
       .trade-player-avatar { flex:0 0 38px }
       .trade-player-avatar :is(img,svg) { display:block; width:38px; height:38px }
       .trade-player-name { flex:1; text-align:left; min-width:0; overflow-wrap:anywhere }
-      .trade-player-balance { color:var(--gold); white-space:nowrap; font-weight:500 }
+      .trade-player-balance { color:var(--give); white-space:nowrap; font-weight:500 }
       .trade-card small,.trade-card p { color:var(--muted); font-size:12px; margin:0 }
       .trade-summary strong { text-align:right; font-weight:600 }
       .trade-summary button { flex:none }
       .trade-config { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
       .trade-side { background:var(--wash); padding:12px; border:1px solid var(--line); border-radius:12px; min-width:0; align-content:start }
       .trade-side-title { font-size:17px; font-weight:650 }
-      .trade-side-title::before { content:""; display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--player,var(--mint)); margin-right:8px }
-      .trade-side.trade-give .trade-side-title { color:var(--gold) }
-      .trade-side.trade-get .trade-side-title { color:var(--mint) }
+      .trade-side-title::before { content:""; display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--player,var(--get)); margin-right:8px }
+      .trade-side.trade-give .trade-side-title { color:var(--give) }
+      .trade-side.trade-get .trade-side-title { color:var(--get) }
       .trade-side > strong { font-size:22px; font-weight:650; line-height:1.2 }
       .trade-side > label { display:grid; gap:4px; font-size:12px; color:var(--muted) }
       .trade-overlay input[type=number] { width:100%; background:var(--paper); font-size:16px; font-variant-numeric:tabular-nums }
@@ -101,23 +101,23 @@ function dialog(id, title, trade) {
       .trade-prop-item { border-radius:8px; background:var(--paper); padding:8px; min-height:44px; border-left:4px solid; font-size:13px }
       label.trade-prop-item { cursor:pointer }
       label.trade-prop-item:has(:disabled) { color:var(--muted); cursor:not-allowed }
-      .trade-prop-item input { flex:none; width:18px; height:18px; accent-color:var(--mint) }
-      .trade-prop-item:has(:checked) { box-shadow:inset 0 0 0 1px var(--mint) }
+      .trade-prop-item input { flex:none; width:18px; height:18px; accent-color:var(--selection) }
+      .trade-prop-item:has(:checked) { box-shadow:inset 0 0 0 1px var(--focus) }
       .trade-prop-item span { flex:1; min-width:0 }
       .trade-ticket { padding:12px; border:1px solid var(--line); border-radius:12px; display:grid; gap:8px }
       .trade-ticket h3 { margin:0; font-size:13px; font-weight:600 }
       .trade-ticket-row { display:grid; grid-template-columns:1fr 1fr; gap:12px }
       .trade-ticket-row > div { display:grid; gap:4px }
       .trade-ticket-row strong { font-size:15px; font-weight:650 }
-      .trade-ticket-give { color:var(--gold) }
-      .trade-ticket-get { color:var(--mint) }
+      .trade-ticket-give { color:var(--give) }
+      .trade-ticket-get { color:var(--get) }
       .trade-ticket-balance { padding-top:8px; border-top:1px solid var(--line); font-size:13px }
-      .trade-ticket-error:not(:empty) { color:#ffc7a8;font-size:13px }
+      .trade-ticket-error:not(:empty) { color:#ffb5b5;font-size:13px }
       .trade-actions { position:sticky; bottom:0; z-index:1; background:var(--paper); padding:8px 0 4px }
       .trade-actions button { flex:1 }
-      .trade-overlay button.trade-btn-send,.trade-overlay button.trade-btn-accept { background:var(--gold); color:#102b2a; border-color:transparent }
-      .trade-overlay .trade-btn-send:enabled:hover,.trade-overlay .trade-btn-accept:enabled:hover { background:#f8d582 }
-      .trade-overlay progress { width:100%; accent-color:var(--gold); height:6px }
+      .trade-overlay button.trade-btn-send,.trade-overlay button.trade-btn-accept { background:#000080; color:#fff8f0; border-color:#8078bd }
+      .trade-overlay .trade-btn-send:enabled:hover,.trade-overlay .trade-btn-accept:enabled:hover { background:#24249a }
+      .trade-overlay progress { width:100%; accent-color:var(--focus); height:6px }
       @media(max-width:520px) {
         .trade-overlay { inset:auto 8px calc(72px + env(safe-area-inset-bottom)); margin:0; width:auto; max-width:none; max-height:calc(100dvh - 80px - env(safe-area-inset-bottom)); border-radius:16px }
         .trade-overlay.minimized { inset:auto 8px calc(72px + env(safe-area-inset-bottom)) auto }

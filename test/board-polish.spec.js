@@ -61,14 +61,14 @@ test('ownership shows the same selected pawn, dark badge and color cue; transfer
   await expect(property.locator('.tile-color-band')).toBeVisible();
   await expect(property).toHaveAccessibleName(new RegExp('Owned by '+owner.name));
   await expect(property.locator('.tile-houses .house-dot')).toHaveCount(1);
-  // Every edge leaves the owner mark, group flag, name and building/price areas distinct.
+  // Every edge leaves the owner mark, name and building/price areas distinct.
   for(const pos of [6,16,26,31]) {
     const overlap=await tile(page,pos).evaluate(el=>{
       const hit=(a,b)=>{
         const x=el.querySelector(a).getBoundingClientRect(),y=el.querySelector(b).getBoundingClientRect();
         return Math.max(0,Math.min(x.right,y.right)-Math.max(x.left,y.left))*Math.max(0,Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top));
       };
-      return [hit('.tile-owner-badge','.tile-icon'),hit('.tile-owner-badge','.tile-name'),hit('.tile-houses','.tile-price')];
+      return [hit('.tile-owner-badge','.tile-price'),hit('.tile-owner-badge','.tile-name'),hit('.tile-houses','.tile-price')];
     });
     expect(overlap.every(area=>area<1), 'Overlap at tile '+pos+': '+JSON.stringify(overlap)).toBe(true);
   }
@@ -86,7 +86,7 @@ test('ownership shows the same selected pawn, dark badge and color cue; transfer
 });
 
 for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
-  test(`country silhouettes, flag accents and all priced spaces share an edge baseline at ${viewport.width}px`,async({page})=>{
+  test(`full-bleed national flags and all priced spaces share an edge baseline at ${viewport.width}px`,async({page})=>{
     await practice(page,viewport);
     const board=page.locator('.monopoly-board');
     const prices=await board.locator('.board-tile:has(.tile-price)').evaluateAll(tiles=>tiles.map(tile=>{
@@ -103,21 +103,22 @@ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
       expect(Math.max(...row.map(p=>p.inset))-Math.min(...row.map(p=>p.inset))).toBeLessThan(1.5);
     }
     const art=await board.locator('.board-tile[data-type=property]').evaluateAll(tiles=>tiles.map(tile=>{
-      const svg=tile.querySelector('.country-map');
-      const shape=svg?.querySelector('path');
-      const rect=svg?.getBoundingClientRect();
-      const flag=svg?.querySelector('.country-flag-accent');
-      const flagRect=flag?.getBoundingClientRect();
-      return {group:tile.dataset.group,path:shape?.getAttribute('d'),width:rect?.width,height:rect?.height,
-        flagCountry:flag?.getAttribute('data-country'),flagWidth:flagRect?.width,
-        flagHeight:flagRect?.height, flagFills:flag?.querySelectorAll('[fill]').length};
+      const svg=tile.querySelector('.tile-flag-background');
+      const rect=svg?.getBoundingClientRect(), box=tile.getBoundingClientRect();
+      const cssName=getComputedStyle(tile.querySelector('.tile-name'));
+      const cssPrice=getComputedStyle(tile.querySelector('.tile-price'));
+      return {group:tile.dataset.group,country:svg?.getAttribute('data-country'),
+        fullBleed:rect&&Math.abs(rect.width-box.width)<1&&Math.abs(rect.height-box.height)<1,
+        flagFills:svg?.querySelectorAll('[fill]').length,
+        silhouette:!!tile.querySelector('.country-map'),miniIcon:!!tile.querySelector('.tile-icon'),
+        nameSize:parseFloat(cssName.fontSize),priceSize:parseFloat(cssPrice.fontSize),
+        nameBackground:cssName.backgroundColor,priceBackground:cssPrice.backgroundColor};
     }));
     expect(art).toHaveLength(22);
-    expect(art.every(a=>a.path?.startsWith('M')&&a.width>7&&a.height>7)).toBe(true);
-    expect(new Set(art.map(a=>a.path)).size).toBe(8);
-    expect(new Set(art.map(a=>a.flagCountry)).size).toBe(8);
-    expect(art.every(a=>a.flagCountry&&a.flagWidth>4&&a.flagHeight>3&&a.flagFills>=2)).toBe(true);
-    expect(new Set(art.filter(a=>a.group==='green').map(a=>a.path)).size).toBe(1);
+    expect(new Set(art.map(a=>a.country)).size).toBe(8);
+    expect(art.every(a=>a.country&&a.fullBleed&&a.flagFills>=2&&!a.silhouette&&!a.miniIcon)).toBe(true);
+    expect(new Set(art.filter(a=>a.group==='green').map(a=>a.country)).size).toBe(1);
+    expect(art.every(a=>a.nameSize>=a.priceSize&&a.nameBackground!=='rgba(0, 0, 0, 0)'&&a.priceBackground!=='rgba(0, 0, 0, 0)')).toBe(true);
     await expect(tile(page,12).locator('image')).toHaveAttribute('href','/pieces/power.webp');
     await expect(tile(page,28).locator('image')).toHaveAttribute('href','/pieces/water.webp');
     await expect(tile(page,5).locator('image')).toHaveAttribute('href','/pieces/train.webp');

@@ -77,7 +77,15 @@ for (const pip of [false, true]) {
     await page.locator('#auction-custom-input').fill('401');
     await page.locator('#auction-bid-btn').click();
     await expect(page.locator('#auction-modal-overlay')).toHaveCount(0);
-    await expect(clock).toHaveText(/^(30|2\d)$/);
+    // Doubles retain a normal roll window; otherwise the new room opens its
+    // authoritative 15-second end-turn window without changing turn duration.
+    await expect.poll(async () => page.evaluate(() => {
+      const state = window.gameState;
+      const seconds = Number(document.querySelector('.timer-text').textContent);
+      if (state.phase === 'rolling') return state.endTurnReadyAt == null && seconds >= 25 && seconds <= 30;
+      if (state.phase === 'end-turn') return state.endTurnReadyAt != null && seconds >= 10 && seconds <= 15;
+      return false;
+    })).toBe(true);
     expect(rollThrottleErrors).toEqual([]);
     expect(await page.evaluate(pos => {
       const state = window.gameState;

@@ -62,7 +62,7 @@ async function trade(from, to, offer, request = {}) {
 
 async function play() {
   const first = await connect(host);
-  first.emit('create-room', { ...identity(host), visibility: 'private', settings: { turnTimer: 30, auctionSeconds: 6 } });
+  first.emit('create-room', { ...identity(host), visibility: 'private', settings: { turnTimer: 30, auctionSeconds: 4 } });
   const { roomCode } = await wait(first, 'room-created');
   for (const id of ids.slice(1)) {
     const socket = await connect(id);

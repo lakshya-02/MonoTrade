@@ -396,8 +396,8 @@ body.dark-theme .board-inspector :is(.board-inspector-card,header button) {backg
 body.dark-theme .board-inspector .board-inspector-card {border-left-color:var(--space-color)}
 body.dark-theme .board-inspector :is(p,.board-inspector-card small) {color:#b9cec8}
 
-/* Geographic property cards: a larger, genuine country silhouette, a separate
-   city caption, and one aligned value row for every priced space on an edge.
+/* A separate city caption and one aligned value row for every priced space.
+   Property flag backgrounds are layered beneath this content.
    Rotation occurs at the content wrapper, so rails, utilities and tax tiles
    share the same outside-facing price baseline as properties. */
 body.dark-theme.game-active .game-board-area .monopoly-board {
@@ -427,17 +427,6 @@ body.dark-theme.game-active .game-board-area .monopoly-board {
       .tile-name {top:31%;translate:-50% -50%}
       .tile-icon {top:55%;bottom:auto}
     }
-    &[data-type=property] {
-      .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {
-        visibility:visible;left:50%;right:auto;align-self:auto;
-        width:76%;height:36%;
-      }
-      .country-map {
-        color:color-mix(in srgb,var(--group-color) 24%,#eaf6e7);
-        filter:drop-shadow(0 1px 1px #0b201e99);
-        overflow:visible;display:block;
-      }
-    }
   }
 }
 @container (max-width:530px) {
@@ -450,16 +439,13 @@ body.dark-theme.game-active .game-board-area .monopoly-board {
 @container (max-width:320px) {
   body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type]:has(.tile-price) .tile-name {display:none}
 }
-/* Keep owned-map and city legibility on narrow boards: reserve the inside
+/* Keep city legibility on narrow boards: reserve the inside
    edge for the owner marker rather than allowing it to cover the caption. */
 @container (max-width:530px) {
   body.dark-theme.game-active .game-board-area .monopoly-board {
     .board-tile[data-type]:has(.tile-price) {
       .tile-name {top:62%}
       .tile-icon {top:39%}
-      &[data-type=property] {
-        .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {height:30%}
-      }
       &[data-edge=bottom] {
         .tile-name {top:38%}
         .tile-icon {top:61%}
@@ -473,10 +459,31 @@ body.dark-theme.game-active .game-board-area .monopoly-board {
 }
 
 
-/* Country outline and its own flag share one miniature artwork slot.
-   Price, city caption, group stripe and owner badge keep their baselines. */
-body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property] .tile-icon {
-  width:88%;
+/* Full-bleed national flags belong to the outer tile (not the rotated
+   text wrapper). Dark labels stay readable even against bright stripes. */
+body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property]:has(.tile-flag-background) {
+  background:#142c29;
+  .tile-flag-background {
+    position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;
+    overflow:hidden;pointer-events:none;z-index:0;opacity:.82;
+  }
+  .tile-content {z-index:1;}
+  .tile-color-band {box-shadow:0 0 0 1px #122521;}
+  .tile-name {
+    width:max-content;max-width:94%;padding:.25cqi .48cqi;border-radius:clamp(2px,.36cqi,4px);
+    background:#122521eb;color:#fffaf0;text-shadow:none;
+    font-size:clamp(7px,1.7cqi,14px);
+  }
+  .tile-price {
+    background:#122521eb;color:#fffaf0;font-size:clamp(6px,1.34cqi,11px);
+    font-weight:650;
+  }
+}
+@container (max-width:530px) {
+  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property]:has(.tile-flag-background) {
+    .tile-name {font-size:clamp(6px,1.9cqi,10px);max-width:100%;padding:0 .12cqi;}
+    .tile-price {font-size:clamp(6px,1.68cqi,9px);}
+  }
 }
 body.dark-theme.game-active .game-board-area .board-tile[data-type=tax] .tile-icon .tax-character {
   filter:none;
@@ -485,4 +492,19 @@ body.dark-theme.game-active .game-board-area .board-tile[data-type=tax] .tile-ic
 /* Tax ranges are longer than fixed prices; preserve the shared edge baseline. */
 body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=tax]:has(.tile-price) .tile-price {
   font-size:clamp(6px,1.25cqi,11px);letter-spacing:-.035em;padding-inline:.24cqi;
+}
+/* Night-table neutrals for special spaces; property flags keep national hues. */
+body.dark-theme.game-active .game-board-area .monopoly-board {
+  --surface:#352a3c;--label:#fff8f0;--badge:#201725;
+  .board-tile[data-type]:not([data-type=property]) {
+    background:#352a3c;
+    color:#fff8f0;border-color:#745764;
+  }
+  .board-tile:is([data-type=railroad],[data-type=utility]) {
+    background:#2d3458;
+  }
+  .board-tile:is([data-type=tax],[data-type=chance],[data-type=community-chest]) {
+    background:#49303a;
+  }
+  .board-tile:not([data-type=property]) .tile-price {background:#201725;color:#fff8f0;}
 }

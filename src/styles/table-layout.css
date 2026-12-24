@@ -314,7 +314,7 @@ body.dark-theme .game-inspect-btn {display:none}
     --table-gap:12px;
     --table-center:min(calc(100dvh - 24px),calc(100vw - 218px - 245px - 48px));
     --table-side:calc(100vw - var(--table-center) - 48px);
-    --table-left:max(218px,calc(var(--table-side) * .46));
+    --table-left:clamp(218px,calc(var(--table-side) * .36),320px);
     --table-right:calc(var(--table-side) - var(--table-left));
     --table-width:100vw;
   }
@@ -442,11 +442,18 @@ body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:ha
   transform:rotate(-5deg) scale(1.10);filter:drop-shadow(0 5px 2px #071d18a0);
 }
 body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:nth-child(2):has(.die-cube[data-settled-face]) {transform:rotate(5deg) scale(1.10)}
+/* Material and pips are identical during the transient 3D roll and the
+   authoritative settled face. Only the physical edge shadow changes. */
+body.dark-theme.game-active .game-board-area .monopoly-board .die-cube .die-face {
+  background:var(--die-face-fill);border:1px solid var(--die-rim);border-radius:6px;
+  box-shadow:inset 0 1px 1px #fff,inset 0 -1px 1px #9c9075;
+}
+body.dark-theme.game-active .game-board-area .monopoly-board .die-cube .die-dot {
+  background:var(--die-pip);box-shadow:var(--die-pip-shadow);
+}
 body.dark-theme.game-active .game-board-area .die-cube[data-settled-face] .die-face.settled-face {
-  background:linear-gradient(150deg,#fff9e8,#e7ddc1);border:1px solid #c4b99b;
   box-shadow:0 4px 0 #9c9075,inset 0 1px 1px #fff;
 }
-body.dark-theme.game-active .game-board-area .die-cube[data-settled-face] .die-dot {background:#22342b;box-shadow:inset 0 1px 1px #061711}
 @container (max-width:530px) {
   body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:has(.die-cube[data-settled-face]) {transform:rotate(-5deg) scale(.66)}
   body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:nth-child(2):has(.die-cube[data-settled-face]) {transform:rotate(5deg) scale(.66)}
@@ -543,4 +550,98 @@ body.dark-theme.game-active .game-board-area .board-center {
   background-repeat:no-repeat;
   background-position:center,bottom center;
   background-size:100% 100%,100% 100%;
+}
+/* Night table: exact owner-selected colors are used for focused actions, not
+   for every large surface. Flag art and ownership/group colors stay true. */
+body.dark-theme {
+  --night-base:#131125; --night-panel:#3a2525; --night-well:#201725;
+  --night-ink:#fff8f0; --night-muted:#e8d7d2; --night-line:#765458;
+  --night-navy:#000080; --night-burgundy:#9e2a3a; --night-focus:#ff8888;
+}
+body.dark-theme.game-active .game-page,
+body.dark-theme #lobby-page:has(.room-table) {background:var(--night-base);color:var(--night-ink);}
+body.dark-theme.game-active .game-layout {--table-ink:var(--night-ink);--table-muted:var(--night-muted);--table-felt:var(--night-well);--table-panel:var(--night-panel);--table-edge:var(--night-line);--table-brass:#ffc6c6;}
+body.dark-theme #lobby-page:has(.room-table) {--panel:var(--night-panel);--ink:var(--night-ink);--paper:var(--night-panel);--lobby-well:var(--night-well);--lobby-muted:var(--night-muted);--lobby-line:var(--night-line);--lobby-accent:#ffc6c6;}
+body.dark-theme #lobby-page:has(.room-table) :is(.room-share,.left-chat-panel,.lobby-card) {background:var(--night-panel);border-color:var(--night-line);color:var(--night-ink);}
+body.dark-theme #lobby-page:has(.room-table) .room-invite button {background:var(--night-well);border-color:var(--night-line);color:var(--night-ink);}
+body.dark-theme #lobby-page:has(.room-table) .room-invite button:hover {background:var(--night-burgundy);}
+body.dark-theme #lobby-page:has(.room-table) .room-fields label {color:var(--night-muted);}
+body.dark-theme #lobby-page:has(.room-table) .room-fields select {background-color:var(--night-well);border-color:var(--night-line);color:var(--night-ink);}
+body.dark-theme #lobby-page:has(.room-table) .room-fields select option {background:var(--night-well);color:var(--night-ink);}
+body.dark-theme #lobby-page:has(.room-table) :is(#public-countdown,#btn-start-game) {background:var(--night-navy);color:var(--night-ink);border-color:var(--night-line);box-shadow:0 3px #05053a;}
+body.dark-theme #lobby-page:has(.room-table) #btn-start-game:enabled:hover {background:#1b1b9b;}
+body.dark-theme #lobby-page:has(.room-table) #btn-start-game:disabled {background:#302639;color:#bfafa9;box-shadow:none;}
+body.dark-theme #lobby-page:has(.room-table) .lobby-emoji-btn[aria-pressed=true] {background:var(--night-burgundy);border-color:#ffc6c6;}
+body.dark-theme.game-active .game-board-area .board-center {
+  background-color:var(--night-base);
+  background-image:linear-gradient(180deg,#131125 4%,#131125e8 63%,#13112575 100%),url('/skyline.svg#still');
+}
+body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property]:has(.tile-flag-background) :is(.tile-name,.tile-price) {background:#161221ed;color:#fff8f0;}
+body.dark-theme.game-active .game-layout .player-card.is-turn {background:#512c3b;border-color:#e9a1aa;}
+body.dark-theme.game-active .game-layout .player-card.is-self:not(.is-turn) {background:#302239;}
+body.dark-theme.game-active .game-layout :is(.pc-name,.pc-money) {color:var(--night-ink);}
+body.dark-theme.game-active .game-layout .pc-money.flash-gain {color:#9ce3af;}
+body.dark-theme.game-active .game-layout .pc-money.flash-loss {color:#ffb7ba;}
+body.dark-theme.game-active .game-layout :is(.player-panel-header,.pc-property-count,.pc-prop-label,.portfolio-empty-state,.share-game-title,.room-details) {color:var(--night-muted);}
+body.dark-theme.game-active .game-layout .turn-badge {background:var(--night-burgundy);color:var(--night-ink);}
+body.dark-theme.game-active .game-layout .sidebar-tab-btn.active {background:#552b3b;color:var(--night-ink);box-shadow:inset 0 -2px #ffc6c6;}
+body.dark-theme.game-active .game-layout .chat-send-btn {color:#ffc6c6;background:transparent;border-color:var(--night-line);}
+body.dark-theme.game-active .game-layout .chat-send-btn:enabled:hover {background:var(--night-burgundy);color:var(--night-ink);}
+body.dark-theme.game-active .game-board-area .board-center-status .your-turn {color:#ffc6c6;border-color:var(--night-line);}
+body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):enabled {background:var(--night-navy)!important;color:var(--night-ink)!important;border:1px solid #a281aa!important;box-shadow:0 3px #05052c!important;}
+body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):enabled:hover {background:#1b1b9b!important;}
+body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):focus-visible {outline-color:var(--night-focus);}
+body.dark-theme.game-active .game-board-area .board-center-event > div {color:var(--night-muted);}
+body.dark-theme.game-active .game-page > .sidebar-tab-header {background:var(--night-panel);border-color:var(--night-line);}
+body.dark-theme.game-active .game-page > .sidebar-tab-header .sidebar-tab-btn.active {background:var(--night-burgundy);color:var(--night-ink);}
+body.dark-theme.game-active .game-page :is(.game-back-btn,.game-inspect-btn) {background:var(--night-well);border-color:var(--night-line);color:var(--night-ink);}
+body.dark-theme.game-active .game-center-area > .mobile-table-activity {background:var(--night-panel);border-color:var(--night-line);color:var(--night-ink);}
+body.dark-theme.game-active .mobile-table-activity .mobile-history-btn {background:var(--night-well);border-color:var(--night-line);color:#ffc6c6;}
+body.dark-theme.game-active .mobile-table-activity li {border-color:var(--night-line);}
+body.dark-theme.game-active .mobile-table-activity li strong {color:var(--night-muted);}
+body.dark-theme.game-active .activity-history-dialog .info-modal-card {background:var(--night-panel);border-color:var(--night-line);color:var(--night-ink);}
+body.dark-theme.game-active .activity-history-dialog #activity-history-list li {background:var(--night-well);border-color:var(--night-line);color:var(--night-ink);}
+
+/* Compact navigation must never cover playable board spaces. Reserve one
+   control row on short narrow screens, and place both buttons in the
+   existing right-hand player rail on compact landscape/tablet widths. */
+@media(max-width:599px) and (min-aspect-ratio:3/5) {
+  body.game-active .game-layout .game-center-area:has(> .sidebar-players) {
+    padding-top:48px;
+  }
+}
+@media(min-width:600px) and (max-width:1100px) and (min-aspect-ratio:3/5) {
+  body.dark-theme.game-active .game-page :is(.game-back-btn,.game-inspect-btn) {
+    --rail-half:calc(clamp(150px,23vw,244px) / 2);
+    left:auto;top:8px;width:calc(var(--rail-half) - 4px);
+    min-height:44px;padding:4px 5px;
+    display:flex;align-items:center;justify-content:center;text-align:center;
+    font:650 12px/1.2 Inter,sans-serif;white-space:normal;
+  }
+  body.dark-theme.game-active .game-page .game-back-btn {right:calc(var(--rail-half) + 8px)}
+  body.dark-theme.game-active .game-page .game-inspect-btn {right:8px}
+  body.game-sidebar-open.game-active .game-page :is(.game-back-btn,.game-inspect-btn) {display:none}
+  body.dark-theme.game-active .game-center-area > .sidebar-players {
+    margin-top:52px;
+    max-height:calc(100% - 52px);
+  }
+}
+@media(max-width:1100px) and (prefers-reduced-motion:reduce) {
+  body.game-active .game-layout .game-sidebar {transition:none!important}
+}
+@media(max-width:1100px) {
+  body.dark-theme.game-active .game-page :is(.game-back-btn,.game-inspect-btn) {
+    transition:background-color .15s,border-color .15s,color .15s;
+  }
+}
+@media(max-width:1100px) and (prefers-reduced-motion:reduce) {
+  body.dark-theme.game-active .game-page :is(.game-back-btn,.game-inspect-btn) {transition:none!important}
+}
+
+/* WebKit can retain inherited visibility:hidden on a pane after the mobile
+   drawer opens. Explicitly restore only the active pane inside an open drawer. */
+@media(max-width:1100px) {
+  body.game-active.game-sidebar-open .game-sidebar .sidebar-tab-pane.active {
+    visibility:visible;
+  }
 }
