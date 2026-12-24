@@ -179,7 +179,7 @@ function installRoomRuntime(io, apply) {
     let reconnectCharged = false;
     const id = raw?.id;
     const current = raw?.data.roomCode;
-    if (current && (idempotentActions.has(action) || action === 'send-chat' || action === 'confirm-reconnect-token') && data?.roomCode != null && data.roomCode !== current) {
+    if (current && (idempotentActions.has(action) || action === 'send-chat' || action === 'confirm-reconnect-token' || action === 'leave-room') && data?.roomCode != null && data.roomCode !== current) {
       return rejectRequest(raw, action, data, 'error', 'Room not found.');
     }
     if (current && ['create-room', 'quick-play', 'join-room'].includes(action)
@@ -472,13 +472,14 @@ function installRoomRuntime(io, apply) {
         deliver(packet);
       }
       if (raw && clients().includes(id)) raw.data.roomCode = code;
+      else if (raw && event === 'leave-room' && events.some(([,name]) => name === 'room-left')) delete raw.data.roomCode;
       return;
     }
     throw Error('Busy room');
   }
   const requiresObject = new Set([
     'quick-play', 'create-room', 'join-room', 'change-avatar', 'kick-player', 'vote-kick',
-    'update-lobby-settings', 'place-bid', 'build-house', 'sell-house', 'mortgage-property',
+    'update-lobby-settings', 'leave-room', 'place-bid', 'build-house', 'sell-house', 'mortgage-property',
     'unmortgage-property', 'propose-trade', 'respond-trade', 'auction-bid', 'send-chat', 'confirm-reconnect-token'
   ]);
 

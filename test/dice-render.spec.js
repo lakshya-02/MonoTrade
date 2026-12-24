@@ -134,3 +134,45 @@ test('rolling and settled dice share one ivory face and dark pip palette', async
   await verifyRenderedValues(page, [2,5]);
   expect(await colors()).toEqual(settled);
 });
+
+test('roll keeps the same camera, moves only cube transforms, and settles within a bounded interval', async ({ page }) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await mountDice(page);
+  const camera=()=>page.locator('.die-perspective').evaluateAll(nodes=>nodes.map(node=>{
+    const style=getComputedStyle(node);
+    return {transform:style.transform,perspective:style.perspective,filter:style.filter};
+  }));
+  const initial=await camera();
+  const motion=await page.evaluate(async()=>{
+    const dice=await import('/components/dice.js');
+    const start=performance.now();
+    window.qaRoll=dice.rollDice(4,6).then(()=>performance.now()-start);
+    return [...document.querySelectorAll('.die-cube')].map(cube=>{
+      const animation=cube.getAnimations()[0];
+      const keyframes=animation.effect.getKeyframes();
+      const timing=animation.effect.getTiming();
+      return {duration:timing.duration,delay:timing.delay,keys:[...new Set(keyframes.flatMap(frame=>Object.keys(frame).filter(k=>!['offset','computedOffset','easing','composite'].includes(k))))]};
+    });
+  });
+  expect(motion).toHaveLength(2);
+  for(const die of motion){
+    expect(die.keys).toEqual(['transform']);
+    expect(die.duration+die.delay).toBeLessThanOrEqual(800);
+  }
+  await expect(page.locator('.die-cube[data-pending-face]')).toHaveCount(2);
+  expect(await camera()).toEqual(initial);
+  expect(initial.every(c=>c.filter==='none')).toBe(true);
+  await page.waitForTimeout(160);
+  const rollingFaces=await page.locator('.die-cube').evaluateAll(cubes=>cubes.map(cube=>{
+    const faces=[...cube.querySelectorAll('.die-face')].filter(face=>getComputedStyle(face).display!=='none');
+    const rect=faces[0]?.getBoundingClientRect();
+    return {count:faces.length,width:rect?.width||0,height:rect?.height||0,hidden:faces[0]?.getAttribute('aria-hidden')};
+  }));
+  // No edge-on sliver/disappearing dice in Safari's rolling presentation.
+  expect(rollingFaces.every(face=>face.count===1&&face.width>35&&face.height>35&&face.hidden==='true')).toBe(true);
+  const elapsed=await page.evaluate(()=>window.qaRoll);
+  expect(elapsed).toBeLessThan(1100);
+  expect(await camera()).toEqual(initial);
+  await verifyRenderedValues(page,[4,6]);
+  expect(await page.locator('.die-cube').evaluateAll(nodes=>nodes.every(n=>!n.getAnimations().length&&getComputedStyle(n).willChange==='auto'))).toBe(true);
+});

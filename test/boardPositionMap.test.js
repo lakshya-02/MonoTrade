@@ -9,11 +9,15 @@ test('board positions map to the four edges and movement wraps at Start', async 
     sortPlayersForMarkers,
   } = await import('../src/utils/boardPositionMap.js');
 
-  assert.deepEqual(positionToGrid(0), { row: 0, col: 0, edge: 'top' });
-  assert.deepEqual(positionToGrid(1), { row: 0, col: 1, edge: 'top' });
-  assert.deepEqual(positionToGrid(10), { row: 0, col: 10, edge: 'right' });
-  assert.deepEqual(positionToGrid(20), { row: 10, col: 10, edge: 'bottom' });
-  assert.deepEqual(positionToGrid(30), { row: 10, col: 0, edge: 'left' });
+  assert.deepEqual(positionToGrid(0), { row: 10, col: 0, edge: 'left' });
+  assert.deepEqual(positionToGrid(1), { row: 9, col: 0, edge: 'left' });
+  assert.deepEqual(positionToGrid(10), { row: 0, col: 0, edge: 'top' });
+  assert.deepEqual(positionToGrid(20), { row: 0, col: 10, edge: 'right' });
+  assert.deepEqual(positionToGrid(30), { row: 10, col: 10, edge: 'bottom' });
+  assert.equal(positionToGrid(11).edge, 'top'); // Brazil
+  assert.equal(positionToGrid(37).edge, 'bottom'); // Japan
+  const cells = new Set(Array.from({length:40}, (_,i)=>{const p=positionToGrid(i); return p.row+','+p.col;}));
+  assert.equal(cells.size, 40);
   for (let i = 0; i < 40; i++) {
     const a = positionToGrid(i);
     const b = positionToGrid(i + 1);
@@ -23,7 +27,7 @@ test('board positions map to the four edges and movement wraps at Start', async 
 
   const sorted = sortPlayersForMarkers([{ id: 'z' }, { id: 'a' }, { id: 'm' }]);
   assert.deepEqual(sorted.map(player => player.id), ['a', 'm', 'z']);
-  for (const [pos, x, y] of [[1,0,58], [11,-58,0], [21,0,-58], [31,58,0]]) {
+  for (const [pos, x, y] of [[1,58,0], [11,0,58], [21,-58,0], [31,0,-58]]) {
     const marker = getMarkerOffset(0, 1, 100, pos);
     assert.ok(Math.hypot(marker.x - x, marker.y - y) < 0.01);
   }

@@ -32,11 +32,11 @@ function injectStyles() {
     .prop-card {
       --paper: #194350; --ink: #fff8f0; --muted: #9dbeb8; --wash: #102e38;
       --active: #28565d; --line: #6d9693; --warning: #ffc2b4;
-      position: fixed; width: min(364px, calc(100vw - 24px));
+      position: fixed; box-sizing: border-box; width: min(320px, calc(100vw - 24px));
       max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
-      background: var(--paper); color: var(--ink); border-radius: 20px;
+      background: var(--paper); color: var(--ink); border-radius: 16px;
       box-shadow: 0 16px 42px #071f2a80; border: 1px solid var(--line);
-      font: 400 14px/1.45 Inter, sans-serif; font-variant-numeric: tabular-nums;
+      font: 400 13px/1.35 Inter, sans-serif; font-variant-numeric: tabular-nums;
       text-align: left; outline: none;
     }
     body.dark-theme .prop-card {
@@ -44,64 +44,74 @@ function injectStyles() {
       --active: #28565d; --line: #6d9693; --warning: #ffc2b4;
     }
     .prop-card-header {
-      display: flex; align-items: center; gap: 14px; padding: 16px 18px;
+      display: flex; align-items: center; gap: 10px; padding: 6px 12px;
       background: var(--paper);
-      border-top: 5px solid var(--group-color);
+      border-top: 4px solid var(--group-color);
       border-bottom: 1px solid var(--line);
     }
     .prop-card-header svg {
-      flex: none; width: 64px; height: 56px;
+      flex: none; width: 42px; height: 36px;
     }
     @media (prefers-reduced-motion: no-preference) {
       .prop-card { animation: deal-in .23s ease-out; }
       @keyframes deal-in { from { opacity: 0; translate: 0 7px; } }
     }
     .prop-deed-header {
-      display: flex; align-items: center; gap: 7px; color: var(--muted);
+      display: flex; align-items: center; gap: 6px; color: var(--muted);
       font-size: 12px; font-weight: 500;
     }
     .prop-deed-header::before {
       content: ""; background: var(--group-color); width: 10px; height: 10px; border-radius: 3px;
     }
-    .prop-deed-title { margin: 4px 0 0; font: 600 24px/1.15 Inter, sans-serif; color: var(--ink); }
-    .prop-card-body { display: grid; gap: 12px; padding: 14px 18px 18px; }
+    .prop-deed-title { margin: 2px 0 0; font: 600 20px/1.15 Inter, sans-serif; color: var(--ink); }
+    .prop-card-body { display: grid; gap: 6px; padding: 8px 12px 10px; }
     .prop-summary, .prop-deed-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 5px;
     }
     .prop-summary, .prop-deed-footer, .prop-owner-info {
-      font-size: 14px; color: var(--muted); overflow-wrap: anywhere;
+      font-size: 12px; color: var(--muted); overflow-wrap: anywhere; margin:0;
     }
-    .prop-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-bottom:8px;border-bottom:1px solid var(--line);}
-    .prop-summary span {display:grid;gap:2px;font-size:12px;}
-    .prop-summary span:last-child {text-align:right;}
-    .prop-summary strong {font-size:20px;font-weight:600;}
+    .prop-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-bottom:6px;border-bottom:1px solid var(--line);}
+    .prop-summary span {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;font-size:12px;}
+    .prop-summary span:last-child {justify-content:flex-end;text-align:right;}
+    .prop-summary strong {font-size:17px;font-weight:650;}
     .prop-summary strong, .prop-owner-info strong { color: var(--ink); }
-    .prop-rent-label {font-weight:600;color:var(--muted);font-size:12px;margin-bottom:-8px;}
-    .prop-owner-info {background:var(--wash);border-radius:10px;padding:8px 10px;}
+    .prop-rent-label {font-weight:600;color:var(--muted);font-size:12px;margin-bottom:-2px;}
+    .prop-owner-info {padding:0 2px;}
     .prop-owner-info strong {font-weight:600;}
-    .prop-deed-box { border-radius: 12px; background: var(--wash); padding: 6px; }
-    .prop-deed-row { border-radius: 6px; padding: 5px 8px; }
-    .prop-deed-row + .prop-deed-row {border-top:1px solid var(--line);}
-    .prop-deed-row.active-rent { background: var(--active); font-weight: 600; }
-    .prop-deed-row small { margin-left: 6px; font-size: 11px; color:var(--ink); }
-    .prop-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .prop-deed-box {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px;
+      border-radius:10px; background:var(--wash); padding:4px;
+    }
+    .prop-card[data-type="utility"] .prop-deed-box { grid-template-columns:minmax(0,1fr); }
+    .prop-deed-row {
+      min-width:0; min-height:28px; box-sizing:border-box; border-radius:6px;
+      padding:4px 6px; border:1px solid #6d96934d; font-size:12px; line-height:1.3;
+    }
+    .prop-deed-row > span {min-width:0;overflow-wrap:anywhere;}
+    .prop-deed-row > strong {font-size:13px;white-space:nowrap;color:var(--ink);}
+    .prop-card[data-type="property"] .prop-deed-row:last-child {grid-column:1/-1;}
+    .prop-deed-row.active-rent { background:var(--active); border-color:var(--warning); font-weight:600; }
+    .prop-deed-row small {margin-left:3px;font-size:10px;color:var(--warning);font-weight:600;}
+    .prop-deed-footer {line-height:1.35;}
+    .prop-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
     .prop-btn {
-      border-radius: 12px; min-height: 44px; padding: 8px; cursor: pointer;
+      border-radius: 9px; min-height: 44px; padding: 6px 8px; cursor: pointer;
       color: var(--ink); background: var(--wash); border: 1px solid var(--line);
-      font: 600 14px Inter, sans-serif;
+      font: 600 13px/1.2 Inter, sans-serif;
     }
     .prop-btn-secondary { grid-column: 1 / -1; }
+    .prop-actions-owned .prop-btn-secondary {grid-column:auto;}
     .prop-btn-primary { background: #ff8882; color: #102e38; border-color: #ff8882; }
     .prop-btn-close { background: transparent; }
     .prop-btn:enabled:hover { border-color: #ff8882; }
     .prop-btn:focus-visible { outline: 2px solid #ff8882; outline-offset: 2px; }
     .prop-btn:disabled { opacity: .58; cursor: not-allowed; }
     .prop-warning { color: var(--warning); font-weight: 650; }
-    @media (max-height: 680px) {
-      .prop-card-header { padding: 8px 14px; }
-      .prop-card-header svg { width: 52px; height: 52px; }
-      .prop-card-body { padding: 10px 14px; gap: 8px; }
-      .prop-deed-row { padding-block: 3px; }
+    @media (max-height: 420px) {
+      .prop-card-header { padding-block:6px; }
+      .prop-card-body { gap:6px; }
+      .prop-deed-row { min-height:28px; padding-block:3px; }
     }
   `;
   document.head.appendChild(s);
@@ -147,6 +157,7 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
 
   const card = document.createElement('div');
   card.className = 'prop-card';
+  card.dataset.type = property.type;
   card.style.setProperty('--group-color', color);
 
 
@@ -214,7 +225,7 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
         + rent.slice(1).map((amount, i) =>
           row(i === 4 ? 'Hotel' : i ? `${i + 1} houses` : '1 house', `$${amount}`, houses === i + 1)
         ).join('');
-      note = `Each house costs $${property.houseCost}. Upgrade 4 houses to a hotel for another $${property.houseCost}.`;
+      note = `House $${property.houseCost} · Hotel upgrade $${property.houseCost} after 4 houses.`;
     }
     body.appendChild(deed);
     const footer = document.createElement('div');
@@ -339,7 +350,11 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
     closeBtn.className = 'prop-btn prop-btn-close';
     closeBtn.textContent = 'Close';
     closeBtn.addEventListener('click', hidePropertyCard);
-    body.appendChild(closeBtn);
+    const ownerActions = isOwner && body.querySelector('.prop-actions');
+    if (ownerActions) {
+      ownerActions.classList.add('prop-actions-owned');
+      ownerActions.appendChild(closeBtn);
+    } else body.appendChild(closeBtn);
   }
 
   card.appendChild(body);

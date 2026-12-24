@@ -451,10 +451,10 @@ body.dark-theme.game-active .game-board-area .monopoly-board {
         .tile-icon {top:61%}
       }
     }
-    .board-tile[data-edge=top] .tile-owner-badge {bottom:-1.8cqi}
-    .board-tile[data-edge=bottom] .tile-owner-badge {top:-1.8cqi}
-    .board-tile[data-edge=left] .tile-owner-badge {right:-1.8cqi}
-    .board-tile[data-edge=right] .tile-owner-badge {left:-1.8cqi}
+    .board-tile[data-edge=top] .tile-owner-badge {bottom:-2.6cqi}
+    .board-tile[data-edge=bottom] .tile-owner-badge {top:-2.6cqi}
+    .board-tile[data-edge=left] .tile-owner-badge {right:-2.6cqi}
+    .board-tile[data-edge=right] .tile-owner-badge {left:-2.6cqi}
   }
 }
 
@@ -464,8 +464,8 @@ body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-ty
   background:color-mix(in srgb,var(--group-color) 25%,#194350);
   .tile-color-band {box-shadow:0 0 0 1px #12313b;}
   .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {
-    visibility:visible;left:50%;right:auto;top:43%;bottom:auto;align-self:auto;
-    width:82%;height:35%;translate:-50% -50%;border-radius:0;overflow:visible;box-shadow:none;
+    visibility:visible;left:50%;right:auto;top:47%;bottom:auto;align-self:auto;
+    width:94%;height:39%;translate:-50% -50%;border-radius:0;overflow:visible;box-shadow:none;
   }
   .tile-icon .city-flag {
     display:block;width:100%;height:100%;scale:1;filter:drop-shadow(0 1px 1px #12313b80);
@@ -473,25 +473,25 @@ body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-ty
   .tile-name {
     width:100%;max-width:100%;padding:0;border-radius:0;
     background:transparent;color:#fff8f0;text-shadow:0 1px 1px #12313b;
-    font-size:clamp(7px,1.52cqi,13px);font-weight:700;letter-spacing:-.025em;top:72%;
+    font-size:clamp(7px,1.52cqi,13px);font-weight:700;letter-spacing:-.025em;top:75%;
   }
   .tile-price {
     background:#12313b;color:#fff8f0;font-size:clamp(6px,1.40cqi,12px);
     font-weight:650;
   }
   &[data-edge=bottom] {
-    .tile-name {top:28%}
-    .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {top:57%;}
+    .tile-name {top:25%}
+    .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {top:53%;}
   }
 }
 @container (max-width:530px) {
   body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property]:has(.city-flag) {
-    .tile-name {font-size:clamp(6px,1.9cqi,10px);max-width:100%;padding:0;top:62%;}
+    .tile-name {font-size:clamp(6px,1.9cqi,10px);max-width:100%;padding:0;top:68%;}
     .tile-price {font-size:clamp(6px,1.68cqi,9px);}
-    .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {top:39%;height:29%;}
+    .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {top:43%;height:25%;}
     &[data-edge=bottom] {
-      .tile-name {top:38%;}
-      .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {top:61%;}
+      .tile-name {top:32%;}
+      .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {top:57%;}
     }
   }
 }
@@ -514,4 +514,11 @@ body.dark-theme.game-active .game-board-area .monopoly-board {
   .board-tile:is([data-type=tax],[data-type=chance],[data-type=community-chest]) {background:#284753;}
   .board-tile.corner:not([data-type=property]) {background:#285462;}
   .board-tile:not([data-type=property]) .tile-price {background:#12313b;color:#fff8f0;}
+}
+
+
+/* GO faces the first visual step after the board's presentation rotation.
+   Keep the corner title upright and rotate the original arrow art only. */
+body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-pos="0"] .tile-icon .painted-piece {
+  rotate:-90deg;
 }

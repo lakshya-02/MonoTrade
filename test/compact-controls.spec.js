@@ -6,6 +6,7 @@ test('compact navigation never overlaps playable board and reduced-motion drawer
   await page.setViewportSize({width:390,height:844});
   await page.goto(baseURL);
   await page.locator('#username-input').fill('Compact QA');
+  await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
   await page.locator('#btn-practice-bot').click();
   await expect(page.locator('.player-token')).toHaveCount(2);

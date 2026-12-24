@@ -5,10 +5,12 @@ test('home presents distinct compact mode cards and separate rules guide',async(
   await page.setViewportSize({width:1440,height:900});
   await page.goto(baseURL);
   const modes=page.locator('.lobby-mode-card');
-  await expect(modes).toHaveCount(5);
+  await expect(modes).toHaveCount(3);
   await expect(page.locator('.lobby-emoji-btn')).toHaveCount(12);
-  await expect(page.locator('#btn-quick-play')).toHaveAccessibleName('Quick Play');
-  await expect(page.locator('#btn-quick-play')).toContainText('Auto-start');
+  await expect(page.locator('#btn-public-rooms')).toHaveAccessibleName('Public Rooms');
+  await expect(page.locator('#btn-private-rooms')).toHaveAccessibleName('Private Room');
+  await expect(page.locator('#btn-practice')).toHaveAccessibleName('Practice vs Pip');
+  await expect(page.locator('#btn-quick-play')).toHaveCount(0);
   await page.locator('#btn-how').click();
   const guide=page.getByRole('dialog',{name:'Rules & instructions'});
   await expect(guide).toBeVisible();
@@ -19,15 +21,16 @@ test('home presents distinct compact mode cards and separate rules guide',async(
   await expect(guide).not.toBeVisible();
   await expect(page.locator('#btn-how')).toBeFocused();
   await page.setViewportSize({width:360,height:640});
-  await expect(page.locator('#btn-quick-play')).toBeInViewport();
+  await expect(page.locator('#btn-public-rooms')).toBeInViewport();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
-test('quick play left panel stays compact with visible roster and back',async({page})=>{
+test('public waiting room left panel stays compact with visible roster and back',async({page})=>{
   await page.setViewportSize({width:1536,height:720});
   await page.goto(baseURL);
   await page.locator('#username-input').fill('LayoutQA');
-  await page.locator('#btn-quick-play').click();
+  await page.locator('#btn-public-rooms').click();
+  await page.locator('#btn-create-public').click();
   const left=page.locator('.room-left');
   await expect(left).toBeVisible();
   await expect(page.getByRole('button',{name:'Back to lobby'})).toBeVisible();
@@ -42,7 +45,7 @@ test('quick play left panel stays compact with visible roster and back',async({p
   expect(Math.abs(board.width-board.height)).toBeLessThan(3);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByRole('button',{name:'Back to lobby'}).click();
-  await expect(page.locator('#btn-quick-play')).toBeVisible();
+  await expect(page.locator('#btn-public-rooms')).toBeVisible();
 });
 
 test('silent cinematic lobby restores all pawn colors and respects reduced motion', async ({page})=>{
@@ -58,6 +61,7 @@ test('silent cinematic lobby restores all pawn colors and respects reduced motio
   await page.emulateMedia({reducedMotion:'reduce'});
   await expect(video).toHaveJSProperty('paused',true);
   await page.locator('#username-input').fill('VideoQA');
+  await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
   await expect(page.locator('.lobby-emoji-btn')).toHaveCount(12);
   await expect(video).toHaveJSProperty('paused',true);

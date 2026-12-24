@@ -1441,6 +1441,27 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     });
   });
 
+  // Explicit lobby departure differs from a network drop: release the
+  // waiting seat and its credential immediately. Active match Back is still
+  // a disconnect with limited reconnect grace, not surrender.
+  on('leave-room', () => {
+    const ctx = getContext(socket);
+    if (!ctx) return;
+    const { room, roomCode, playerId } = ctx;
+    if (room.gameStarted) {
+      socket.emit('error', { message: 'An active match must be disconnected or surrendered.' });
+      return;
+    }
+    const result = removePlayerFromRoom(room, playerId);
+    if (result.error) { socket.emit('error', { message: result.error }); return; }
+    room.deadlines.delete('lobby:' + playerId);
+    updatePublicCountdown(room);
+    socket.emit('room-left', { playerId });
+    io.to(roomCode).emit('player-left', { playerId, players: room.players, newHostId: result.newHostId || null });
+    if (result.newHostId) io.to(roomCode).emit('host-transferred', { newHostId: result.newHostId, players: room.players });
+    if (!room.players.length) rooms.delete(roomCode);
+  });
+
   // -----------------------------------------------------------------------
   // 19. disconnect
   // -----------------------------------------------------------------------

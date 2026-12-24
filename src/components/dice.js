@@ -1,5 +1,3 @@
-import { toDiceTransform } from '../utils/diceOrientationMap.js';
-
 let rollCallback = null;
 let die1El = null;
 let die2El = null;
@@ -61,21 +59,24 @@ function injectStyles() {
 
     .die-perspective {
       /* One material for every face, whether it is rolling or settled. */
-      --die-face-fill: linear-gradient(150deg, #fff9e8, #e7ddc1);
-      --die-rim: #c4b99b;
-      --die-pip: #22342b;
-      --die-pip-shadow: inset 0 1px 1px #061711;
+      --die-face-fill: radial-gradient(ellipse at 26% 18%, #fffefa 0%, #f7f3e9 62%, #dedbd0 100%);
+      --die-rim: #c9c5b8;
+      --die-pip: #15313a;
+      --die-pip-shadow: inset 0 1px 2px #071c22, 0 .5px 0 #ffffffa0;
       width: 60px;
       height: 60px;
-      perspective: 680px;
-      filter: drop-shadow(0 12px 10px rgba(0, 0, 0, 0.34));
+      perspective: 600px;
+      filter: none;
     }
 
     .die-cube {
       position: relative;
       width: 60px;
       height: 60px;
-      transform-style: preserve-3d;
+      transform-style: flat;
+    }
+
+    .die-cube[data-pending-face] {
       will-change: transform;
     }
 
@@ -89,32 +90,18 @@ function injectStyles() {
       grid-template-rows: repeat(3, 1fr);
       padding: 8px;
       border: 1px solid var(--die-rim);
-      border-radius: 6px;
+      border-radius: 8px;
       background: var(--die-face-fill);
-      box-shadow: inset 0 1px 1px #fff, inset 0 -1px 1px #9c9075;
+      box-shadow: inset 0 1px 2px #fff, inset 0 -1px 2px #bbb7aa;
+      -webkit-backface-visibility: hidden;
       backface-visibility: hidden;
     }
 
-    .die-face[data-val="1"] { transform: rotateY(0deg) translateZ(30px); }
-    .die-face[data-val="2"] { transform: rotateY(90deg) translateZ(30px); }
-    .die-face[data-val="3"] { transform: rotateX(-90deg) translateZ(30px); }
-    .die-face[data-val="4"] { transform: rotateX(90deg) translateZ(30px); }
-    .die-face[data-val="5"] { transform: rotateY(-90deg) translateZ(30px); }
-    .die-face[data-val="6"] { transform: rotateY(180deg) translateZ(30px); }
-
-    /* The actual result is flat and explicit: nested 3D contexts can render
-       the back of a cube (or no face) in some browser compositors. Preserve
-       the full cube for the transient roll, not the authoritative result. */
-    .die-cube[data-settled-face] {
-      transform: none !important;
-      transform-style: flat;
-    }
-    .die-cube[data-settled-face] .die-face:not(.settled-face) { display: none; }
-    .die-cube[data-settled-face] .die-face.settled-face {
-      display: grid;
-      transform: none !important;
-      backface-visibility: visible;
-    }
+    /* A single visible physical face throughout the toss avoids Safari's
+       nested 3D compositor collapsing the cube to a flat sliver. The bevel,
+       pips and material remain identical while the visible face changes. */
+    .die-cube .die-face:not(.display-face) { display: none; }
+    .die-cube .die-face.display-face { display: grid; }
 
     .die-dot {
       display: none;
@@ -228,15 +215,21 @@ function createFace(value) {
   return face;
 }
 
-function settleDie(element, value) {
-  element.style.transform = toDiceTransform(value);
-  element.dataset.settledFace = String(value);
-  delete element.dataset.pendingFace;
+function paintDieFace(element, value, settled) {
   for (const face of element.querySelectorAll('.die-face')) {
     const active = face.dataset.val === String(value);
-    face.classList.toggle('settled-face', active);
-    face.setAttribute('aria-hidden', String(!active));
+    face.classList.toggle('display-face', active);
+    face.classList.toggle('settled-face', active && settled);
+    // Animation pips are illustrative, not a result announced to AT.
+    face.setAttribute('aria-hidden', String(!active || !settled));
   }
+}
+
+function settleDie(element, value) {
+  element.style.transform = 'none';
+  element.dataset.settledFace = String(value);
+  delete element.dataset.pendingFace;
+  paintDieFace(element, value, true);
 }
 
 function createSingleDie(label) {
@@ -246,7 +239,7 @@ function createSingleDie(label) {
 
   const cube = document.createElement('div');
   cube.className = 'die-cube';
-  cube.style.transform = toDiceTransform(1);
+  cube.style.transform = 'none';
   for (let value = 1; value <= 6; value += 1) {
     cube.appendChild(createFace(value));
   }
@@ -322,6 +315,15 @@ function renderResult(v1, v2) {
   }
 }
 
+// A lightweight 2.5D toss. Safari can flatten/intersect CSS 3D faces, so
+// only one rounded, shaded face is painted throughout the roll. The compositor
+// moves the same visible die using transforms only; five discrete face changes
+// suggest turnover without any per-frame JS or fake authoritative result.
+const ROLL_DURATION = 720;
+function rollTransform(x, lift, angle, sx = 1, sy = sx) {
+  return `translate3d(${x}px, ${-lift}px, 0px) rotateZ(${angle}deg) scale(${sx}, ${sy})`;
+}
+
 function animateDie(element, value, delay, reverse = false, generation) {
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (reduceMotion || typeof element.animate !== 'function') {
@@ -329,36 +331,47 @@ function animateDie(element, value, delay, reverse = false, generation) {
     return Promise.resolve();
   }
 
+  const previous = Number(element.dataset.settledFace || 1);
+  const direction = reverse ? -1 : 1;
+  element.style.transform = rollTransform(0, 0, 0);
   element.dataset.pendingFace = String(value);
   delete element.dataset.settledFace;
-  const direction = reverse ? -1 : 1;
-  const duration = 990;
-  const landing = toDiceTransform(value, { x: 2, y: 2 * direction });
+  paintDieFace(element, previous, false);
+
   const animation = element.animate(
     [
-      { transform: element.style.transform, translate: '0 0', offset: 0, easing: 'ease-out' },
-      { translate: '0 -24px', offset: 0.35, easing: 'ease-in' },
-      { transform: landing, translate: '0 0', offset: 0.76, easing: 'ease-out' },
-      { translate: '0 -5px', offset: 0.87, easing: 'ease-in' },
-      { transform: landing, translate: '0 0', offset: 1 },
+      { transform: rollTransform(0, 0, 0), offset: 0, easing: 'cubic-bezier(.2,.7,.3,1)' },
+      { transform: rollTransform(4*direction, 19, 110*direction, .92, .96), offset: .23, easing: 'linear' },
+      { transform: rollTransform(-3*direction, 10, 235*direction, .96, .87), offset: .49, easing: 'cubic-bezier(.25,.45,.5,1)' },
+      { transform: rollTransform(0, 0, 328*direction, 1.01, .94), offset: .73, easing: 'ease-out' },
+      { transform: rollTransform(0, 4, 353*direction, 1), offset: .86, easing: 'ease-in' },
+      { transform: rollTransform(0, 0, 360*direction), offset: 1 },
     ],
-    {
-      duration,
-      delay,
-      fill: 'none',
-    },
+    { duration: ROLL_DURATION, delay, fill: 'both' },
   );
+
+  const stepValues = [1, 3, 5, 2, 4, 6].filter(v => v !== previous);
+  if (reverse) stepValues.reverse();
+  const offsets = [105, 200, 315, 435, 555];
+  const faceTimers = offsets.map((offset, index) => setTimeout(() => {
+    if (generation !== rollGeneration || !element.dataset.pendingFace) return;
+    const face = index === offsets.length - 1 ? value : stepValues[index];
+    paintDieFace(element, face, false);
+  }, delay + offset));
 
   activeDieAnimations.add(animation);
   let timeout;
   return Promise.race([
     animation.finished.catch(() => undefined),
-    new Promise((resolve) => { timeout = setTimeout(resolve, duration + delay + 100); }),
+    new Promise((resolve) => { timeout = setTimeout(resolve, ROLL_DURATION + delay + 100); }),
   ]).finally(() => {
     clearTimeout(timeout);
+    faceTimers.forEach(clearTimeout);
     activeDieAnimations.delete(animation);
-    animation.cancel();
+    // Paint the authoritative face before removing the completed effect,
+    // avoiding a transient previous-value frame on compositor fallback.
     if (generation === rollGeneration) settleDie(element, value);
+    animation.cancel();
   });
 }
 
@@ -380,7 +393,7 @@ export async function rollDice(v1, v2) {
 
   await Promise.all([
     animateDie(die1El, first, 0, false, generation),
-    animateDie(die2El, second, 60, true, generation),
+    animateDie(die2El, second, 40, true, generation),
   ]);
   if (generation === rollGeneration) renderResult(first, second);
   return result;

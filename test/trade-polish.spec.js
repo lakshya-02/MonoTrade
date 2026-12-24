@@ -9,6 +9,7 @@ test('trade ticket explains both sides, restores focus and accepts a real cash e
     const host=await hostContext.newPage(),guest=await guestContext.newPage();
     await host.goto(baseURL);
     await host.locator('#username-input').fill('HostTradeQA');
+    await host.locator('#btn-private-rooms').click();
     await host.locator('#btn-create-private').click();
     const code=(await host.locator('.lobby-room-code').textContent()).trim();
     await guest.goto(baseURL+'/#lobby/'+code);

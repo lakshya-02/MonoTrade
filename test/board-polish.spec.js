@@ -89,6 +89,9 @@ for (const viewport of [{width:1917,height:962},{width:1440,height:900},{width:3
   test(`native-proportion national flags and all priced spaces share an edge baseline at ${viewport.width}px`,async({page})=>{
     await practice(page,viewport);
     const board=page.locator('.monopoly-board');
+    await expect(tile(page,0)).toHaveAttribute('data-edge','left');
+    await expect(tile(page,11)).toHaveAttribute('data-edge','top');
+    await expect(tile(page,37)).toHaveAttribute('data-edge','bottom');
     const prices=await board.locator('.board-tile:has(.tile-price)').evaluateAll(tiles=>tiles.map(tile=>{
       const p=tile.querySelector('.tile-price').getBoundingClientRect();
       const t=tile.getBoundingClientRect();
@@ -109,9 +112,17 @@ for (const viewport of [{width:1917,height:962},{width:1440,height:900},{width:3
       const cssName=getComputedStyle(label),cssPrice=getComputedStyle(tile.querySelector('.tile-price'));
       const matrix=svg?.getScreenCTM();
       const sx=matrix&&Math.hypot(matrix.a,matrix.b),sy=matrix&&Math.hypot(matrix.c,matrix.d);
+      const view=svg.viewBox.baseVal;
+      const corners=matrix&&[[0,0],[view.width,0],[0,view.height],[view.width,view.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(matrix));
+      const paint=corners&&{left:Math.min(...corners.map(p=>p.x)),right:Math.max(...corners.map(p=>p.x)),top:Math.min(...corners.map(p=>p.y)),bottom:Math.max(...corners.map(p=>p.y))};
+      const overlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
       return {group:tile.dataset.group,country:svg?.getAttribute('data-country'),
         ratio:svg?svg.viewBox.baseVal.width/svg.viewBox.baseVal.height:null,
         proportional:!!matrix&&Math.abs(sx-sy)<.01,
+        paintedInside:!!paint&&paint.left>=box.left-.5&&paint.right<=box.right+.5&&paint.top>=box.top-.5&&paint.bottom<=box.bottom+.5,
+        paintCoverage:paint&&((paint.right-paint.left)*(paint.bottom-paint.top))/(box.width*box.height),
+        flagLabelOverlap:paint&&overlap(paint,label.getBoundingClientRect()),
+        flagPriceOverlap:paint&&overlap(paint,tile.querySelector('.tile-price').getBoundingClientRect()),
         inset:rect&&rect.width<box.width&&rect.height<box.height,
         flagFills:svg?.querySelectorAll('[fill]').length,
         silhouette:!!tile.querySelector('.country-map'),fullBleed:!!tile.querySelector('.tile-flag-background'),
@@ -124,6 +135,8 @@ for (const viewport of [{width:1917,height:962},{width:1440,height:900},{width:3
     expect(art.every(a=>a.country&&a.proportional&&a.inset&&a.flagFills>=2&&!a.silhouette&&!a.fullBleed&&Math.abs(a.ratio-ratios[a.country])<.001)).toBe(true);
     expect(new Set(art.filter(a=>a.group==='green').map(a=>a.country)).size).toBe(1);
     expect(art.every(a=>a.nameSize>=a.priceSize&&a.nameFits)).toBe(true);
+    expect(art.every(a=>a.paintedInside&&a.paintCoverage>(viewport.width>1000?.23:.09))).toBe(true);
+    expect(art.every(a=>a.flagLabelOverlap<1&&a.flagPriceOverlap<1),'Flag and labels must not overlap: '+JSON.stringify(art.filter(a=>a.flagLabelOverlap>=1||a.flagPriceOverlap>=1))).toBe(true);
     await expect(tile(page,12).locator('image')).toHaveAttribute('href','/pieces/power.webp');
     await expect(tile(page,28).locator('image')).toHaveAttribute('href','/pieces/water.webp');
     await expect(tile(page,5).locator('image')).toHaveAttribute('href','/pieces/train.webp');
@@ -139,6 +152,7 @@ test('new rooms display the server tax range in waiting, game and deed views', a
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto(baseURL);
   await page.locator('#username-input').fill('TaxRangeQA');
+  await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
   await expect(tile(page,4).locator('.tile-price')).toHaveText('$150–250');
   await expect(tile(page,38).locator('.tile-price')).toHaveText('$50–150');
@@ -157,6 +171,7 @@ test('wide private waiting table presents every city and undistorted flag',async
   await page.setViewportSize({width:1917,height:962});
   await page.goto(baseURL);
   await page.locator('#username-input').fill('Wide flag QA');
+  await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
   await expect(page.locator('.room-table .board-tile svg.city-flag')).toHaveCount(22);
   const failures=await page.locator('.room-table .board-tile[data-type=property]').evaluateAll(tiles=>tiles.filter(tile=>{

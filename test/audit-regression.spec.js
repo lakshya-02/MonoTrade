@@ -3,6 +3,7 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
 
 async function startPractice(page, fromPrivate = false) {
   if (fromPrivate) {
+    await page.locator('#btn-private-rooms').click();
     await page.locator('#btn-create-private').click();
     await page.locator('#btn-practice-bot').click();
   } else {
@@ -52,7 +53,7 @@ test('expired tab credential displays the full persistent recovery path', async 
   await page.waitForTimeout(3300);
   await expect(recovery).toBeVisible();
   await recovery.getByRole('button',{name:'Back to Lobby'}).click();
-  await expect(page.locator('#btn-create-private')).toBeVisible();
+  await expect(page.locator('#btn-private-rooms')).toBeVisible();
   expect(await page.evaluate(code => JSON.parse(sessionStorage.getItem('monopoly_reconnect_tokens') || '{}')[code], room)).toBeUndefined();
 });
 

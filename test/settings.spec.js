@@ -4,6 +4,7 @@ test('room privacy, capacity and game rules stay synchronized', async ({ page, c
   const url = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
   await page.goto(url);
   await page.locator('#username-input').fill('SettingsHost');
+  await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
   await page.locator('#setting-capacity').selectOption('2');
   await expect(page.locator('h3')).toContainText('1 / 2');

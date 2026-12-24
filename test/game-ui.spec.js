@@ -31,6 +31,7 @@ function watchErrors(page) {
 async function startSoloGame(page, name = `QA${Date.now().toString().slice(-5)}`) {
   await page.goto(baseURL, { waitUntil: 'networkidle' });
   await page.locator('#username-input').fill(name);
+  await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
   await page.locator('#setting-solo-mode').waitFor({ state: 'attached' });
   await page.locator('label[for="setting-solo-mode"]').click();
@@ -59,13 +60,13 @@ test.describe('Monotrade gameplay UI', () => {
     await expect(page.locator('.dice-roll-btn')).toBeEnabled();
   });
 
-  test('painted pieces start on the top edge and chat respects composition', async ({ page }) => {
+  test('painted pieces start at bottom-left and chat respects composition', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await startSoloGame(page);
     const go = await page.locator('.board-tile[data-pos="0"]').boundingBox();
     const first = await page.locator('.board-tile[data-pos="1"]').boundingBox();
-    expect(first.x).toBeGreaterThan(go.x);
-    expect(first.y).toBeCloseTo(go.y, 0);
+    expect(first.x).toBeCloseTo(go.x, 0);
+    expect(first.y).toBeLessThan(go.y);
     const pawn = await page.locator('.player-token').boundingBox();
     expect(pawn.x + pawn.width / 2).toBeGreaterThan(go.x);
     expect(pawn.x + pawn.width / 2).toBeLessThan(go.x + go.width);
@@ -307,16 +308,17 @@ test.describe('Monotrade gameplay UI', () => {
     expect([...errors, ...guestErrors]).toEqual([]);
   });
 
-  test('Quick Play opens a public lobby on a phone', async ({ page }) => {
+  test('Public Rooms menu creates a public lobby on a phone', async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: 360, height: 640 });
     await page.goto(baseURL);
-    await expect(page.locator('#btn-quick-play')).toBeInViewport();
-    await page.locator('#btn-quick-play').click();
+    await expect(page.locator('#btn-public-rooms')).toBeInViewport();
+    await page.locator('#btn-public-rooms').click();
+    await page.locator('#btn-create-public').click();
     await expect(page.locator('.lobby-room-code')).toBeVisible();
     await expect(page.locator('#public-countdown')).toBeVisible();
     await page.locator('#btn-leave-lobby').click();
-    await expect(page.locator('#btn-quick-play')).toBeVisible();
+    await expect(page.locator('#btn-public-rooms')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -331,6 +333,7 @@ test.describe('Monotrade gameplay UI', () => {
     await host.goto(baseURL, { waitUntil: 'networkidle' });
     await host.locator('#username-input').fill('HostQA');
     await host.getByRole('button', { name: 'Violet', exact: true }).click();
+    await host.locator('#btn-private-rooms').click();
     await host.locator('#btn-create-private').click();
     const roomCode = (await host.locator('.lobby-room-code').textContent()).trim();
 
@@ -391,6 +394,7 @@ test.describe('Monotrade gameplay UI', () => {
     await expect(host.locator('.victory-overlay')).toBeVisible();
     await expect(guest.locator('.victory-overlay')).toBeVisible();
     await host.locator('#btn-victory-lobby').click();
+    await host.locator('#btn-private-rooms').click();
     await host.locator('#btn-create-private').click();
     await expect(host.locator('.lobby-room-code')).not.toHaveText(roomCode);
     expect([...hostErrors, ...guestErrors]).toEqual([]);

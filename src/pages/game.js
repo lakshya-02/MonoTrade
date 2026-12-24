@@ -3,7 +3,7 @@
 // and coordinates other modular board components and modals.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { clearReconnectToken, getReconnectToken, saveReconnectToken, state as globalState } from '../main.js';
+import { clearReconnectToken, getReconnectToken, saveReconnectToken, returnToLobby, state as globalState } from '../main.js';
 import { transport } from '../network/transport.js';
 import { createBoard, updateBoard, animateTokenMove, cancelTokenMovement, destroyBoard } from '../components/board.js';
 import {
@@ -280,7 +280,7 @@ function showRoomRecovery(message) {
     if (message.startsWith('Reconnect session expired') || message === 'Invalid session token.') clearReconnectToken(gameState.roomCode);
     globalState.gameStarted = false;
     dialog.close();
-    location.hash = '#lobby';
+    returnToLobby();
   };
   dialog.setAttribute('aria-labelledby', 'recovery-title');
   document.body.append(dialog);
@@ -914,7 +914,7 @@ export function render(container, roomCode) {
   backBtn.id = 'game-back-btn';
   backBtn.textContent = '← Lobby';
   backBtn.setAttribute('aria-label', 'Back to lobby');
-  backBtn.addEventListener('click', () => { location.hash = '#lobby'; });
+  backBtn.addEventListener('click', () => { returnToLobby(); });
   page.append(backBtn);
 
   const quitBtn = document.createElement('button');
@@ -926,7 +926,7 @@ export function render(container, roomCode) {
   quitBtn.addEventListener('click', () => {
     const my = getMyPlayer();
     if (my && my.isBankrupt) {
-      location.hash = '#lobby';
+      returnToLobby();
       return;
     }
     if (confirm('Are you sure you want to surrender? All your properties will be returned to the bank, and you will be eliminated from the game.')) {
@@ -1661,7 +1661,7 @@ function wireSocketEvents() {
     const player = getPlayer(playerId);
     addEvent(`💀 ${player?.name || 'Player'} went bankrupt!`, 'bankrupt');
     if (playerId === gameState.myPlayerId && data.reason === 'quit' && !data.gameState.gameOver) {
-      location.hash = '#lobby';
+      returnToLobby({ skipLeaveConfirm: true, forgetRoom: true });
       return;
     }
     SoundManager.playBankruptcy();
@@ -1699,7 +1699,7 @@ function wireSocketEvents() {
     showToast(message, 4000);
     if (gameState.roomCode) clearReconnectToken(gameState.roomCode);
     setTimeout(() => {
-      location.hash = '#lobby';
+      returnToLobby({ skipLeaveConfirm: true, forgetRoom: true });
     }, 500);
   });
 
@@ -1816,7 +1816,7 @@ function showGameOver(data) {
     // Bind Back to Lobby button
     cover.querySelector('#btn-victory-lobby').addEventListener('click', () => {
       cover.close();
-      location.hash = '#lobby';
+      returnToLobby();
     });
 
 }

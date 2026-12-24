@@ -143,6 +143,7 @@ test('private waiting room picker and broadcast, private recipient isolation and
     const [host,guest,observer]=await Promise.all(contexts.map(c=>c.newPage()));
     await host.goto(baseURL);
     await host.locator('#username-input').fill('Chat Host QA');
+    await host.locator('#btn-private-rooms').click();
     await host.locator('#btn-create-private').click();
     const code=(await host.locator('.lobby-room-code').textContent()).trim();
     for(const [page,name] of [[guest,'Chat Guest QA'],[observer,'Chat Observer QA']]){

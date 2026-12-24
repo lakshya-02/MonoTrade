@@ -721,3 +721,75 @@ body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-card .mode-quick {
 @media(prefers-reduced-motion:reduce) {
   body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-scene {display:none;transition:none;}
 }
+
+/* Three direct entry points, with room details in the next menu rather than
+   duplicating Quick Play/Create/Join on the welcome screen. */
+body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-mode-grid {
+  grid-template-columns:minmax(0,1fr);gap:8px;
+}
+body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-mode-card {
+  min-height:50px;padding:9px 14px;border-radius:12px;gap:10px;
+}
+body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-mode-card strong {
+  font:650 15px/1.2 Inter,system-ui,sans-serif;
+}
+body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-mode-card small {
+  font:400 11px/1.2 Inter,system-ui,sans-serif;
+}
+body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-card #btn-public-rooms.mode-public {
+  background:#ff8882;border-color:#ff8882;color:#102e38;
+}
+body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-card #btn-public-rooms.mode-public small {color:#102e38;}
+body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-card #btn-public-rooms.mode-public:enabled:hover {background:#ffc2b4;border-color:#ffc2b4;}
+body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-card #btn-private-rooms.mode-private {
+  background:#12343f;color:#fff8f0;border-color:#527780;
+}
+body.dark-theme .lobby-page .room-menu-note {color:#9dbeb8;font:500 13px/1.4 Inter,system-ui,sans-serif;}
+.room-menu-list {display:grid;gap:6px;max-height:min(36dvh,290px);overflow:auto;color:#9dbeb8;font:500 13px/1.4 Inter,system-ui,sans-serif;}
+body.dark-theme .lobby-page .room-menu-list button {display:flex;justify-content:space-between;width:100%;gap:6px;text-align:left;}
+.private-room-actions {display:grid;gap:10px;}
+body.dark-theme .lobby-page .private-room-actions .lobby-divider {margin:2px 0;}
+body.dark-theme .lobby-page .private-room-actions label {margin:0;}
+body.dark-theme .lobby-page :is(#btn-create-public,#btn-create-private).primary {
+  background:#ff8882;color:#102e38;border-color:#ff8882;box-shadow:none;
+}
+body.dark-theme .lobby-page :is(#btn-create-public,#btn-create-private).primary:enabled:hover {background:#ffc2b4;color:#102e38;border-color:#ffc2b4;}
+@media(max-width:420px) {
+  body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-mode-card {min-height:48px;padding:8px 10px;}
+  body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-mode-card strong {font-size:14px;}
+}
+
+/* Ambient skyline only; city lights breathe instead of competing with the
+   authoritative dice or controls. A static SVG remains for reduced motion. */
+body.dark-theme.game-active .game-board-area .monopoly-board .board-center {
+  background-image:linear-gradient(180deg,#102e38 3%,#102e38d9 56%,#102e3855 100%),url('/skyline.svg');
+  background-size:100% 100%,100% 100%;
+  background-position:center,bottom center;
+  background-repeat:no-repeat;
+}
+@media(prefers-reduced-motion:reduce) {
+  body.dark-theme.game-active .game-board-area .monopoly-board .board-center {
+    background-image:linear-gradient(180deg,#102e38 3%,#102e38d9 56%,#102e3855 100%),url('/skyline.svg#still');
+  }
+}
+body.dark-theme.game-active .game-board-area .monopoly-board .board-center-event > div {
+  font-style:italic;font-weight:500;line-height:1.35;letter-spacing:.005em;
+  color:#c5ddd6;opacity:1;
+}
+body.dark-theme.game-active .game-board-area .monopoly-board .board-center-event > div:not(:first-child) {
+  color:#9dbeb8;opacity:1;
+}
+
+/* Public/Private submenus keep the approved ocean palette without replaying
+   the home scene while a guest is selecting a room. */
+body.dark-theme .lobby-page:not(:has(.lobby-mode-grid,.waiting-grid)) {
+  --paper:#194350;--ink:#fff8f0;--lobby-muted:#9dbeb8;--lobby-line:#527780;
+  --lobby-well:#12343f;--lobby-accent:#ffc2b4;background:#102e38;
+}
+body.dark-theme .lobby-page:not(:has(.lobby-mode-grid,.waiting-grid))::before {
+  background:linear-gradient(#102e38bb,#102e38b8),url('/lobby-poster.jpg') center / cover no-repeat;
+}
+body.dark-theme .lobby-page:not(:has(.lobby-mode-grid,.waiting-grid)) .lobby-title {font-size:clamp(28px,6vw,44px);}
+body.dark-theme .lobby-page:not(:has(.lobby-mode-grid,.waiting-grid)) .lobby-card {width:min(440px,100%);padding:20px;gap:10px;}
+body.dark-theme .lobby-page:not(:has(.lobby-mode-grid,.waiting-grid)) .lobby-stage {gap:12px;}
+body.dark-theme .lobby-page:not(:has(.lobby-mode-grid,.waiting-grid)) .lobby-tools button {background:#194350;}

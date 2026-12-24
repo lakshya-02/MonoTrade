@@ -6,6 +6,7 @@ test('desktop waiting and active table use responsive 25/50/25 and 20/60/20 trac
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto(url);
   await page.locator('#username-input').fill('Table balance QA');
+  await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
   await expect(page.locator('.room-left')).toBeVisible();
   async function check(leftSelector,centerSelector,rightSelector){

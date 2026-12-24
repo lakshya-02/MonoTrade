@@ -6,7 +6,9 @@ export function normalizeBoardPosition(position) {
 }
 
 export function positionToGrid(position) {
-  const normalized = normalizeBoardPosition(position);
+  // Rotate presentation 90° counterclockwise. The authoritative tile ID,
+  // movement path, ownership and server board order are not transformed.
+  const normalized = normalizeBoardPosition(normalizeBoardPosition(position) + 30);
 
   if (normalized < 10) return { row: 0, col: normalized, edge: 'top' };
   if (normalized < 20) return { row: normalized - 10, col: 10, edge: 'right' };

@@ -49,9 +49,14 @@ test('tall phone shows live seat ledger and server history without obscuring the
   await expect(roster.locator('.pc-property-count')).toHaveText(['0 deeds','0 deeds']);
   const preview=page.getByRole('region',{name:'Recent game activity'});
   await expect(preview).toBeInViewport();
-  await page.locator('.dice-roll-btn').click();
+  const roll=page.locator('.dice-roll-btn');
+  await page.evaluate(()=>{window.mobileHistoryRoll=false;window.state.socket.once('dice-rolled',()=>{window.mobileHistoryRoll=true;});});
+  await roll.click();
+  await expect.poll(()=>page.evaluate(()=>window.mobileHistoryRoll)).toBe(true);
   await expect(preview.locator('li').first()).not.toContainText('No game activity yet.');
-  await expect.poll(()=>page.evaluate(()=>!document.querySelector('.die-cube[data-pending-face]'))).toBeTruthy();
+  // The dice can settle before the pawn arrives and its mandatory Buy/Auction
+  // deed opens. Wait for the actual presentation to finish, not just faces.
+  await expect(roll).not.toHaveText('Rolling...');
   const card=page.locator('.card-dismiss-hint');
   if(await card.isVisible()) await card.click();
   const buy=page.getByRole('button',{name:/^Buy \$/});

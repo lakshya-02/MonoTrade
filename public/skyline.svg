@@ -12,8 +12,12 @@
     @media(prefers-reduced-motion:no-preference){
       .air {animation: breeze 15s ease-in-out infinite alternate}
       .balloon {animation: sway 6s ease-in-out infinite alternate}
+      .window-glow {animation: windows 7s ease-in-out infinite alternate}
+      .window-glow.delay {animation-delay:-3s}
+      .star-glow {animation: windows 5s ease-in-out infinite alternate}
       @keyframes breeze {from{transform:translateX(-12px)}to{transform:translateX(15px)}}
       @keyframes sway {from{transform:translateY(-8px)}to{transform:translateY(6px)}}
+      @keyframes windows {0%,20%{opacity:.15}70%,100%{opacity:.62}}
     }
   </style>
   <g opacity=".13">
@@ -39,7 +43,19 @@
     <path d="M512 133c-13-36-20-60 4-76 24 16 17 40 4 76Z" fill="#ffd56e"/>
     <path d="M507 136h18l-3 10h-12Z" fill="#40776c"/>
   </g>
-  <g fill="#daa344" opacity=".6">
+  <!-- Quiet coral/peach window light brings the city to life without moving the
+       game surface. The #still target and reduced-motion rule suppress motion. -->
+  <g class="window-glow" fill="#ffc2b4" opacity=".35">
+    <rect x="24" y="420" width="4" height="6" rx="1"/><rect x="34" y="439" width="4" height="6" rx="1"/>
+    <rect x="73" y="452" width="5" height="6" rx="1"/><rect x="96" y="501" width="5" height="6" rx="1"/>
+    <rect x="544" y="405" width="5" height="7" rx="1"/><rect x="558" y="426" width="5" height="7" rx="1"/>
+  </g>
+  <g class="window-glow delay" fill="#9dbeb8" opacity=".38">
+    <rect x="24" y="451" width="4" height="6" rx="1"/><rect x="78" y="476" width="5" height="6" rx="1"/>
+    <rect x="495" y="451" width="5" height="6" rx="1"/><rect x="532" y="494" width="5" height="6" rx="1"/>
+    <rect x="558" y="467" width="5" height="7" rx="1"/>
+  </g>
+  <g class="star-glow" fill="#daa344" opacity=".6">
     <use href="#spark" x="46" y="73"/><use href="#spark" x="143" y="198"/>
     <use href="#spark" x="540" y="259"/><use href="#spark" x="384" y="45"/>
     <use href="#spark" x="190" y="406"/><use href="#spark" x="452" y="374"/>

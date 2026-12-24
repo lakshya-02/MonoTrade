@@ -17,7 +17,7 @@ for (const visibility of ['private', 'public']) {
   test(`${visibility} waiting room fits one and five players`, async ({ page }) => {
     await page.goto(url);
     await page.locator('#username-input').fill('River');
-    if (visibility === 'public') await page.locator('#btn-public-rooms').click();
+    await page.locator(visibility==='public'?'#btn-public-rooms':'#btn-private-rooms').click();
     await page.locator('#btn-create-' + visibility).click();
     const roomCode = await page.locator('.lobby-room-code').innerText();
     await page.evaluate(() => document.fonts.ready);
@@ -62,7 +62,7 @@ test('IME candidate confirmation never submits a nickname or code', async ({ pag
     await expect(page.locator('.lobby-error')).toHaveCount(0);
   }
   await compose(name);
-  await page.locator('#btn-play-primary').click();
+  await page.locator('#btn-private-rooms').click();
   await compose(name);
   await compose(code);
   await code.press('Enter');

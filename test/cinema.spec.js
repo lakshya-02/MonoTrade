@@ -11,7 +11,7 @@ test('cinematic scene chooses portrait and landscape assets and stops off-home',
   await expect(video).toHaveClass(/ready/,{timeout:15000});
   await expect.poll(()=>video.evaluate(v=>v.currentTime)).toBeGreaterThan(0);
   await expect.poll(()=>video.evaluate(v=>v.videoWidth/v.videoHeight)).toBeCloseTo(9/16,2);
-  await expect(page.locator('#btn-quick-play')).toBeInViewport();
+  await expect(page.locator('#btn-public-rooms')).toBeInViewport();
   await page.setViewportSize({width:844,height:390});
   await expect(video).toHaveAttribute('src','/lobby.mp4?v=2');
   await expect(video).toHaveClass(/ready/,{timeout:15000});
@@ -23,6 +23,7 @@ test('cinematic scene chooses portrait and landscape assets and stops off-home',
   await page.setViewportSize({width:390,height:844});
   await expect(video).toHaveAttribute('src','/lobby-portrait.mp4?v=2');
   await page.locator('#username-input').fill('Cinematic QA');
+  await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
   await expect(page.locator('.room-roster')).toBeVisible();
   await expect(video).toHaveJSProperty('paused',true);
@@ -35,7 +36,7 @@ test('fresh reduced-motion home does not request either video and retains a stil
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto(url);
   await expect(page.locator('.lobby-scene')).toHaveJSProperty('paused',true);
-  await expect(page.locator('#btn-quick-play')).toBeVisible();
+  await expect(page.locator('#btn-public-rooms')).toBeVisible();
   expect(await page.locator('.lobby-scene').getAttribute('src')).toBeNull();
   expect(movies).toEqual([]);
   const style=await page.locator('#lobby-page').evaluate(e=>getComputedStyle(e,'::before').backgroundImage);

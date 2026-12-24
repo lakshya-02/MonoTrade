@@ -264,15 +264,41 @@ function parseHash() {
   return { page: parts[0], param: parts.slice(1).join('/') };
 }
 
-function routeTo({ page, param }) {
-  if (currentPage === 'game' && page !== 'game') {
+function routeTo({ page, param, skipLeaveConfirm = false, forgetRoom = false, explicitHome = false, waitingLeaveHandled = false }) {
+  // Browser Back from a joined waiting room also means explicit departure.
+  // A reload at the room route does not enter this path and retains its seat.
+  if (!waitingLeaveHandled && currentPage === 'lobby' && page === 'lobby' && !param
+      && state.roomCode && !state.gameStarted && state.players.some(p => p.id === state.currentPlayer.id)) {
+    const code = state.roomCode;
+    const generation = routeGeneration;
+    leaveWaitingRoom().then(confirmed => {
+      if (generation !== routeGeneration || currentPage !== 'lobby' || state.roomCode !== code
+          || parseHash().page !== 'lobby' || parseHash().param) return;
+      if (confirmed) clearReconnectToken(code);
+      history.replaceState(null, '', '#lobby');
+      history.pushState(null, '', '#lobby');
+      routeTo({ page: 'lobby', param: '', waitingLeaveHandled: true });
+    });
+    return;
+  }
+  const leavingGame = currentPage === 'game' && page !== 'game';
+  if (leavingGame) {
     const live = window.gameState;
     const self = live?.players?.find(player => player.id === live.myPlayerId);
-    if (state.gameStarted && !document.querySelector('.game-recovery-dialog[open]') && self && !self.isBankrupt && live.phase !== 'ended' &&
+    if (!skipLeaveConfirm && state.gameStarted && !document.querySelector('.game-recovery-dialog[open]') && self && !self.isBankrupt && live.phase !== 'ended' &&
         !window.confirm('Leave this match and return to the lobby? You can reconnect for a limited time. This is not surrender.')) {
       history.replaceState(null, '', '#game/' + live.roomCode);
       return;
     }
+    // The preceding history entry may be the old waiting-room URL. Leaving
+    // a game means home, not a fresh join attempt into that room.
+    page = 'lobby';
+    param = '';
+    history.replaceState(null, '', '#lobby');
+    // Browser Back leaves the game entry in forward history; truncate it.
+    if (!explicitHome) history.pushState(null, '', '#lobby');
+    const oldRoom = state.roomCode || live?.roomCode;
+    if (forgetRoom || live?.phase === 'ended' || self?.isBankrupt) clearReconnectToken(oldRoom);
   }
   routeGeneration += 1;
   // Tear down previous page
@@ -280,6 +306,18 @@ function routeTo({ page, param }) {
     try { routes[currentPage].destroy(); } catch (_) { /* ignore */ }
   }
 
+  if (leavingGame) {
+    // Teardown first, then detach the old socket before listeners for home
+    // can interpret its late room events as a new room admission.
+    state.roomCode = null;
+    state.players = [];
+    state.gameStarted = false;
+    state.currentPlayer.isHost = false;
+    state.chatReceiptProtocol = null;
+    state.lobbySettings = null;
+    state.socket?.disconnect();
+    state.socket?.connect();
+  }
   currentPage = page;
 
   if (Object.hasOwn(routes, page)) {
@@ -295,7 +333,51 @@ function routeTo({ page, param }) {
  * @param {string} path  e.g. 'lobby' or 'game/ABC123'
  */
 export function navigate(path) {
+  // The waiting room is a stage of this match, not a separate destination
+  // that browser Back should reopen after the game starts.
+  if (path.startsWith('game/') && currentPage === 'lobby' && location.hash.startsWith('#lobby/')) {
+    history.replaceState(null, '', '#' + path);
+    routeTo(parseHash());
+    return;
+  }
   location.hash = '#' + path;
+}
+
+// Wait for the server's explicit waiting-seat removal before resetting the
+// transport. On connectivity failure still leave home using disconnect grace.
+export async function leaveWaitingRoom() {
+  const roomCode = state.roomCode;
+  const socket = state.socket;
+  if (!roomCode || !socket?.connected) return false;
+  state.leavingWaiting = true;
+  return new Promise(resolve => {
+    const finish = (confirmed) => {
+      clearTimeout(timer);
+      socket.off('room-left', onLeft);
+      socket.off('disconnect', onDisconnect);
+      socket.off('error', onError);
+      state.leavingWaiting = false;
+      resolve(confirmed);
+    };
+    const onLeft = (message) => { if (message?.roomCode === roomCode) finish(true); };
+    const onDisconnect = () => finish(false);
+    const onError = message => { if (message?.roomCode === roomCode && /active match/i.test(message.message)) finish(false); };
+    const timer = setTimeout(() => finish(false), 2000);
+    socket.on('room-left', onLeft);
+    socket.once('disconnect', onDisconnect);
+    socket.on('error', onError);
+    socket.emit('leave-room', { roomCode });
+  });
+}
+
+export function returnToLobby({ skipLeaveConfirm = false, forgetRoom = false } = {}) {
+  if (currentPage !== 'game') {
+    navigate('lobby');
+    return;
+  }
+  // Do not leave the abandoned game as the immediately previous browser entry.
+  history.replaceState(null, '', '#lobby');
+  routeTo({ page: 'lobby', param: '', skipLeaveConfirm, forgetRoom, explicitHome: true });
 }
 
 /* ------------------------------------------------------------------ */

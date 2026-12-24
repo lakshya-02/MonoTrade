@@ -37,7 +37,7 @@ test('review scene supports keyboard property inspection, mobile deed and non-co
   await expect(tile.locator('.tile-owner-glow')).not.toHaveClass(/owned/);
   await expect(tile).not.toHaveAccessibleName(/Owned by/);
 });
-test('quick play, private room and practice have visible back controls and selected game pieces', async ({page})=>{
+test('public room, private room and practice have visible back controls and selected game pieces', async ({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.goto(baseURL);
   await page.locator('#username-input').fill('Piece QA');
@@ -46,11 +46,13 @@ test('quick play, private room and practice have visible back controls and selec
   await pawn.click();
   await expect(pawn).toHaveAttribute('aria-pressed','true');
   await expect(pawn.locator('image')).toHaveAttribute('href','/pieces/pawn-violet.webp');
-  await page.locator('#btn-quick-play').click();
+  await page.locator('#btn-public-rooms').click();
+  await page.locator('#btn-create-public').click();
   const back=page.getByRole('button',{name:'Back to lobby'});
   await expect(back).toBeInViewport({ratio:1});
   await back.click();
-  await expect(page.locator('#btn-quick-play')).toBeVisible();
+  await expect(page.locator('#btn-public-rooms')).toBeVisible();
+  await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
   await expect(back).toBeInViewport({ratio:1});
   await expect(page.locator('.lobby-emoji-btn[data-token-name="Violet"]')).toHaveAttribute('aria-pressed','true');

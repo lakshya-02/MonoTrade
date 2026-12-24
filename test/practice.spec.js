@@ -15,6 +15,7 @@ for (const pip of [false, true]) {
     });
     await page.goto(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173');
     await page.locator('#username-input').fill('PracticeQA');
+    await page.locator('#btn-private-rooms').click();
     await page.locator('#btn-create-private').click();
     const settings = page.locator('#room-settings');
     await settings.waitFor();

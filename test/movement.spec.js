@@ -4,6 +4,7 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
 async function startSolo(page) {
   await page.goto(baseURL);
   await page.locator('#username-input').fill('MotionTester');
+  await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
   await page.locator('label[for="setting-solo-mode"]').click();
   await page.locator('#btn-start-game').click();
