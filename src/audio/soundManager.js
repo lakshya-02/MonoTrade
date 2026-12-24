@@ -23,7 +23,10 @@ function syncMusic() {
   if (!music) {
     music = new Audio(new URL('./evening-market.mp3', import.meta.url).href);
     music.loop = true;
-    audioCtx.createMediaElementSource(music).connect(masterGain);
+    const musicGain = audioCtx.createGain();
+    // Keep the existing instrumental under the dice, cards and trade cues.
+    musicGain.gain.value = 0.72;
+    audioCtx.createMediaElementSource(music).connect(musicGain).connect(masterGain);
   }
   // Browsers can require a fresh gesture after switching tabs.
   if (music.paused) music.play().catch(() => {});

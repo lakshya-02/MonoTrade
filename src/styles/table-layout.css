@@ -378,3 +378,75 @@ body.dark-theme.game-active .activity-history-dialog .info-modal-card {backgroun
 body.dark-theme.game-active .activity-history-dialog #activity-history-list {max-height:min(52dvh,380px);overflow:auto;list-style:none;padding:0;margin:14px 0;display:grid;gap:6px;}
 body.dark-theme.game-active .activity-history-dialog #activity-history-list li {display:grid;grid-template-columns:65px 1fr;gap:10px;background:#102b2a;border:1px solid #4b716b;border-radius:9px;padding:10px;color:#f4f7f2;font:500 13px/1.45 Inter,sans-serif;overflow-wrap:anywhere;}
 body.dark-theme.game-active .activity-history-dialog #activity-history-list li strong {color:#efc76e;font-weight:750;}
+
+/* Table craft: tactile ivory/brass controls, quiet felt surfaces, and a distinct
+   property-card edge. Unslop by @heydamir (CC BY 4.0), applied in context. */
+body.dark-theme.game-active .game-layout {
+  --table-ink: #f4f4e8;
+  --table-muted: #b5cbc4;
+  --table-felt: #142d2a;
+  --table-panel: #1b3531;
+  --table-edge: #45645c;
+  --table-brass: #eac477;
+}
+body.dark-theme.game-active .game-layout :is(.right-sidebar-controls,.sidebar-players,.sidebar-portfolio,.sidebar-tabbed-panel,.share-game-panel) {
+  background: var(--table-panel); border-color: var(--table-edge);
+  border-radius: 12px; box-shadow: none;
+}
+body.dark-theme.game-active .game-layout .player-card {
+  background: transparent; box-shadow: none; border-radius: 8px;
+}
+body.dark-theme.game-active .game-layout :is(.pc-name,.pc-money,.portfolio-header,.share-game-title,.chat-recipient-label,.chat-empty,.room-details,.game-command-btn,.sidebar-tab-btn,.share-game-copy) {
+  font-family: Inter, sans-serif; letter-spacing: 0; text-shadow: none;
+}
+body.dark-theme.game-active .game-layout .pc-name {font-weight: 600}
+body.dark-theme.game-active .game-layout .pc-money {font-weight: 500;font-variant-numeric: tabular-nums;color: #b9e4cd}
+body.dark-theme.game-active .game-layout :is(.game-command-btn,.tool-btn,.share-game-copy,.chat-send-btn) {
+  color: var(--table-ink); background: var(--table-felt); border: 1px solid var(--table-edge);
+  border-radius: 8px; box-shadow:none;font-weight: 600;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 100ms ease-out;
+}
+body.dark-theme.game-active .game-layout :is(.game-command-btn,.tool-btn,.share-game-copy,.chat-send-btn):enabled:hover {background:#2c4942;border-color:#90aa9e}
+body.dark-theme.game-active .game-layout :is(.game-command-btn,.tool-btn,.share-game-copy,.chat-send-btn):enabled:active {transform:translateY(1px)}
+body.dark-theme.game-active .game-layout :is(.game-command-btn,.tool-btn,.share-game-copy,.chat-send-btn):focus-visible {outline:2px solid var(--table-brass);outline-offset:3px}
+body.dark-theme.game-active .game-layout .game-command-btn:disabled {color:#9bb2a9;background:#233b35;border-color:#45645c;opacity:.65;cursor:not-allowed}
+body.dark-theme.game-active .game-layout .game-command-btn--danger:enabled {color:#ffc8b9;border-color:#94625b}
+body.dark-theme.game-active .game-layout .chat-send-btn {background:#cee1bf;color:#17342c;border-color:#cee1bf}
+body.dark-theme.game-active .game-layout .chat-send-btn:enabled:hover {background:#e0eacd;color:#17342c}
+body.dark-theme.game-active .game-layout .sidebar-tab-btn.active {background:#25443b;box-shadow:inset 0 -2px var(--table-brass);border-color:transparent;color:var(--table-ink)}
+body.dark-theme.game-active .game-layout :is(.share-game-title,.room-details,.chat-empty,.portfolio-empty-state) {color:var(--table-muted)}
+body.dark-theme.game-active .game-layout .activity-history-btn {color:var(--table-brass)}
+body.dark-theme.game-active .game-layout .turn-badge {font-family:Inter,sans-serif;letter-spacing:0;box-shadow:none;border-radius:4px;background:var(--table-brass);color:#2b2414;font-weight:600}
+body.dark-theme.game-active .game-board-area .board-center-status .your-turn {
+  background:transparent;color:#eac477;border:1px solid #987c46;border-radius:6px;box-shadow:none;
+  text-transform:none;letter-spacing:0;font-family:Inter,sans-serif;font-weight:600;
+}
+body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):enabled {
+  background:#eac477!important;color:#242216!important;border:1px solid #f4d99a!important;
+  border-radius:8px;box-shadow:0 3px 0 #80693d!important;
+  font-family:Inter,sans-serif;font-weight:650;letter-spacing:0;transition:background-color 140ms ease-out,transform 100ms ease-out;
+}
+body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):enabled:hover {background:#f4d99a!important}
+body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):enabled:active {transform:translateY(2px);box-shadow:0 1px 0 #80693d!important}
+body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):focus-visible {outline:2px solid #fff4cc;outline-offset:4px}
+body.dark-theme.game-active .game-board-area .board-center-event > div {font-family:Inter,sans-serif;font-weight:500;color:#c1d4cb;text-shadow:none;opacity:1}
+body.dark-theme.game-active .game-board-area .board-center-event > div:not(:first-child) {color:#9fb8ad;opacity:1}
+body.dark-theme.game-active .game-layout .chat-empty {font-style:normal}
+@media (prefers-reduced-motion: reduce) {
+  body.dark-theme.game-active .game-layout :is(.game-command-btn,.tool-btn,.share-game-copy,.chat-send-btn,.dice-roll-btn,.dice-end-turn-btn) {transition:none!important;transform:none!important}
+}
+/* A settled die is an actual face, not the tilted transient cube. Keep the
+   result upright and give it a small physical edge without false pip faces. */
+body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:has(.die-cube[data-settled-face]) {
+  transform:rotate(-5deg) scale(1.10);filter:drop-shadow(0 5px 2px #071d18a0);
+}
+body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:nth-child(2):has(.die-cube[data-settled-face]) {transform:rotate(5deg) scale(1.10)}
+body.dark-theme.game-active .game-board-area .die-cube[data-settled-face] .die-face.settled-face {
+  background:linear-gradient(150deg,#fff9e8,#e7ddc1);border:1px solid #c4b99b;
+  box-shadow:0 4px 0 #9c9075,inset 0 1px 1px #fff;
+}
+body.dark-theme.game-active .game-board-area .die-cube[data-settled-face] .die-dot {background:#22342b;box-shadow:inset 0 1px 1px #061711}
+@container (max-width:530px) {
+  body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:has(.die-cube[data-settled-face]) {transform:rotate(-5deg) scale(.66)}
+  body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:nth-child(2):has(.die-cube[data-settled-face]) {transform:rotate(5deg) scale(.66)}
+}

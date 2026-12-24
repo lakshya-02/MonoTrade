@@ -197,7 +197,7 @@ function buildLobbyHTML() {
       <section id="lobby-card" class="lobby-card"></section>
     </div>
     <dialog id="how" class="rules-guide" aria-labelledby="how-title">
-      <header class="rules-guide-header"><span>THE TABLE / PLAYER GUIDE</span><h2 id="how-title">Rules &amp; instructions</h2><p>Roll, invest, negotiate and outlast the competition.</p></header>
+      <header class="rules-guide-header"><span>Player guide</span><h2 id="how-title">Rules &amp; instructions</h2><p>Buy properties, collect rent and be the last player standing.</p></header>
       <div class="rules-guide-facts"><span><strong>$1,500</strong> default cash</span><span><strong>2–5</strong> players</span><span><strong>5 sec</strong> default bid</span></div>
       <ol class="rules-steps">
         <li class="rules-step"><span aria-hidden="true">01</span><div><strong>Roll &amp; move</strong><p>Roll the dice, follow the board and collect $200 when passing GO. Doubles give you another roll unless you go to jail.</p></div></li>
@@ -265,12 +265,12 @@ function buildStateContent() {
       <div class="token-options">${renderTokenButtons()}</div></fieldset>`}
     ${status}
     ${home ? `<div class="lobby-mode-grid" aria-label="Choose how to play">
-      <button id="btn-quick-play" class="primary lobby-mode-card mode-quick" aria-label="Quick Play"><span class="mode-card-icon" aria-hidden="true">&rsaquo;</span><span><strong>Quick Play</strong><small>Auto-start with other players</small></span><span class="mode-arrow" aria-hidden="true">&rarr;</span></button>
-      <button class="room-browser lobby-mode-card mode-public" id="btn-public-rooms" aria-label="Public Rooms"><span class="mode-card-icon" aria-hidden="true">◎</span><span><strong>Public Rooms</strong><small>Find a table</small></span></button>
-      <button class="lobby-mode-card mode-practice" id="btn-practice" aria-label="Practice vs Pip"><span class="mode-card-icon" aria-hidden="true">✦</span><span><strong>Practice vs Pip</strong><small>Learn at your pace</small></span></button>
+      <button id="btn-quick-play" class="primary lobby-mode-card mode-quick" aria-label="Quick Play"><span class="mode-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 7 8 5-8 5z"/></svg></span><span><strong>Quick Play</strong><small>Auto-start with other players</small></span><span class="mode-arrow" aria-hidden="true">&rarr;</span></button>
+      <button class="room-browser lobby-mode-card mode-public" id="btn-public-rooms" aria-label="Public Rooms"><span class="mode-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a15 15 0 0 1 0 16M12 4a15 15 0 0 0 0 16"/></svg></span><span><strong>Public Rooms</strong><small>Find a table</small></span></button>
+      <button class="lobby-mode-card mode-practice" id="btn-practice" aria-label="Practice vs Pip"><span class="mode-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7" width="14" height="12" rx="3"/><path d="M12 3v4M3 11h2M19 11h2M9 12v1M15 12v1M9 16h6"/></svg></span><span><strong>Practice vs Pip</strong><small>Learn at your pace</small></span></button>
       <div class="lobby-divider">Play with friends</div>
-      <button class="lobby-mode-card mode-private" id="btn-create-private" aria-label="Create Private Game"><span class="mode-card-icon" aria-hidden="true">+</span><span><strong>Create Private Game</strong><small>Host your own room</small></span></button>
-      <button class="lobby-mode-card mode-join" id="btn-play-primary" aria-label="Join with Code"><span class="mode-card-icon" aria-hidden="true">#</span><span><strong>Join with Code</strong><small>Use an invite code</small></span></button>
+      <button class="lobby-mode-card mode-private" id="btn-create-private" aria-label="Create Private Game"><span class="mode-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span><strong>Create Private Game</strong><small>Host your own room</small></span></button>
+      <button class="lobby-mode-card mode-join" id="btn-play-primary" aria-label="Join with Code"><span class="mode-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 7 20M17 4l-2 16M4 9h16M4 15h16"/></svg></span><span><strong>Join with Code</strong><small>Use an invite code</small></span></button>
     </div>` :
       browse ? `<small>Standard rules · $1,500 · 90 sec per turn</small>
         <div id="public-list" aria-live="polite">Finding rooms…</div>

@@ -18,3 +18,7 @@
 - Compact emoji picker, actual sender/room-bound chat receipts and safe retries. Pip is not a private message recipient. Fresh original public-style broadcasts, private and practice deliveries succeeded; reported intermittent Everyone failure was not independently reproduced.
 - 82/82 unit and socket tests; 43/43 complete Chromium E2E against fresh dev server; 26/27 production build selected browser tests, with one expected dev-only source import in card modal fixture (passed in complete dev suite). Board + lobby focused Firefox/WebKit passed, and real 200% Chromium zoom on production build passed. Build successful; physical devices and Redis Lua-backed integration not yet tested.
 - Production Vercel remains at prior deployed candidate; no new GitHub push or rollout in this pass.
+
+## Table craft pass (2026-12-24)
+
+Unslop (Damir Sokolovsky, CC BY 4.0), No UI Slop, Game UI Frontend, Game Feel, Modern Web Guidance, Ponytail and Playwright informed a restrained visual pass: quiet matte jade, one cream lobby action, consistent outlined utility icons, improved control focus/press feedback, upright ivory settled dice, and clearer event text. Preserve original art, maps, room rules and emoji picker. Existing instrumental and existing gameplay effects are mixed separately without new media or dependencies. Pac-Man was not found as an installed skill. No physical-device testing.
