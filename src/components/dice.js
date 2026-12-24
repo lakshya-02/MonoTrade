@@ -210,19 +210,25 @@ function createSingleDie(label) {
   return { wrapper, cube };
 }
 
-export function createDice(container) {
+export function createDiceRow() {
   injectStyles();
-
-  const area = document.createElement('div');
-  area.className = 'dice-area';
-
   const row = document.createElement('div');
   row.className = 'dice-row';
   const firstDie = createSingleDie('First die');
   const secondDie = createSingleDie('Second die');
+  row.append(firstDie.wrapper, secondDie.wrapper);
+
+  return { row, firstDie, secondDie };
+}
+
+export function createDice(container) {
+
+  const area = document.createElement('div');
+  area.className = 'dice-area';
+
+  const { row, firstDie, secondDie } = createDiceRow();
   die1El = firstDie.cube;
   die2El = secondDie.cube;
-  row.append(firstDie.wrapper, secondDie.wrapper);
 
   resultEl = document.createElement('div');
   resultEl.className = 'dice-result';

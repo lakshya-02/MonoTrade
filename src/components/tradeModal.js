@@ -1,4 +1,4 @@
-import { GROUP_COLORS, getColorGroupPositions, getOwnedHouses } from '../utils/gameRulesView.js';
+import { GROUP_COLORS, getColorGroupPositions, getOwnedHouses, getPortfolioGroup, getPortfolioGroupLabel, sortPortfolioPositions } from '../utils/gameRulesView.js';
 import { getSocket } from '../main.js';
 import { getPlayerAvatar, getPlayerColor, getTokenSvg } from '../utils/playerIdentity.js';
 
@@ -42,15 +42,17 @@ function dialog(id, title, trade) {
     <style>
       .trade-overlay {
         --paper:#fffefa; --ink:#113b37; --wash:#eaf2ef; --muted:#496761; --line:#cdded9;
-        width:min(620px, 94vw); max-height:94dvh; margin:auto; padding:0;
+        width:min(390px, 94vw); max-height:88dvh; position:fixed; inset:0 12px 0 auto; margin:auto 0; z-index:500; padding:0;
         color:var(--ink); background:var(--paper); border:1px solid var(--line);
         border-radius:20px; box-shadow:0 18px 66px #00191655;
-        font:500 15px/1.35 var(--font-heading); font-variant-numeric:tabular-nums;
+        font:500 14px/1.4 Inter,sans-serif; font-variant-numeric:tabular-nums;
       }
       body.dark-theme .trade-overlay {
-        --paper:#103936; --ink:#f1fcf9; --wash:#204a46; --muted:#b8d5d0; --line:#37605d;
+        --paper:#28213e; --ink:#fcfaff; --wash:#19152b; --muted:#d0c9e8; --line:#494064;
       }
-      .trade-overlay::backdrop { background:#031e2477 }
+      .trade-overlay.minimized { inset:auto 12px 78px auto; width:auto }
+      .minimized .trade-body { display:none }
+      .minimized .trade-card { padding:8px 12px }
       .trade-card { padding:18px; overflow-wrap:anywhere }
       .trade-card header,.trade-actions,.trade-player-card,.trade-prop-item,.trade-summary {
         display:flex; align-items:center; gap:8px; justify-content:space-between;
@@ -65,7 +67,8 @@ function dialog(id, title, trade) {
       .trade-overlay button { cursor:pointer }
       .trade-overlay button:enabled:hover { box-shadow:inset 0 0 0 2px currentColor }
       .trade-overlay :focus-visible { outline:2px solid var(--ink); outline-offset:2px }
-      .trade-player-avatar svg { width:42px; height:42px }
+      .trade-player-avatar { flex:0 0 38px }
+      .trade-player-avatar :is(img,svg) { display:block; width:38px; height:38px }
       .trade-player-name { flex:1; text-align:left }
       .trade-player-balance,.trade-card small,.trade-card p { color:var(--muted); font-size:14px; margin:0 }
       .trade-config { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
@@ -74,6 +77,7 @@ function dialog(id, title, trade) {
       .trade-side-title::before { content:""; display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--player); margin-right:7px }
       .trade-overlay input[type=number] { width:100%; margin-top:5px; background:var(--paper) }
       .trade-prop-list { max-height:30dvh; overflow:auto; gap:6px }
+      .trade-group-label {font:650 12px/1.4 Inter,sans-serif;color:var(--muted);margin:5px 0 0;}
       .trade-prop-item { border-radius:8px; background:var(--paper); padding:8px; min-height:42px; border-left:6px solid; font-size:14px }
       label.trade-prop-item { cursor:pointer }
       label.trade-prop-item:has(:disabled) { color:var(--muted); cursor:not-allowed }
@@ -91,7 +95,7 @@ function dialog(id, title, trade) {
       }
     </style>
     <div class="trade-card">
-      <header><h2>${title}</h2>${trade ? '<strong id="trade-countdown-text">30s</strong>' : '<button aria-label="Close trade">×</button>'}</header>
+      <header><h2>${title}</h2>${trade ? '<strong id="trade-countdown-text">30s</strong><button aria-label="Minimize trade">−</button>' : '<button aria-label="Close trade">×</button>'}</header>
       <div class="trade-body"></div>
     </div>`;
   overlay.addEventListener('cancel', event => {
@@ -100,6 +104,12 @@ function dialog(id, title, trade) {
   });
   if (trade) {
     overlay.dataset.tradeId = trade.tradeId;
+    const toggle = overlay.querySelector('header button');
+    toggle.onclick = () => {
+      const small = overlay.classList.toggle('minimized');
+      toggle.textContent = small ? '+' : '−';
+      toggle.setAttribute('aria-label', small ? 'Restore trade' : 'Minimize trade');
+    };
   } else {
     overlay.querySelector('button').onclick = () => closeTradeModal();
     overlay.onclick = event => { if (event.target === overlay) closeTradeModal(); };
@@ -110,9 +120,14 @@ function dialog(id, title, trade) {
 
 export function showTradeModal(currentPlayer, players, gameState) {
   if (!canTrade(gameState)) return;
+  if (overlay?.dataset.tradeId) {
+    if (overlay.classList.contains('minimized')) overlay.querySelector('header button').click();
+    overlay.querySelector('header button').focus();
+    return;
+  }
   const body = dialog('trade-modal-overlay', 'Propose a trade');
   renderStep1(body, players, currentPlayer, gameState);
-  overlay.showModal();
+  overlay.show();
 }
 
 function renderStep1(body, players, currentPlayer, gameState) {
@@ -183,8 +198,17 @@ function tradeSide(container, player, kind, state, proposal) {
   const list = document.createElement('div');
   list.className = 'trade-prop-list';
   list.id = `trade-${kind}-props`;
-  for (const pos of (proposal || player).properties) {
+  let lastGroup = null;
+  for (const pos of sortPortfolioPositions((proposal || player).properties, state.board)) {
     const space = state.board[pos];
+    const group = getPortfolioGroup(space);
+    if (group !== lastGroup) {
+      const heading = document.createElement('h3');
+      heading.className = 'trade-group-label';
+      heading.textContent = getPortfolioGroupLabel(group);
+      list.append(heading);
+      lastGroup = group;
+    }
     const item = document.createElement(proposal ? 'div' : 'label');
     item.className = 'trade-prop-item';
     item.style.borderColor = GROUP_COLORS[space.group];
@@ -267,7 +291,7 @@ function showProposal(trade, other, state, incoming) {
       closeTradeModal();
     };
   }
-  overlay.showModal();
+  overlay.show();
   const deadline = Date.now() + 30000;
   countdownTimer = setInterval(() => {
     const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));

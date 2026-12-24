@@ -348,3 +348,161 @@ body.dark-theme .lobby-page :focus-visible { outline-color: #ffda69; }
   .lobby-page #btn-public-rooms { font-size: 14px; }
   #btn-public-rooms svg { display: none; }
 }
+/* Piece selection remains the existing server-backed color/identity choice
+   with the locally generated painted pawn artwork, now shown as labeled cards. */
+body.dark-theme .lobby-page {
+  --paper:#26213a;
+  --ink:#fffaff;
+}
+body.dark-theme .lobby-page .lobby-card,
+body.dark-theme .lobby-page dialog {
+  border:1px solid #51465e;
+  border-radius:22px;
+  box-shadow:0 14px 40px #100d2180;
+  background:#26213a;
+  color:#fffaff;
+}
+body.dark-theme .lobby-card .token-options {
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:6px;
+  justify-items:stretch;
+}
+body.dark-theme .lobby-card .lobby-emoji-btn,
+body.dark-theme .lobby-card .lobby-emoji-btn[data-compact] {
+  max-width:none;
+  width:100%;
+  min-height:52px;
+  padding:4px 2px 5px;
+  aspect-ratio:auto;
+  flex-direction:column;
+  gap:1px;
+  border-radius:10px;
+  background:#1a1729;
+  border:1px solid #51465e;
+  box-shadow:none;
+}
+body.dark-theme .lobby-card .lobby-emoji-btn .token-svg {width:30px;height:30px;flex:none}
+body.dark-theme .lobby-card .token-choice-label {font:600 9px/1.2 Inter,sans-serif;color:#ddd6ed}
+body.dark-theme .lobby-card .lobby-emoji-btn[aria-pressed=true] {border-color:#eecb77;box-shadow:0 0 0 1px #eecb77;background:#39304d}
+body.dark-theme .lobby-card .lobby-emoji-btn[aria-pressed=true]::after {width:15px;height:15px;font-size:11px;line-height:15px;top:-4px;right:-3px;background:#276951}
+body.dark-theme .lobby-page .lobby-card button:not(.lobby-emoji-btn) {border-radius:12px}
+body.dark-theme .lobby-page .lobby-card .primary {background:#7654de;color:#fff;border-color:#7654de;box-shadow:0 3px #422891}
+body.dark-theme .lobby-page .lobby-card .primary:hover {background:#825fe8}
+body.dark-theme .lobby-page .lobby-back-btn {
+  display:inline-flex;justify-content:flex-start;min-height:40px;
+  margin-bottom:8px;border-color:#675d81;background:#19152b;color:#fffaff;
+  box-shadow:none;font-size:14px;font-weight:700;
+}
+body.dark-theme .lobby-page :focus-visible {outline:2px solid #f8d582;outline-offset:2px}
+body.dark-theme .lobby-page .room-invite h2 {margin:4px 0}
+@media(max-width:400px) {
+  body.dark-theme .lobby-card .lobby-emoji-btn .token-svg {width:27px;height:27px}
+}
+body.dark-theme .lobby-card .lobby-emoji-btn[data-compact] {min-height:42px;padding:2px}
+body.dark-theme .lobby-card .lobby-emoji-btn[data-compact] .token-svg {width:26px;height:26px}
+body.dark-theme .lobby-page .lobby-card .lobby-emoji-btn {background:linear-gradient(160deg,#322a47,#191628)}
+body.dark-theme .lobby-page .lobby-card .lobby-emoji-btn[aria-pressed=true] {background:linear-gradient(145deg,#57436c,#30253f)}
+body.dark-theme .lobby-page .lobby-card .primary {background:linear-gradient(150deg,#8665ec,#6944c7)}
+body.dark-theme .lobby-page .lobby-card .primary:hover {background:linear-gradient(150deg,#9275f6,#7453db)}
+@media(max-width:609px) {
+  body.dark-theme .lobby-page:has(.waiting-grid) .lobby-back-btn {
+    position:absolute;z-index:2;top:max(18px,env(safe-area-inset-top));left:12px;
+    margin:0;padding:4px 7px;min-height:36px;
+    font-size:12px;
+  }
+  body.dark-theme .lobby-page:has(.waiting-grid) .lobby-title {
+    left:126px;top:max(25px,env(safe-area-inset-top));
+    font-size:clamp(12px,4.2vw,21px);
+  }
+  body.dark-theme .lobby-page:has(.waiting-grid) .lobby-card {
+    padding-bottom:10px;
+  }
+}
+@media(max-width:355px) {
+  body.dark-theme .lobby-page:has(.waiting-grid) .lobby-title {font-size:12px;left:122px}
+  body.dark-theme .lobby-page:has(.waiting-grid) .lobby-title img {display:none}
+}
+
+/* Jade & Gold lobby: distinct modes, legible descriptions, a separate rules guide. */
+body.dark-theme .lobby-page {
+  --paper:#1a3b39; --ink:#f4f7f2;
+  background:radial-gradient(ellipse at 49% 42%,#254a46 0%,#102b2a 58%,#091b1b 100%);
+}
+body.dark-theme .lobby-page .lobby-card,
+body.dark-theme .lobby-page dialog {
+  background:linear-gradient(150deg,#234743,#132f2e);
+  border-color:#4b716b;
+  color:#f4f7f2;
+  box-shadow:0 18px 50px #06171895;
+}
+body.dark-theme .lobby-stage:has(.lobby-mode-grid) .lobby-card {width:min(520px,100%);padding:20px;gap:10px;}
+body.dark-theme .lobby-stage:has(.lobby-mode-grid) {gap:20px;}
+body.dark-theme .lobby-stage:has(.lobby-mode-grid) .lobby-title {transform:none;letter-spacing:-.045em;}
+body.dark-theme .lobby-card input,body.dark-theme .lobby-card select {background:#102b2a;border-color:#4b716b;color:#f4f7f2;}
+body.dark-theme .lobby-card .lobby-emoji-btn {background:linear-gradient(145deg,#254a46,#102b2a);border-color:#4b716b;}
+body.dark-theme .lobby-card .lobby-emoji-btn[aria-pressed=true] {background:#315951;border-color:#efc76e;box-shadow:0 0 0 1px #efc76e;}
+body.dark-theme .lobby-card .token-choice-label {color:#f4f7f2;}
+body.dark-theme .lobby-page .lobby-card .primary {background:linear-gradient(142deg,#8df0c6,#55d6a4);border-color:#7ae4b9;color:#102b2a;box-shadow:0 3px #226c55;}
+body.dark-theme .lobby-page .lobby-card .primary:hover {background:linear-gradient(142deg,#a1f4d2,#65e1b0);color:#102b2a;}
+body.dark-theme .lobby-page :is(small,.lobby-divider,input::placeholder) {color:#b9cec8;}
+body.dark-theme .lobby-page .lobby-divider::before,body.dark-theme .lobby-page .lobby-divider::after {background:#4b716b;}
+body.dark-theme .lobby-page .lobby-tools button {background:#163533;border-color:#4b716b;color:#f4f7f2;}
+.lobby-mode-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+.lobby-mode-grid .lobby-divider {grid-column:1/-1;}
+body.dark-theme .lobby-page .lobby-mode-card {
+  width:100%;min-height:64px;padding:9px 10px;justify-content:flex-start;gap:8px;
+  text-align:start;border:1px solid #4b716b;border-radius:14px;
+  color:#f4f7f2;box-shadow:none;font-family:Inter,sans-serif;
+}
+.lobby-mode-card > span:nth-child(2) {display:grid;gap:4px;min-width:0;}
+.lobby-mode-card strong {font-size:13px;font-weight:750;line-height:1.25;}
+.lobby-mode-card small {font:500 11px/1.25 Inter,sans-serif;}
+.lobby-mode-card .mode-card-icon {flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#ffffff16;font:700 21px/1 Inter,sans-serif;}
+.lobby-mode-card .mode-arrow {margin-left:auto;font-size:24px;}
+body.dark-theme .lobby-page .mode-quick {grid-column:1/-1;min-height:60px;}
+body.dark-theme .lobby-page .mode-quick strong {font-size:17px;}
+body.dark-theme .lobby-page .mode-quick small {color:#204d41;}
+body.dark-theme .lobby-page .mode-quick .mode-card-icon {background:#102b2a20;}
+body.dark-theme .lobby-page .mode-public {background:linear-gradient(140deg,#234c60,#163b40);}
+body.dark-theme .lobby-page .mode-practice {background:linear-gradient(140deg,#393c63,#253847);}
+body.dark-theme .lobby-page #btn-create-private.mode-private {background:linear-gradient(140deg,#efc76e,#ffda90);color:#102b2a;border-color:#f3d28a;box-shadow:none;}
+body.dark-theme .lobby-page .mode-private small {color:#344b3e;}
+body.dark-theme .lobby-page .mode-private .mode-card-icon {background:#102b2a18;}
+body.dark-theme .lobby-page .mode-join {background:linear-gradient(140deg,#28524c,#183a36);}
+body.dark-theme .lobby-page .lobby-mode-card:enabled:hover {filter:brightness(1.1);border-color:#efc76e;}
+body.dark-theme .lobby-page .rules-guide {width:min(610px,94%);max-height:90dvh;overflow:auto;padding:24px;}
+.rules-guide-header {text-align:left;display:grid;gap:7px;}
+.rules-guide-header > span {font:700 10px/1.3 Inter,sans-serif;letter-spacing:.13em;color:#efc76e;}
+.rules-guide-header h2 {font:700 clamp(24px,5vw,32px)/1.15 Inter,sans-serif;text-align:left;}
+.rules-guide-header p {color:#b9cec8;font:500 14px/1.5 Inter,sans-serif;}
+.rules-guide-facts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 8px;}
+.rules-guide-facts > span {display:grid;gap:3px;border:1px solid #4b716b;background:#102b2a;border-radius:10px;padding:9px;font:500 11px/1.3 Inter,sans-serif;color:#b9cec8;}
+.rules-guide-facts strong {color:#efc76e;font:750 18px/1.15 Inter,sans-serif;font-variant-numeric:tabular-nums;}
+.lobby-page .rules-steps {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px 0 16px;list-style:none;}
+.lobby-page .rules-step {display:flex;gap:9px;border:1px solid #4b716b;border-radius:12px;padding:11px;background:#163533;}
+.rules-step > span {color:#55d6a4;font:750 12px/1.3 Inter,sans-serif;}
+.rules-step strong {font:700 13px/1.3 Inter,sans-serif;}
+.rules-step p {padding-top:4px;font:500 12px/1.45 Inter,sans-serif;color:#b9cec8;}
+body.dark-theme .rules-guide .primary {background:#55d6a4;border-color:#55d6a4;box-shadow:none;color:#102b2a;min-height:44px;font:750 15px/1 Inter,sans-serif;}
+@media(max-width:500px){
+  body.dark-theme .lobby-stage:has(.lobby-mode-grid) {padding-top:72px;gap:12px;}
+  body.dark-theme .lobby-stage:has(.lobby-mode-grid) .lobby-card {padding:14px;gap:8px;}
+  body.dark-theme .lobby-page .lobby-mode-card {min-height:52px;padding:7px 8px;gap:6px;}
+  body.dark-theme .lobby-page .mode-quick {min-height:52px;}
+  .lobby-mode-card .mode-card-icon {width:26px;height:26px;font-size:16px;}
+  .lobby-mode-card strong {font-size:12px;}
+  .lobby-mode-card small {font-size:10px;}
+  .lobby-mode-grid {gap:7px;}
+  body.dark-theme .lobby-card .lobby-emoji-btn {min-height:43px;}
+  body.dark-theme .lobby-card .lobby-emoji-btn .token-svg {width:25px;height:25px;}
+  body.dark-theme .lobby-page .rules-guide {padding:16px;}
+  .lobby-page .rules-steps {grid-template-columns:1fr;}
+}
+@media (max-width:380px){.lobby-mode-card small{display:none}.lobby-mode-card.mode-quick small{display:block}}
+/* Win against legacy ID-specific lobby rules without changing other buttons. */
+body.dark-theme .lobby-page .lobby-card #btn-public-rooms.mode-public {background:linear-gradient(140deg,#25566a,#173d45);border-color:#548397;}
+body.dark-theme .lobby-page .lobby-card #btn-practice.mode-practice {background:linear-gradient(140deg,#494873,#2d354e);border-color:#746f9b;}
+body.dark-theme .lobby-page .lobby-card #btn-play-primary.mode-join {background:linear-gradient(140deg,#2b5d53,#1b3d36);border-color:#639186;}
+body.dark-theme .lobby-page .lobby-card #username-input {background:#102b2a;border-color:#4b716b;color:#f4f7f2;}
+body.dark-theme .lobby-page .lobby-card .lobby-emoji-btn {background:linear-gradient(140deg,#254a46,#102b2a);border-color:#4b716b;}
+body.dark-theme .lobby-page .lobby-card .lobby-emoji-btn[aria-pressed=true] {background:#315951;border-color:#efc76e;box-shadow:0 0 0 1px #efc76e;}

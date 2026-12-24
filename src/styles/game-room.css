@@ -1476,7 +1476,7 @@ body.game-active .player-token.player-token-svg {
   transform-origin: 50% 100%;
   transform-style: preserve-3d;
   filter: drop-shadow(0 7px 6px rgba(0, 0, 0, 0.56)) !important;
-  transition: left 86ms linear, top 86ms linear, transform 120ms ease !important;
+  transition: left 86ms ease-out, top 86ms ease-out, transform 120ms ease !important;
   animation: none !important;
 }
 
@@ -2081,8 +2081,8 @@ body.game-active .game-board-area .monopoly-board-wrapper:hover {
   perspective: none !important;
   transform: none !important;
   transform-style: flat !important;
-  width: min(100cqw - 8px, 155cqh) !important;
-  height: min(100cqh - 8px, 145cqw) !important;
+  width: calc(100cqmin - 8px) !important;
+  height: calc(100cqmin - 8px) !important;
   max-width: 100% !important;
   max-height: 100% !important;
 }

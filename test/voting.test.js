@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
-const { io } = require('socket.io-client');
+const { commandSocket: io } = require('./socketCommands');
 
 test('only a majority can remove the active player and the final pair cannot kick', { timeout: 8000 }, async t => {
   const env = process.env;

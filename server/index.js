@@ -7,6 +7,8 @@ const { practiceStep, answerPracticeTrade } = require('./practice');
 const { RollRequestGate } = require('./rollPolicy');
 const {
   assignReconnectToken,
+  rotateReconnectToken,
+  confirmReconnectToken,
   canReconnect,
   createPlayerIdentity,
   roomSettings,
@@ -17,7 +19,24 @@ const {
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { path: '/api/socket', addTrailingSlash: false, serveClient: false, transports: ['websocket'] });
+// Browser clients must originate from this app. Non-browser API/test clients still
+// authenticate every room action; Origin is not treated as player identity.
+function allowSocketRequest(req, callback) {
+  const origin = req.headers.origin;
+  if (!origin) return callback(null, true);
+  try {
+    const parsed = new URL(origin);
+    const configured = (process.env.ALLOWED_SOCKET_ORIGINS || '').split(',').map(item => item.trim()).filter(Boolean);
+    const validScheme = ['http:', 'https:'].includes(parsed.protocol);
+    return callback(null, validScheme && (parsed.host === req.headers.host || configured.includes(parsed.origin)));
+  } catch {
+    return callback(null, false);
+  }
+}
+const io = new Server(server, {
+  path: '/api/socket', addTrailingSlash: false, serveClient: false,
+  transports: ['websocket'], maxHttpBufferSize: 16384, allowRequest: allowSocketRequest,
+});
 app.use(express.static(path.join(__dirname, '..', 'dist')));
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'dist', 'index.html'));
@@ -28,12 +47,12 @@ const { installRoomRuntime } = require('./roomRuntime');
 // Commands run synchronously on one snapshot. Only a successful commit sends events.
 function applyCommand(rooms, socket, io, event, args, codeForCreation) {
   const initial = rooms.values().next().value;
-  // Late commands and disconnects must not award victory twice or eliminate the winner.
-  if (initial?.engine?.gameOver && !['join-room', 'get-game-state'].includes(event)) return;
-  const member = initial?.players.find(p => p.socketId === socket.id);
+  // Late game commands must not award victory twice or eliminate the winner.
+  if (initial?.engine?.gameOver && !['join-room', 'get-game-state', 'send-chat', 'disconnect', 'confirm-reconnect-token'].includes(event)) return;
+  const member = socket.id && initial?.players.find(p => p.socketId === socket.id && (p.connected !== false || event === 'disconnect'));
   const membership = member && { roomCode: initial.code, playerId: member.id };
   const rollRequestGate = new RollRequestGate();
-  if (initial) rollRequestGate.requests = initial.rolls;
+  if (initial) rollRequestGate.requests = (initial.rolls ||= new Map());
   const on = (name, handler) => { if (event === name) handler(...args); };
 
   /**
@@ -54,6 +73,10 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     }
 
     const engine = room.engine || null;
+    if (engine && (engine.gameOver || engine.players.get(mapping.playerId)?.isBankrupt) && !['get-game-state','declare-bankruptcy','send-chat'].includes(event)) {
+      socket.emit('error', { message: 'This player cannot take game actions.' });
+      return null;
+    }
 
     return { mapping, room, engine, roomCode: mapping.roomCode, playerId: mapping.playerId };
   }
@@ -102,7 +125,13 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       return;
     }
     const currentPlayer = engine.getCurrentPlayer();
-    if (!currentPlayer || currentPlayer.isBankrupt) return;
+    if (!currentPlayer) return;
+    if (currentPlayer.isBankrupt) {
+      engine.endTurn();
+      startTurnTimer(roomCode);
+      io.to(roomCode).emit('turn-changed', { gameState: engine.getState() });
+      return;
+    }
 
     // Track missed turns
     if (typeof currentPlayer.missedTurns !== 'number') {
@@ -119,6 +148,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     if (currentPlayer.missedTurns >= 2) {
       // Bankrupt the player after 2 consecutive missed turns
       engine.bankruptPlayer(currentPlayer.id, debt?.creditorId ?? null);
+      cancelVotesForMembershipChange(currentRoom, currentPlayer.id);
       cancelPendingTradesForPlayer(currentRoom, currentPlayer.id, io);
       io.to(roomCode).emit('player-bankrupt', {
         playerId: currentPlayer.id,
@@ -140,6 +170,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
     // End the current turn and move on
     engine.doublesCount = 0;
+    rollRequestGate.finishTurn(roomCode, currentPlayer.id);
     engine.endTurn();
     startTurnTimer(roomCode);
     const newState = engine.getState();
@@ -188,6 +219,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
   function finishAuction(roomCode, result) {
     const activeRoom = rooms.get(roomCode);
     clearAuctionTimer(roomCode);
+    if (activeRoom.engine.getCurrentPlayer()?.isBankrupt && !activeRoom.engine.gameOver) activeRoom.engine.endTurn();
     startTurnTimer(roomCode);
 
     io.to(roomCode).emit('auction-ended', {
@@ -215,6 +247,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
         : null;
 
       engine.bankruptPlayer(playerId, pendingDebt?.creditorId || null);
+      cancelVotesForMembershipChange(room, playerId);
       cancelPendingTradesForPlayer(room, playerId, io);
       engine.addLog(`${player.name} was removed from the game due to disconnect timeout.`);
 
@@ -247,13 +280,23 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
   /**
    * Cancel any pending trades involving a player who has disconnected or been eliminated.
    */
+  function emitTradeResolution(room, trade, payload) {
+    for (const player of room.players) {
+      if (player.connected && (player.id === trade.fromId || player.id === trade.toId)) {
+        io.to(player.socketId).emit('trade-resolved', payload);
+      }
+    }
+    if (payload.accepted) io.to(room.code).emit('game-state-update', { gameState: room.engine.getState() });
+  }
+
   function cancelPendingTradesForPlayer(room, playerId, io) {
     if (!room || !room.engine) return;
     const engine = room.engine;
     for (const [tradeId, trade] of engine.trades) {
-      if (trade.status === 'pending' && (trade.fromId === playerId || trade.toId === playerId)) {
+      if (room.deadlines.has('trade:' + tradeId) && ['pending', 'invalid'].includes(trade.status) && (trade.fromId === playerId || trade.toId === playerId)) {
         trade.status = 'rejected';
-        io.to(room.code).emit('trade-resolved', {
+        room.deadlines.delete('trade:' + tradeId);
+        emitTradeResolution(room, trade, {
           tradeId,
           accepted: false,
           gameState: engine.getState(),
@@ -266,16 +309,30 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     return player?.username || player?.name || 'Player';
   }
 
-  function getActiveVoteKickVoters(room, targetPlayerId) {
-    if (!room) return [];
-    return room.players.filter((player) => {
-      if (player.id === targetPlayerId || player.connected === false) return false;
-      if (room.engine && room.engine.players.has(player.id)) {
-        const enginePlayer = room.engine.players.get(player.id);
-        return !enginePlayer?.isBankrupt;
-      }
-      return true;
+  function voteEligiblePlayers(room) {
+    if (!room?.engine) return [];
+    return room.players.filter(player => {
+      const seat = room.engine.players.get(player.id);
+      return player.connected !== false && seat && seat.isConnected !== false
+        && !seat.isBankrupt && !seat.isBot && seat.money >= 0;
     });
+  }
+  function getActiveVoteKickVoters(room, targetPlayerId) {
+    return voteEligiblePlayers(room).filter(player => player.id !== targetPlayerId);
+  }
+
+  function cancelVotesForMembershipChange(room, playerId) {
+    for (const [targetId, vote] of room.voteKicks || []) {
+      // Any eligibility change cancels open votes; do not lower quorum when a
+      // non-voter disconnects or becomes bankrupt.
+      if (targetId !== playerId && vote.eligibleVoterIds && !vote.eligibleVoterIds.includes(playerId)) continue;
+      room.voteKicks.delete(targetId);
+      room.deadlines.delete('vote:' + targetId);
+      io.to(room.code).emit('vote-kick-resolved', {
+        passed: false, targetPlayerId: targetId,
+        targetName: getPlayerLabel(room.players.find(p => p.id === targetId)),
+      });
+    }
   }
 
   function emitVoteKickUpdate(roomCode, vote, room) {
@@ -290,6 +347,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       yesVotes: vote.yesVotes.size,
       requiredVotes: vote.requiredVotes,
       expiresAt: vote.expiresAt,
+      serverTime: Date.now(),
     });
   }
 
@@ -331,22 +389,26 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
     engine.gameStarted = true;
     startTurnTimer(roomCode);
+    room.startsAt = null;
+    room.deadlines.delete('start');
     const gameState = engine.getState();
     room.players.forEach((player) => {
       io.to(player.socketId).emit('game-started', {
         roomCode,
         gameState,
-        reconnectToken: assignReconnectToken(room, player.id),
+        // Match start is not a reconnect. Retain the already-issued credential so
+        // a refresh between committing start and delivering this event can reclaim.
+        reconnectToken: room.reconnectTokens?.get(player.id) || assignReconnectToken(room, player.id),
       });
     });
   }
 
   function updatePublicCountdown(room) {
-    if (room.visibility !== 'public' || room.gameStarted) return;
-    if (room.players.filter(p => p.connected).length < 2) {
+    if (room.gameStarted) return;
+    if (room.visibility !== 'public' || room.players.filter(p => p.connected).length < 2) {
       room.deadlines.delete('start');
       room.startsAt = null;
-    } else if (!room.startsAt) {
+    } else if (!room.startsAt || !room.deadlines.has('start')) {
       room.startsAt = Date.now() + 15000;
       room.deadlines.set('start', room.startsAt);
     }
@@ -445,7 +507,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
         // Mounting the board on the lobby socket only needs a fresh snapshot.
         if (current) {
-          socket.emit('game-state-update', { gameState: room.engine.getState() });
+          socket.emit('game-state-update', { gameState: room.engine.getState(), rollReadyAt: rollRequestGate.readyAt(code, playerId) });
           return;
         }
 
@@ -462,6 +524,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
         }
 
         room.engine.handleReconnect(playerId);
+        // A previously disconnected voter can change quorum; compare at command end.
         schedulePractice(room);
         if (room.paused) {
           room.paused = false;
@@ -473,12 +536,14 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
             }
           }
           if (room.engine.auction) {
-            room.engine.auction.endsAt = Date.now() + room.engine.auctionDurationMs;
+            room.engine.auction.hardEndsAt ??= room.engine.auction.endsAt;
+            // A refresh/reconnect never grants new auction time. Settle the
+            // same stored absolute deadline, even if it elapsed while paused.
             scheduleAuctionTimer(code);
           }
         }
         if (!room.deadlines.has('turn')) startTurnTimer(code);
-        const nextReconnectToken = assignReconnectToken(room, playerId);
+        const nextReconnectToken = rotateReconnectToken(room, playerId, reconnectToken);
 
         updatePublicCountdown(room);
         socket.emit('room-joined', {
@@ -490,6 +555,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
           player: playerObj || { id: playerId, username, avatar },
           players: room.players,
           gameState: room.engine.getState(),
+          rollReadyAt: rollRequestGate.readyAt(code, playerId),
           reconnectToken: nextReconnectToken,
         });
 
@@ -525,7 +591,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
         roomCode: code,
         player: existingPlayer,
         players: room.players,
-        reconnectToken: assignReconnectToken(room, playerId),
+        reconnectToken: rotateReconnectToken(room, playerId, reconnectToken),
       });
 
       io.to(code).emit('player-status-changed', {
@@ -579,6 +645,14 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
   // -----------------------------------------------------------------------
   // change-avatar
   // -----------------------------------------------------------------------
+  on('confirm-reconnect-token', (data = {}) => {
+    if (!membership) return socket.emit('error', { message: 'You are not in a room.' });
+    const room = rooms.get(membership.roomCode);
+    if (!room || !confirmReconnectToken(room, membership.playerId, data.token)) {
+      socket.emit('error', { message: 'Invalid reconnect confirmation.' });
+    }
+  });
+
   on('change-avatar', (data) => {
     const avatar = data.avatar || data.playerEmoji;
     const mapping = membership;
@@ -616,8 +690,8 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
     const hostPlayer = room.players.find((p) => p.isHost);
     const mapping = membership;
-    if (room.visibility === 'public' || !hostPlayer || !mapping || mapping.roomCode !== code || hostPlayer.id !== mapping.playerId) {
-      socket.emit('error', { message: 'Only the host can kick players.' });
+    if (room.gameStarted || room.visibility === 'public' || !hostPlayer || !mapping || mapping.roomCode !== code || hostPlayer.id !== mapping.playerId) {
+      socket.emit('error', { message: 'Only the private lobby host can remove players before a match; use vote kick during play.' });
       return;
     }
 
@@ -689,20 +763,27 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       return;
     }
 
+    if (!room.gameStarted || !targetPlayerObj || targetEnginePlayer?.isBot) {
+      return socket.emit('error', { message: 'Vote kick is only available for human players in an active match.' });
+    }
+    const remaining = voteEligiblePlayers(room);
     const voters = getActiveVoteKickVoters(room, targetPlayerId);
-    if (voters.length < 2) return socket.emit('error', { message: 'At least two eligible voters are required.' });
+    if (remaining.length < 3 || voters.length < 2 || !remaining.some(p => p.id === targetPlayerId)) {
+      return socket.emit('error', { message: 'Vote kick requires at least three connected solvent human players and two eligible voters.' });
+    }
     if (!voters.some((player) => player.id === playerId)) {
       socket.emit('error', { message: 'You cannot vote in this kick.' });
       return;
     }
 
-    const requiredVotes = Math.floor(voters.length / 2) + 1;
+    const requiredVotes = Math.max(2, Math.floor(voters.length / 2) + 1);
     let vote = room.voteKicks.get(targetPlayerId);
     if (!vote || vote.expiresAt <= Date.now()) {
       vote = {
         targetPlayerId,
         startedBy: playerId,
         yesVotes: new Set(),
+        eligibleVoterIds: voters.map(p => p.id).sort(),
         requiredVotes,
         expiresAt: Date.now() + 30000,
       };
@@ -710,13 +791,22 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
       room.deadlines.set('vote:' + targetPlayerId, vote.expiresAt);
     } else {
-      for (const id of vote.yesVotes) {
-        if (!voters.some(p => p.id === id)) vote.yesVotes.delete(id);
+      // Cancel rather than changing an in-flight electorate or majority.
+      const ids = voters.map(p => p.id).sort();
+      if (!vote.eligibleVoterIds || JSON.stringify(ids) !== JSON.stringify(vote.eligibleVoterIds)) {
+        room.voteKicks.delete(targetPlayerId);
+        room.deadlines.delete('vote:' + targetPlayerId);
+        io.to(roomCode).emit('vote-kick-resolved', { passed: false, targetPlayerId, targetName: getPlayerLabel(targetPlayerObj) });
+        return socket.emit('error', { message: 'Vote eligibility changed. Start a new vote.' });
       }
-      if (vote.yesVotes.has(playerId)) return;
-      vote.requiredVotes = Math.max(vote.requiredVotes, requiredVotes);
     }
 
+    const eligible = new Set(voters.map(p => p.id));
+    vote.yesVotes = new Set([...vote.yesVotes].filter(id => eligible.has(id)));
+    // Safe idempotent retry: acknowledge the unchanged count only to this voter.
+    if (vote.yesVotes.has(playerId)) {
+      return socket.emit('vote-kick-updated', { targetPlayerId, targetName: getPlayerLabel(targetPlayerObj), startedBy: vote.startedBy, yesVotes: vote.yesVotes.size, requiredVotes: vote.requiredVotes, expiresAt: vote.expiresAt, serverTime: Date.now() });
+    }
     vote.yesVotes.add(playerId);
     emitVoteKickUpdate(roomCode, vote, room);
 
@@ -735,6 +825,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       }
     }
     room.kickedPlayerIds.add(targetPlayerId);
+    cancelVotesForMembershipChange(room, targetPlayerId);
 
     if (room.gameStarted && room.engine && room.engine.players.has(targetPlayerId)) {
       const targetName = getPlayerLabel(targetPlayerObj || targetEnginePlayer);
@@ -854,8 +945,8 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
   // -----------------------------------------------------------------------
   on('roll-dice', (data = {}) => {
     const requestId = typeof data?.requestId === 'string' ? data.requestId : null;
-    const rejectRoll = (message, gameState = null) => {
-      socket.emit('roll-rejected', { requestId, message, gameState });
+    const rejectRoll = (message, gameState = null, rollReadyAt = null) => {
+      socket.emit('roll-rejected', { requestId, message, gameState, rollReadyAt });
     };
     const ctx = getContext(socket);
     if (!ctx) return;
@@ -873,14 +964,14 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       rejectRoll('It is not your turn.', state);
       return;
     }
-    if (state.turnPhase !== 'waiting' && state.turnPhase !== 'rolling') {
+    if (state.pendingAction || state.auction || (state.turnPhase !== 'waiting' && state.turnPhase !== 'rolling')) {
       rejectRoll('You cannot roll dice right now.', state);
       return;
     }
 
     const gateResult = rollRequestGate.accept(roomCode, playerId, requestId);
     if (!gateResult.accepted) {
-      rejectRoll(gateResult.reason, state);
+      rejectRoll(gateResult.reason, state, gateResult.readyAt ?? rollRequestGate.readyAt(roomCode, playerId));
       return;
     }
 
@@ -892,11 +983,13 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       rejectRoll(error.message || 'The roll could not be completed.', engine.getState());
       return;
     }
+    if (result.error) return rejectRoll(result.error, engine.getState());
     io.to(roomCode).emit('dice-rolled', {
       dice: result.dice,
       playerId,
       requestId,
       result,
+      rollReadyAt: gateResult.readyAt,
       gameState: engine.getState(),
     });
 
@@ -1168,10 +1261,11 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       return;
     }
 
+    result.trade.endsAt = Date.now() + 30000;
     if (room.botId && toPlayerId === room.botId) {
-      socket.emit('trade-sent', { trade: result.trade, gameState: engine.getState() });
+      socket.emit('trade-sent', { trade: result.trade, serverTime: Date.now(), gameState: engine.getState() });
       const response = answerPracticeTrade(engine, result.trade);
-      io.to(roomCode).emit('trade-resolved', { ...response, gameState: engine.getState() });
+      emitTradeResolution(room, result.trade, { ...response, gameState: engine.getState() });
       return;
     }
     // Send to the target player's current socket ID
@@ -1180,17 +1274,19 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
     io.to(targetSocketId).emit('trade-proposed', {
       trade: result.trade,
+      serverTime: Date.now(),
       gameState: engine.getState(),
     });
 
     // Confirm to the sender
     socket.emit('trade-sent', {
       trade: result.trade,
+      serverTime: Date.now(),
       gameState: engine.getState(),
     });
 
     // Authority auto-reject trade timeout after 30 seconds
-    room.deadlines.set('trade:' + result.tradeId, Date.now() + 30000);
+    room.deadlines.set('trade:' + result.tradeId, result.trade.endsAt);
   });
 
   // -----------------------------------------------------------------------
@@ -1208,12 +1304,19 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
     const result = engine.respondTrade(playerId, tradeId, accepted);
     if (result.error) {
+      const failed = engine.trades.get(tradeId);
+      if (failed?.status === 'invalid' && ctx.room.deadlines.has('trade:' + tradeId)) {
+        ctx.room.deadlines.delete('trade:' + tradeId);
+        emitTradeResolution(ctx.room, failed, {
+          tradeId, accepted: false, result, gameState: engine.getState()
+        });
+      }
       socket.emit('error', { message: result.error });
       return;
     }
 
     ctx.room.deadlines.delete('trade:' + tradeId);
-    io.to(roomCode).emit('trade-resolved', {
+    emitTradeResolution(ctx.room, engine.trades.get(tradeId), {
       tradeId,
       accepted,
       result,
@@ -1344,6 +1447,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       // Handle in-game disconnection
       const engine = room.engine;
       engine.handleDisconnect(playerId);
+      cancelVotesForMembershipChange(room, playerId);
       cancelPendingTradesForPlayer(room, playerId, io);
 
       // Store countdown expiration time in engine state (60 seconds)
@@ -1398,27 +1502,39 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
   // -----------------------------------------------------------------------
   // 20. get-game-state
   // -----------------------------------------------------------------------
-  on('get-game-state', () => {
+  on('get-game-state', (data = {}) => {
     const ctx = getContext(socket);
     if (!ctx || !ctx.engine) return;
+    const commandId = data?.commandId;
+    const valid = typeof commandId === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(commandId);
+    const receipt = valid && ctx.room.commandReceipts?.get(ctx.playerId)?.get(commandId);
+    // Only this authenticated seat can ask whether its own command was committed.
     socket.emit('game-state-update', {
-      gameState: ctx.engine.getGameState()
+      gameState: ctx.engine.getGameState(),
+      rollReadyAt: rollRequestGate.readyAt(ctx.roomCode, ctx.playerId),
+      ...(valid ? { commandReceipt: { commandId, found: Boolean(receipt),
+        ...(receipt ? { commandSeq: receipt.sequence, accepted: receipt.accepted, reason: receipt.reason } : {})
+      }} : {})
     });
   });
 
   // -----------------------------------------------------------------------
   // 23. send-chat  — relay a player's chat message to the whole room
   // -----------------------------------------------------------------------
-  on('send-chat', ({ message, targetPlayerId }) => {
+  on('send-chat', ({ message, targetPlayerId, chatId }) => {
+    const reject = message => chatId
+      ? socket.emit('chat-result', { chatId, accepted: false, message })
+      : socket.emit('error', { message });
+    const identifying = chatId ? { chatId } : {};
     const mapping = membership;
-    if (!mapping) return;
+    if (!mapping) return reject('Your seat is not connected to this room.');
 
     const room = rooms.get(mapping.roomCode);
-    if (!room) return;
+    if (!room) return reject('Room not found.');
 
     // Sanitise: trim whitespace, cap at 200 chars, reject empty
-    const text = typeof message === 'string' ? message.trim().slice(0, 200) : '';
-    if (!text) return;
+    const text = typeof message === 'string' ? message.replace(/[\u0000-\u001f\u007f-\u009f]/gu, '').trim().slice(0, 200) : '';
+    if (!text) return reject('Enter a message first.');
 
     // Resolve the player's display name and colour from either lobby or engine
     let username = 'Player';
@@ -1440,8 +1556,9 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
     if (targetPlayerId && targetPlayerId !== 'everyone') {
       const targetPlayerObj = room.players?.find(p => p.id === targetPlayerId);
-      if (targetPlayerObj) {
+      if (targetPlayerObj?.connected && targetPlayerObj.socketId && !room.engine?.players?.get(targetPlayerId)?.isBot) {
         const msgPayload = {
+          ...identifying,
           username,
           color,
           message: text,
@@ -1453,12 +1570,17 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
         if (targetPlayerObj.socketId !== socket.id) {
           socket.emit('chat-message', msgPayload);
         }
+      } else {
+        reject('That player is not available.');
       }
     } else {
       io.to(mapping.roomCode).emit('chat-message', {
+        ...identifying,
         username,
         color,
         message: text,
+        fromPlayerId: mapping.playerId,
+        isPrivate: false,
       });
     }
   });
@@ -1481,6 +1603,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     }
 
     engine.bankruptPlayer(playerId, creditorId);
+    cancelVotesForMembershipChange(ctx.room, playerId);
     cancelPendingTradesForPlayer(ctx.room, playerId, io);
 
     if (creditorId) {
@@ -1528,6 +1651,8 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       case 'away': return handleGameDisconnectTimeout(roomCode, playerId);
       case 'start': {
         room.startsAt = null;
+        if (room.visibility !== 'public' || room.gameStarted) return;
+        if (room.players.filter(p => p.connected).length < 2) return updatePublicCountdown(room);
         for (const player of [...room.players]) {
           if (!player.connected) removePlayerFromRoom(room, player.id);
         }
@@ -1559,7 +1684,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
         if (tradeObj && tradeObj.status === 'pending') {
           const resolveResult = activeRoom.engine.respondTrade(tradeObj.toId, tradeId, false);
           if (!resolveResult.error) {
-            io.to(roomCode).emit('trade-resolved', {
+            emitTradeResolution(activeRoom, tradeObj, {
               tradeId,
               accepted: false,
               result: resolveResult,
@@ -1604,6 +1729,22 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       }
     }
   });
+  // Debt, a reconnect, a new bankruptcy, or a membership change invalidates the
+  // electorate before any subsequent vote, even if a non-voter changed status.
+  const room = rooms.get(codeForCreation);
+  if (room?.voteKicks?.size) {
+    const eligible = voteEligiblePlayers(room);
+    for (const [targetId, vote] of room.voteKicks) {
+      const ids = eligible.filter(p => p.id !== targetId).map(p => p.id).sort();
+      if (eligible.length >= 3 && eligible.some(p => p.id === targetId)
+          && vote.eligibleVoterIds && JSON.stringify(ids) === JSON.stringify(vote.eligibleVoterIds)) continue;
+      room.voteKicks.delete(targetId);
+      room.deadlines.delete('vote:' + targetId);
+      io.to(room.code).emit('vote-kick-resolved', {
+        passed: false, targetPlayerId: targetId, targetName: getPlayerLabel(room.players.find(p => p.id === targetId))
+      });
+    }
+  }
 }
 
 installRoomRuntime(io, applyCommand);

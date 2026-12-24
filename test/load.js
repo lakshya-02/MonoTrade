@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { fork } = require('node:child_process');
-const { io } = require('socket.io-client');
+const { commandSocket: io } = require('./socketCommands');
 
 if (process.send) {
   const { server } = require('../server/index.js');

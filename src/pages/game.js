@@ -3,7 +3,7 @@
 // and coordinates other modular board components and modals.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { clearReconnectToken, getReconnectToken, saveReconnectToken, state as globalState, createThemeSwitch } from '../main.js';
+import { clearReconnectToken, getReconnectToken, saveReconnectToken, state as globalState } from '../main.js';
 import { transport } from '../network/transport.js';
 import { createBoard, updateBoard, animateTokenMove, destroyBoard } from '../components/board.js';
 import {
@@ -14,6 +14,7 @@ import {
   setRollCallback,
   showDiceResult,
 } from '../components/dice.js';
+import { getRollMovement } from '../utils/boardPositionMap.js';
 import { DiceRollController, DICE_ROLL_STATES } from '../controllers/diceRollController.js';
 import { createPlayerPanel, updatePlayerPanel } from '../components/playerPanel.js';
 import { addEvent, clearEvents } from '../components/eventLog.js';
@@ -26,7 +27,7 @@ import { closeCardDrawModal, showCardDrawModal } from '../components/cardModal.j
 import { getBrandLockup } from '../utils/brand.js';
 import {
   GROUP_COLORS,
-  getShortTileName,
+  getShortTileName, getPortfolioGroup, getPortfolioGroupLabel, sortPortfolioPositions,
   getPropertyActionState
 } from '../utils/gameRulesView.js';
 import {
@@ -49,7 +50,7 @@ const toolbarIcons = {
 };
 const uiIcon = name => `<svg class="toolbar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${toolbarIcons[name]}</svg>`;
 
-let gameState = {
+const initialGameState = () => ({
   board: [],
   players: [],
   myPlayerId: null,
@@ -61,8 +62,11 @@ let gameState = {
   phase: 'waiting', // waiting, rolling, moved, buying, auctioning, trading, ended
   turnTimer: TURN_DURATION,
   turnDuration: TURN_DURATION, // configured turn length in seconds (null = unlimited)
-  roomCode: null
-};
+  roomCode: null,
+  settings: null,
+  turnExpiresAt: null
+});
+const gameState = initialGameState();
 if (typeof window !== 'undefined') window.gameState = gameState;
 if (typeof window !== 'undefined') {
   window.render_game_to_text = () => JSON.stringify({
@@ -95,6 +99,11 @@ let activeKeyDownHandler = null;
 let panelMediaController;
 let diceRollController = null;
 let gameRenderGeneration = 0;
+let synchronized = false;
+let joinRetryTimer = null;
+let joinRetryCount = 0;
+let nextRollReadyAt = 0;
+let rollCooldownTimer = null;
 
 /* ── Style Injection ──────────────────────────────────────────────────────── */
 function injectStyles() {
@@ -123,11 +132,31 @@ function isMyTurn() {
   return gameState.currentTurnPlayerId === gameState.myPlayerId;
 }
 
+function clearRollCooldown() {
+  clearTimeout(rollCooldownTimer);
+  rollCooldownTimer = null;
+  nextRollReadyAt = 0;
+}
+
+function syncRollCooldown(rollReadyAt, serverTime) {
+  clearRollCooldown();
+  if (!Number.isFinite(rollReadyAt) || !Number.isFinite(serverTime)) return;
+  // The server owns the absolute deadline. A local monotonic countdown is
+  // immune to skewed wall clocks, and never permits a pre-deadline roll.
+  const remaining = Math.max(0, rollReadyAt - serverTime);
+  if (!remaining) return;
+  nextRollReadyAt = performance.now() + remaining;
+  rollCooldownTimer = setTimeout(() => {
+    clearRollCooldown();
+    refreshRollControl();
+  }, remaining + 15);
+}
+
 function getRollAvailability() {
   if (!transport.isConnected()) {
     return { allowed: false, reason: 'Reconnecting to the game server.' };
   }
-  if (!gameState.currentTurnPlayerId) {
+  if (!synchronized || !gameState.currentTurnPlayerId) {
     return { allowed: false, reason: 'Synchronizing the current turn.' };
   }
   if (!isMyTurn()) {
@@ -151,6 +180,7 @@ function getRollAvailability() {
     return { allowed: false, reason: 'Complete the current turn action first.' };
   }
 
+  if (nextRollReadyAt > performance.now()) return { allowed: false, reason: 'Next roll ready shortly.' };
   return { allowed: true, reason: '' };
 }
 
@@ -195,6 +225,64 @@ function requestGameJoin() {
   });
 }
 
+function isRoomRecoveryError(message) {
+  return ['Room not found.', 'You are not in a room.', 'Game has already started.',
+    'This seat is no longer active here.', 'Invalid session token.',
+    'Leave your current room first.'].includes(message)
+    || message?.startsWith('Reconnect session expired')
+    || message?.startsWith('Reconnect denied');
+}
+
+function recoverOrRetry(message) {
+  // Refresh may open the replacement socket before the old socket closes.
+  if (!synchronized && message.startsWith('Reconnect denied') && joinRetryCount < 2) {
+    const generation = gameRenderGeneration;
+    joinRetryCount += 1;
+    clearTimeout(joinRetryTimer);
+    joinRetryTimer = setTimeout(() => {
+      if (generation === gameRenderGeneration && !synchronized) requestGameJoin();
+    }, 700 * joinRetryCount);
+    return;
+  }
+  showRoomRecovery(message);
+}
+
+function showRoomRecovery(message) {
+  synchronized = false;
+  clearRollCooldown();
+  gameRenderGeneration += 1;
+  diceRollController?.reset({ disconnected: true });
+  clearInterval(timerInterval);
+  closeCardDrawModal();
+  closeTradeModal();
+  closeAuction();
+  hidePropertyCard();
+  hideLiquidationModal();
+  updateActions();
+
+  document.querySelector('.game-recovery-dialog[open]')?.close();
+  const dialog = document.createElement('dialog');
+  dialog.className = 'game-dialog info-modal-overlay game-recovery-dialog';
+  dialog.innerHTML = `<section class="info-modal-card">
+    <h2 id="recovery-title">Unable to reconnect</h2>
+    <p class="game-recovery-message"></p>
+    <p>Return to the lobby to join an available room or start a new game.</p>
+    <button class="info-modal-close" type="button">Back to Lobby</button>
+  </section>`;
+  dialog.querySelector('.game-recovery-message').textContent = message;
+  dialog.addEventListener('cancel', event => event.preventDefault());
+  dialog.querySelector('button').onclick = () => {
+    if (message.startsWith('Reconnect session expired') || message === 'Invalid session token.') clearReconnectToken(gameState.roomCode);
+    globalState.gameStarted = false;
+    dialog.close();
+    location.hash = '#lobby';
+  };
+  dialog.setAttribute('aria-labelledby', 'recovery-title');
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
+}
+
 function showToast(text, duration = 3000) {
   // Reliable auto-dismiss with CSS fade-out (no stacked leftovers)
   document.querySelectorAll('.game-toast').forEach((el) => {
@@ -204,6 +292,7 @@ function showToast(text, duration = 3000) {
 
   const toast = document.createElement('div');
   toast.className = 'game-toast';
+  toast.setAttribute('role', 'status');
   toast.textContent = text;
   document.body.appendChild(toast);
 
@@ -226,7 +315,7 @@ function createPortfolio(container) {
   portfolioDiv.innerHTML = `
     <div class="portfolio-header">
       <span>My Properties</span>
-      <span class="portfolio-count" style="font-size: 10px; color: var(--accent-primary);">0</span>
+      <span class="portfolio-count">0</span>
     </div>
     <div class="portfolio-list"></div>
   `;
@@ -248,7 +337,7 @@ function updatePortfolio(state) {
     listContainer.innerHTML = `
       <div class="portfolio-empty-state">
         <div style="font-size: 20px; margin-bottom: 6px; opacity: 0.5;">🏦</div>
-        <div style="font-size: 10px;">No properties owned yet.</div>
+        No properties owned yet.
       </div>
     `;
     return;
@@ -258,10 +347,19 @@ function updatePortfolio(state) {
   countEl.textContent = myProps.length;
   listContainer.replaceChildren();
 
-  const sortedProps = myProps.toSorted((a, b) => a - b);
+  const sortedProps = sortPortfolioPositions(myProps, state.board);
+  let lastGroup = null;
   sortedProps.forEach(pos => {
     const tile = state.board[pos];
     if (!tile) return;
+    const group = getPortfolioGroup(tile);
+    if (group !== lastGroup) {
+      const heading = document.createElement('h3');
+      heading.className = 'portfolio-group-label';
+      heading.textContent = getPortfolioGroupLabel(group);
+      listContainer.appendChild(heading);
+      lastGroup = group;
+    }
 
     const actionState = getPropertyActionState(state, myPlayer, tile);
     const isMortgaged = actionState.mortgaged;
@@ -413,7 +511,7 @@ function startLocalTimer() {
 /* ── UI Actions Visibility ──────────────────────────────────────────────── */
 function updateActions() {
   if (!els.actionBtns) return;
-  const my = isMyTurn();
+  const my = synchronized && transport.isConnected() && isMyTurn();
   const phase = gameState.phase;
   const isDebt = gameState.pendingAction && gameState.pendingAction.type === 'must-liquidate' && gameState.pendingAction.playerId === gameState.myPlayerId;
 
@@ -447,7 +545,7 @@ function updateActions() {
   els.actionBtns.endTurn.classList.toggle('hidden', !canEnd);
 
   // General buttons
-  const tradingAllowed = canTrade(gameState);
+  const tradingAllowed = synchronized && transport.isConnected() && canTrade(gameState);
   els.actionBtns.trade.disabled = !tradingAllowed;
   els.actionBtns.trade.classList.toggle('hidden', !tradingAllowed);
 
@@ -510,13 +608,17 @@ function rememberSnapshot(snapshot) {
 }
 
 function updateLocalState(serverState, { deferBoard = false, deferOverlays = false } = {}) {
-  if (!serverState) return;
+  if (!serverState || (serverState.roomCode && serverState.roomCode !== gameState.roomCode)) return;
+  synchronized = true;
+  clearTimeout(joinRetryTimer);
+  joinRetryCount = 0;
+  document.querySelector('.game-recovery-dialog[open]')?.close();
   if (serverState !== latestSnapshot) rememberSnapshot(serverState);
 
   gameState.board = serverState.board || gameState.board;
   gameState.settings = serverState.settings || gameState.settings;
   gameState.roomCode = serverState.roomCode || gameState.roomCode;
-  gameState.phase = serverState.turnPhase;
+  gameState.phase = serverState.gameOver ? 'ended' : serverState.turnPhase;
   gameState.pendingAction = serverState.pendingAction;
   gameState.auction = serverState.auction && {
     ...serverState.auction, endsAt: serverState.auction.endsAt + clockOffset,
@@ -610,6 +712,7 @@ function updateLocalState(serverState, { deferBoard = false, deferOverlays = fal
 
   // Sync and restart local countdown timer on state change
   startLocalTimer();
+  if (serverState.gameOver) showGameOver({ winner: serverState.winner, gameState: serverState });
 }
 
 function openGameDialog(dialog, titleId) {
@@ -628,10 +731,9 @@ function openGameDialog(dialog, titleId) {
 }
 
 function voteTargets() {
-  const active = gameState.players.filter(p => !p.isBankrupt && !p.isBot);
-  const voters = active.filter(p => p.isConnected);
-  if (!voters.some(p => p.id === gameState.myPlayerId)) return [];
-  return active.filter(p => p.id !== gameState.myPlayerId && voters.length - Number(p.isConnected) >= 2);
+  const voters = gameState.players.filter(p => !p.isBankrupt && !p.isBot && p.isConnected && p.money >= 0);
+  if (!synchronized || voters.length < 3 || !voters.some(p => p.id === gameState.myPlayerId)) return [];
+  return voters.filter(p => p.id !== gameState.myPlayerId);
 }
 
 function showVoteKickModal() {
@@ -746,6 +848,15 @@ function showHelpModal() {
    ══════════════════════════════════════════════════════════════════════════ */
 
 export function render(container, roomCode) {
+  Object.assign(gameState, initialGameState());
+  synchronized = false;
+  clearRollCooldown();
+  clearTimeout(joinRetryTimer);
+  joinRetryCount = 0;
+  els = {};
+  lastPanelSec = 0;
+  clockOffset = 0;
+  latestSnapshot = undefined;
   gameRenderGeneration += 1;
   diceRollController?.destroy();
   diceRollController = null;
@@ -753,6 +864,7 @@ export function render(container, roomCode) {
   document.documentElement.classList.add('game-active-root');
   document.body.classList.add('game-active');
   gameState.roomCode = roomCode;
+  globalState.roomCode = roomCode;
 
   // Decoupled Layer 2 Realtime Transport initialization
   const activeSocket = transport.init();
@@ -768,6 +880,15 @@ export function render(container, roomCode) {
   const page = document.createElement('div');
   page.className = 'game-page animate-fade-in';
   page.addEventListener('click', SoundManager.onButtonClick, true);
+
+  const backBtn = document.createElement('button');
+  backBtn.type = 'button';
+  backBtn.className = 'game-command-btn game-back-btn';
+  backBtn.id = 'game-back-btn';
+  backBtn.textContent = '← Lobby';
+  backBtn.setAttribute('aria-label', 'Back to lobby');
+  backBtn.addEventListener('click', () => { location.hash = '#lobby'; });
+  page.append(backBtn);
 
   const quitBtn = document.createElement('button');
   quitBtn.className = 'game-command-btn game-command-btn--danger';
@@ -797,7 +918,7 @@ export function render(container, roomCode) {
 
   // Global Keyboard Shortcuts
   activeKeyDownHandler = (e) => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open], .trade-overlay, .auction-overlay, .card-modal-overlay, .prop-card')) return;
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]:not(.trade-overlay), .auction-overlay, .card-modal-overlay, .prop-card')) return;
     if (e.key === 'Escape' && document.body.classList.contains('game-sidebar-open')) {
       closePanel();
       return;
@@ -851,7 +972,6 @@ export function render(container, roomCode) {
   leftHeader.querySelector('.btn-help').addEventListener('click', showHelpModal);
 
   const toolMuteBtn = leftHeader.querySelector('.btn-mute');
-  toolMuteBtn.before(createThemeSwitch());
   function updateMuteButton(nowMuted) {
     toolMuteBtn.innerHTML = uiIcon(nowMuted ? 'sound-off' : 'sound');
     toolMuteBtn.classList.toggle('muted', nowMuted);
@@ -904,7 +1024,7 @@ export function render(container, roomCode) {
       <p>Player limit · ${Number(rules.maxPlayers || 5)}</p>
       <p>Starting cash · $${Number(rules.startingMoney || 1500).toLocaleString()}</p>
       <p>Turn timer · ${rules.turnTimer >= 3600 ? 'Unlimited' : Number(rules.turnTimer || 90) + ' seconds'}</p>
-      <p>Auction · ${Number(rules.auctionSeconds || 6)} seconds per bid</p>
+      <p>Auction · ${Number(rules.auctionSeconds ?? 5)} seconds per bid</p>
       <label>Game volume <input type="range" name="game-volume" min="0" max="100" value="${SoundManager.volume()}" /></label>
       <p><label><input type="checkbox" name="background-music" ${SoundManager.musicEnabled() ? 'checked' : ''}> Background music</label></p>
       <form method="dialog"><button class="info-modal-close">Close</button></form></section>`;
@@ -936,13 +1056,19 @@ export function render(container, roomCode) {
   boardArea.className = 'game-board-area';
 
   // Wire board rendering with interactive board space tile clicks
-  createBoard(boardArea, gameState, (clickedSpace, tileEl) => {
+  const { inspectSpaces } = createBoard(boardArea, gameState, (clickedSpace, tileEl) => {
     const propOwnership = gameState.ownedProperties[clickedSpace.position];
     const owner = propOwnership ? getPlayer(propOwnership.ownerId) : null;
     showPropertyCard(clickedSpace, owner, getMyPlayer(), gameState, { anchorEl: tileEl });
   });
 
   centerArea.appendChild(boardArea);
+  const inspectButton = document.createElement('button');
+  inspectButton.className = 'game-command-btn game-inspect-btn';
+  inspectButton.type = 'button';
+  inspectButton.textContent = 'Inspect spaces';
+  inspectButton.addEventListener('click', inspectSpaces);
+  page.append(inspectButton);
 
   // === ACTION BUTTON BAR ===
   const actionBar = document.createElement('div');
@@ -1055,7 +1181,7 @@ export function render(container, roomCode) {
       if (selected) drawerHeader.firstElementChild.textContent = btn.textContent;
     }
     for (const pane of panes) pane.classList.toggle('active', pane.id === 'tab-pane-' + tab);
-    if (portrait.matches && !open) centerArea.append(els.sidebarPlayers);
+    if (compact.matches && !open) centerArea.append(els.sidebarPlayers);
     else rightControlsRow.after(els.sidebarPlayers);
     if (open) sidebar.scrollTop = 0;
   }
@@ -1082,12 +1208,13 @@ export function render(container, roomCode) {
       rightControlsRow.append(els.timerWrapper);
     }
     if (compact.matches) {
+      page.append(backBtn);
       page.append(nav);
       sidebar.append(sharePanel, tabContainer);
       tabContainer.querySelector('#tab-pane-properties').append(els.sidebarPortfolio);
     } else {
       tabContainer.prepend(nav);
-      leftSidebar.append(leftHeader, sharePanel, tabContainer);
+      leftSidebar.append(backBtn, leftHeader, sharePanel, tabContainer);
       sidebar.append(els.sidebarPortfolio);
     }
     setPanel(compact.matches ? null : 'chat');
@@ -1163,12 +1290,19 @@ function wireSocketEvents() {
   // Cleanup potential stale events
   clearGameSocketEvents();
   transport.beginScope('game-page');
+  window.addEventListener('monotrade-command-unconfirmed', event => {
+    if (event.detail?.roomCode === gameState.roomCode) showToast('Command result unconfirmed. Syncing before retry.', 5000);
+  }, { signal: panelMediaController.signal });
 
   transport.on('connect', () => {
     diceRollController?.reset({ reconnected: true });
     requestGameJoin();
   });
   transport.on('disconnect', () => {
+    synchronized = false;
+    clearRollCooldown();
+    joinRetryCount = 0;
+    clearTimeout(joinRetryTimer);
     closeCardDrawModal();
     // Invalidate any in-flight roll before rejoining with a fresh snapshot.
     gameRenderGeneration += 1;
@@ -1177,11 +1311,12 @@ function wireSocketEvents() {
     hidePropertyCard();
     hideLiquidationModal();
     diceRollController?.handleDisconnect();
-    refreshRollControl();
+    updateActions();
   });
 
   // 0. room-joined (successful active game reconnect state synchronization)
   transport.on('room-joined', (data) => {
+    if (data.roomCode !== gameState.roomCode) return;
     if (data.roomCode && data.reconnectToken) {
       saveReconnectToken(data.roomCode, data.reconnectToken);
     }
@@ -1191,6 +1326,7 @@ function wireSocketEvents() {
       if (data.player.isHost != null) globalState.currentPlayer.isHost = !!data.player.isHost;
     }
     if (data.gameState) {
+      syncRollCooldown(data.rollReadyAt, data.serverTime ?? data.gameState.serverTime);
       if (data.gameState.actionLog) {
         clearEvents();
         data.gameState.actionLog.forEach(log => {
@@ -1209,14 +1345,15 @@ function wireSocketEvents() {
     }
     showToast(`❌ ${err.message || 'An error occurred'}`);
     addEvent(`❌ Error: ${err.message || 'An error occurred'}`, 'system');
-    if (['Room not found.', 'You are not in a room.', 'Game has already started.'].includes(err.message) || err.message?.startsWith('Reconnect session expired')) {
-      setTimeout(() => {
-        location.hash = '#lobby';
-      }, 3000);
-    }
+    if (isRoomRecoveryError(err.message)) recoverOrRetry(err.message);
+  });
+
+  transport.on('command-ack', ack => {
+    if (ack?.roomCode === gameState.roomCode && !ack.accepted && ack.duplicate && ack.reason) showToast(ack.reason);
   });
 
   transport.on('roll-rejected', (data) => {
+    if (data?.rollReadyAt) syncRollCooldown(data.rollReadyAt, data.serverTime ?? data.gameState?.serverTime);
     diceRollController?.reject(data);
     if (data?.gameState) updateLocalState(data.gameState);
   });
@@ -1224,11 +1361,7 @@ function wireSocketEvents() {
   transport.on('room-error', (err) => {
     showToast(`Error: ${err.message || 'Unable to rejoin room'}`);
     addEvent(`Error: ${err.message || 'Unable to rejoin room'}`, 'system');
-    if (['Room not found.', 'You are not in a room.', 'Game has already started.'].includes(err.message) || err.message?.startsWith('Reconnect session expired')) {
-      setTimeout(() => {
-        location.hash = '#lobby';
-      }, 3000);
-    }
+    if (isRoomRecoveryError(err.message)) recoverOrRetry(err.message);
   });
 
   transport.on('player-reconnected', (data) => {
@@ -1241,6 +1374,7 @@ function wireSocketEvents() {
 
   // 1. game-started (initial transition state)
   transport.on('game-started', (data) => {
+    if (data?.gameState?.roomCode !== gameState.roomCode) return;
     if (data?.roomCode && data?.reconnectToken) {
       saveReconnectToken(data.roomCode, data.reconnectToken);
     }
@@ -1257,15 +1391,14 @@ function wireSocketEvents() {
   transport.on('dice-rolled', async (data) => {
     const listenerGeneration = gameRenderGeneration;
     const { playerId, requestId, dice, result } = data;
+    if (!synchronized || data.gameState?.roomCode !== gameState.roomCode) return;
     const player = getPlayer(playerId);
 
     const accepted = playerId === gameState.myPlayerId
       ? diceRollController?.receiveResult(requestId)
       : diceRollController?.beginRemoteResult(requestId);
-    if (accepted === false) {
-      updateLocalState(data.gameState);
-      return;
-    }
+    if (accepted === false) return;
+    if (playerId === gameState.myPlayerId) syncRollCooldown(data.rollReadyAt, data.serverTime ?? data.gameState.serverTime);
 
     addEvent(
       `${player?.name || 'Player'} rolled ${dice[0]} and ${dice[1]} (${dice[0] + dice[1]})${dice[0] === dice[1] ? ', doubles' : ''}.`,
@@ -1273,12 +1406,11 @@ function wireSocketEvents() {
     );
 
     const oldPosition = player?.position ?? 0;
-    const rollTotal = dice[0] + dice[1];
-    const expectedPosition = (oldPosition + rollTotal) % 40;
     const finalPlayers = Array.isArray(data.gameState?.players)
       ? data.gameState.players
       : Object.values(data.gameState?.players || {});
     const finalPlayerState = finalPlayers.find(candidate => candidate.id === playerId);
+    const movement = getRollMovement(oldPosition, dice, finalPlayerState?.position ?? result?.position ?? oldPosition, result?.events);
     const animationState = structuredClone(gameState);
     rememberSnapshot(data.gameState);
 
@@ -1288,20 +1420,17 @@ function wireSocketEvents() {
       await withTimeout(rollDice(dice[0], dice[1]), 1200);
       if (listenerGeneration !== gameRenderGeneration || latestSnapshot !== data.gameState) return;
 
-      updateLocalState(data.gameState, { deferBoard: true, deferOverlays: true });
-
       if (result?.position !== undefined) {
         diceRollController?.transition(DICE_ROLL_STATES.CAMERA_FOCUS, { position: result.position });
         diceRollController?.transition(DICE_ROLL_STATES.PLAYER_MOVING, { playerId });
 
-        const teleported = result.position !== expectedPosition && result.position !== oldPosition;
         await withTimeout(
           animateTokenMove(
             playerId,
             oldPosition,
-            teleported ? expectedPosition : result.position,
+            movement.toPosition,
             animationState,
-            teleported ? result.position : undefined,
+            movement.teleportPosition,
             finalPlayerState?.inJail,
           ),
           5000,
@@ -1324,7 +1453,7 @@ function wireSocketEvents() {
         }
       }
       const cardDrawEvent = result?.events?.find(event => event.type === 'card-drawn');
-      if (cardDrawEvent) {
+      if (cardDrawEvent && playerId === gameState.myPlayerId) {
         SoundManager.playCardDraw();
         showCardDrawModal(cardDrawEvent.cardType, cardDrawEvent.card);
       }
@@ -1354,7 +1483,7 @@ function wireSocketEvents() {
   transport.on('auction-started', (data) => {
     closeCardDrawModal();
     const auction = data.gameState?.auction || data.auction || {};
-    addEvent(`Auction opened for ${auction.property || 'Property'} - ${Math.round((auction.durationMs || 6000) / 1000)}s quick bidding.`, 'info');
+    addEvent(`Auction opened for ${auction.property || 'Property'} - ${Math.round((auction.durationMs || 5000) / 1000)}s quick bidding.`, 'info');
     SoundManager.playCardDraw();
     updateLocalState(data.gameState);
   });
@@ -1363,7 +1492,7 @@ function wireSocketEvents() {
     const { playerId, bidder, result } = data;
     const pName = bidder || getPlayer(playerId)?.name || 'Player';
     const bid = result?.currentBid || data.amount || 0;
-    const seconds = Math.round((result?.durationMs || 6000) / 1000);
+    const seconds = Math.round((result?.durationMs || 5000) / 1000);
     addEvent(`${pName} bid $${bid}. Auction timer reset to ${seconds}s.`, 'info');
     SoundManager.playBid();
     updateLocalState(data.gameState);
@@ -1430,7 +1559,7 @@ function wireSocketEvents() {
   transport.on('trade-proposed', (data) => {
     const { trade } = data;
     const sender = getPlayer(trade.fromId);
-    showTradeProposal(trade, sender, gameState);
+    showTradeProposal({ ...trade, endsAt: trade.endsAt ? trade.endsAt + (Number.isFinite(data.serverTime ?? data.gameState?.serverTime) ? Date.now() - (data.serverTime ?? data.gameState.serverTime) : 0) : undefined }, sender, gameState);
     addEvent(`🤝 Incoming trade proposal from ${sender?.name || 'Player'}`, 'info');
     SoundManager.playCardDraw();
   });
@@ -1438,7 +1567,7 @@ function wireSocketEvents() {
   transport.on('trade-sent', (data) => {
     const { trade } = data;
     const targetPlayer = getPlayer(trade.toId);
-    showPendingTradeProposal(trade, targetPlayer, gameState);
+    showPendingTradeProposal({ ...trade, endsAt: trade.endsAt ? trade.endsAt + (Number.isFinite(data.serverTime ?? data.gameState?.serverTime) ? Date.now() - (data.serverTime ?? data.gameState.serverTime) : 0) : undefined }, targetPlayer, gameState);
   });
 
   transport.on('trade-resolved', (data) => {
@@ -1466,6 +1595,7 @@ function wireSocketEvents() {
 
   // 10. turn changed
   transport.on('turn-changed', (data) => {
+    clearRollCooldown();
     closeCardDrawModal();
     updateLocalState(data.gameState);
     if (isMyTurn()) {
@@ -1523,7 +1653,30 @@ function wireSocketEvents() {
   });
 
   // 13. game:over (authoritative victory celebration overlay mounting)
-  transport.on('game:over', (data) => {
+  transport.on('game:over', data => {
+    updateLocalState(data.gameState);
+    showGameOver(data);
+  });
+
+  // 14. game-state-update (full state sync)
+  transport.on('game-state-update', (data) => {
+    if ('rollReadyAt' in data) syncRollCooldown(data.rollReadyAt, data.serverTime ?? data.gameState?.serverTime);
+    const snapshot = data.gameState || data;
+    updateLocalState(snapshot);
+    if (!document.querySelector('#board-center-recent-event > div')) {
+      addEvent(`Game started with ${gameState.players.length} ${gameState.players.length === 1 ? 'player' : 'players'}`, 'system');
+    }
+  });
+
+  // 15. in-game chat relay
+  transport.on('chat-message', (data) => {
+    addChatMessage(data.username, data.color, data.message, data.isPrivate, data.fromPlayerId, data.toPlayerId, data);
+  });
+  transport.endScope('game-page');
+}
+
+function showGameOver(data) {
+    if (data.gameState?.roomCode !== gameState.roomCode) return;
     closeCardDrawModal();
     if (document.querySelector('.victory-overlay[open]')) return;
     const winnerPlayer = data.winner ? getPlayer(data.winner) : null;
@@ -1615,19 +1768,6 @@ function wireSocketEvents() {
       location.hash = '#lobby';
     });
 
-    updateLocalState(data.gameState);
-  });
-
-  // 14. game-state-update (full state sync)
-  transport.on('game-state-update', (data) => {
-    updateLocalState(data.gameState || data);
-  });
-
-  // 15. in-game chat relay
-  transport.on('chat-message', (data) => {
-    addChatMessage(data.username, data.color, data.message, data.isPrivate, data.fromPlayerId, data.toPlayerId);
-  });
-  transport.endScope('game-page');
 }
 
 export function renderGame(roomCode) {
@@ -1635,6 +1775,9 @@ export function renderGame(roomCode) {
 }
 
 export function destroyGame() {
+  synchronized = false;
+  clearRollCooldown();
+  clearTimeout(joinRetryTimer);
   panelMediaController?.abort();
   document.querySelectorAll('dialog.game-dialog').forEach(dialog => dialog.close());
   gameRenderGeneration += 1;

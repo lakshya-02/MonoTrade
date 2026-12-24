@@ -33,3 +33,11 @@ test('board positions map to the four edges and movement wraps at Start', async 
     for (const { x, y } of offsets) assert.ok(Math.abs(x) <= 13 && Math.abs(y) <= 13);
   }
 });
+test('roll movement follows dice steps but obeys forced-jail and card destinations', async () => {
+  const { getRollMovement } = await import('../src/utils/boardPositionMap.js');
+  assert.deepEqual(getRollMovement(38, [2, 2], 2), { toPosition: 2, teleportPosition: undefined });
+  assert.deepEqual(getRollMovement(24, [3, 3], 10, [{ type: 'go-to-jail', reason: 'three-doubles' }]), { toPosition: 24, teleportPosition: 10 });
+  assert.deepEqual(getRollMovement(10, [2, 3], 10, [{ type: 'still-in-jail' }]), { toPosition: 10, teleportPosition: undefined });
+  assert.deepEqual(getRollMovement(33, [2, 3], 0, [{ type: 'card-drawn' }]), { toPosition: 38, teleportPosition: 0 });
+  assert.deepEqual(getRollMovement(20, [5, 5], 10, [{ type: 'go-to-jail' }]), { toPosition: 30, teleportPosition: 10 });
+});

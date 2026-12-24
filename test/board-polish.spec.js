@@ -1,0 +1,86 @@
+const {test,expect}=require('@playwright/test');
+const baseURL=process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
+
+async function practice(page,viewport={width:1440,height:900}) {
+  await page.setViewportSize(viewport);
+  await page.goto(baseURL);
+  await page.locator('#username-input').fill('Board Polishing QA');
+  await page.locator('#btn-practice').click();
+  await expect(page.locator('.board-tile')).toHaveCount(40);
+  await expect(page.locator('.player-token')).toHaveCount(2);
+}
+const tile=(page,pos)=>page.locator(`.board-tile[data-pos="${pos}"]`);
+
+async function applyOwnerFixture(page, index, mortgaged=false) {
+  return page.evaluate(async ({index,mortgaged})=>{
+    const moduleURL=performance.getEntriesByType('resource').map(x=>x.name)
+      .find(url=>url.includes('/src/components/board.js'));
+    const {updateBoard}=await import(moduleURL);
+    const copy=structuredClone(window.gameState);
+    const owner=copy.players[index];
+    copy.ownedProperties=index<0?{}:Object.fromEntries([6,16,26,31].map(pos=>[pos,{ownerId:owner.id,houses:pos===31&&mortgaged?0:1}]));
+    copy.mortgagedProperties=mortgaged?[31]:[];
+    updateBoard(copy);
+    return index<0?null:{name:owner.name,token:document.querySelector(`.player-token[aria-label^="${owner.name},"] image`)?.getAttribute('href')};
+  },{index,mortgaged});
+}
+
+test('city rectangles expose a persistent property-group color band, refined price and legible text',async({page})=>{
+  await practice(page);
+  const french=[31,32,34].map(pos=>tile(page,pos));
+  for(const property of french){
+    await expect(property).toHaveAttribute('data-group','green');
+    await expect(property.locator('.tile-color-band')).toBeVisible();
+    await expect(property.locator('.tile-price')).toBeVisible();
+    await expect(property.locator('.tile-price')).toHaveCSS('font-variant-numeric','tabular-nums');
+    const geometry=await property.evaluate(el=>{
+      const rect=el.getBoundingClientRect(),price=el.querySelector('.tile-price').getBoundingClientRect();
+      const band=el.querySelector('.tile-color-band').getBoundingClientRect();
+      return {radius:parseFloat(getComputedStyle(el).borderTopLeftRadius),rectangular:Math.max(rect.width,rect.height)/Math.min(rect.width,rect.height)>1.2,
+        priceFits:price.width>0&&price.height>0&&price.left>=rect.left-.5&&price.top>=rect.top-.5&&price.right<=rect.right+.5&&price.bottom<=rect.bottom+.5,
+        bandVisible:band.width>0&&band.height>0,color:getComputedStyle(el.querySelector('.tile-color-band')).backgroundColor};
+    });
+    expect(geometry.rectangular).toBe(true);expect(geometry.radius).toBeLessThanOrEqual(6);
+    expect(geometry.priceFits).toBe(true);expect(geometry.bandVisible).toBe(true);
+  }
+  const color=async property=>property.locator('.tile-color-band').evaluate(el=>getComputedStyle(el).backgroundColor);
+  expect(await color(french[0])).toEqual(await color(french[1]));
+  expect(await color(french[0])).toEqual(await color(french[2]));
+  expect(await color(french[0])).not.toEqual(await color(tile(page,23)));
+  await expect(french[1]).toHaveAccessibleName(/Lyon.*300/);
+});
+
+test('ownership shows the same selected pawn, dark badge and color cue; transfer and loss update without stale markers',async({page})=>{
+  await practice(page,{width:390,height:844});
+  const property=tile(page,31),badge=property.locator('.tile-owner-badge');
+  const owner=await applyOwnerFixture(page,0);
+  await expect(badge).toBeVisible();
+  await expect(badge.locator('image')).toHaveAttribute('href',owner.token);
+  await expect(badge.locator('.tile-owner-initials')).not.toHaveText('');
+  await expect(property.locator('.tile-owner-glow')).toHaveCSS('border-top-style','solid');
+  await expect(property.locator('.tile-color-band')).toBeVisible();
+  await expect(property).toHaveAccessibleName(new RegExp('Owned by '+owner.name));
+  await expect(property.locator('.tile-houses .house-dot')).toHaveCount(1);
+  // Every edge leaves the owner mark, group flag, name and building/price areas distinct.
+  for(const pos of [6,16,26,31]) {
+    const overlap=await tile(page,pos).evaluate(el=>{
+      const hit=(a,b)=>{
+        const x=el.querySelector(a).getBoundingClientRect(),y=el.querySelector(b).getBoundingClientRect();
+        return Math.max(0,Math.min(x.right,y.right)-Math.max(x.left,y.left))*Math.max(0,Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top));
+      };
+      return [hit('.tile-owner-badge','.tile-icon'),hit('.tile-owner-badge','.tile-name'),hit('.tile-houses','.tile-price')];
+    });
+    expect(overlap.every(area=>area<1)).toBe(true);
+  }
+  const recipient=await applyOwnerFixture(page,1,true);
+  await expect(badge.locator('image')).toHaveAttribute('href',recipient.token);
+  await expect(property).toHaveAccessibleName('Nice, France ($300) · Owned by '+recipient.name+' · Mortgaged');
+  await expect(property.locator('.tile-houses .house-dot')).toHaveCount(0);
+  await applyOwnerFixture(page,-1);
+  await expect(badge).toBeHidden();
+  await expect(property).not.toHaveAccessibleName(/Owned by/);
+  await expect(property.locator('.tile-houses .house-dot')).toHaveCount(0);
+  await expect(page.locator('.player-token')).toHaveCount(2);
+  await page.getByRole('button',{name:'Inspect spaces'}).click();
+  await expect(page.getByRole('dialog',{name:'Inspect spaces'}).locator('.board-inspector-card')).toHaveCount(40);
+});

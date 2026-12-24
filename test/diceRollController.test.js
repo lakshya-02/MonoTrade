@@ -48,3 +48,28 @@ test('roll controller recovers when the server does not answer', async () => {
   assert.equal(controller.state, DICE_ROLL_STATES.IDLE);
   controller.destroy();
 });
+test('late duplicate results cannot override a new presentation or unlock another request', async () => {
+  const { DiceRollController, DICE_ROLL_STATES } = await import('../src/controllers/diceRollController.js');
+  const requests = ['first', 'second'];
+  const controller = new DiceRollController({
+    emitRoll: () => true,
+    getAvailability: () => ({ allowed: true }),
+    createRequestId: () => requests.shift(),
+  });
+  assert.equal(controller.request(), true);
+  assert.equal(controller.receiveResult('first'), true);
+  assert.equal(controller.receiveResult('first'), false);
+  controller.complete({ requestId: 'first' });
+  assert.equal(controller.request(), true);
+  assert.equal(controller.receiveResult('first'), false);
+  assert.equal(controller.complete({ requestId: 'first' }), false);
+  assert.equal(controller.state, DICE_ROLL_STATES.ROLL_REQUESTED);
+  assert.equal(controller.receiveResult('second'), true);
+  assert.equal(controller.reject({ requestId: 'second', message: 'late rejection' }), false);
+  assert.equal(controller.state, DICE_ROLL_STATES.RESULT_RECEIVED);
+  controller.complete({ requestId: 'second' });
+  assert.equal(controller.beginRemoteResult('remote'), true);
+  controller.reset();
+  assert.equal(controller.beginRemoteResult('remote'), false);
+  controller.destroy();
+});

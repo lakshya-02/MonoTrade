@@ -186,6 +186,11 @@ export function updatePlayerPanel(gameState) {
   const currentTurn = gameState.currentTurnPlayerId;
   const board = gameState.board;
 
+  const activeIds = new Set(gameState.players.map(player => player.id));
+  Object.keys(cardRefs).forEach(id => {
+    if (!activeIds.has(id)) { cardRefs[id].card.remove(); delete cardRefs[id]; delete prevMoney[id]; }
+  });
+
   gameState.players.forEach(p => {
     let refs = cardRefs[p.id];
 
@@ -214,6 +219,8 @@ export function updatePlayerPanel(gameState) {
     // Turn
     const isTurn = p.id === currentTurn;
     refs.card.classList.toggle('is-turn', isTurn);
+    if (isTurn) refs.card.setAttribute('aria-current', 'true');
+    else refs.card.removeAttribute('aria-current');
 
     // Bankrupt
     refs.card.classList.toggle('is-bankrupt', !!p.isBankrupt);

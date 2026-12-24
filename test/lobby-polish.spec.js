@@ -1,0 +1,41 @@
+const {test,expect}=require('@playwright/test');
+const baseURL=process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
+
+test('home presents distinct compact mode cards and separate rules guide',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(baseURL);
+  const modes=page.locator('.lobby-mode-card');
+  await expect(modes).toHaveCount(5);
+  await expect(page.locator('#btn-quick-play')).toHaveAccessibleName('Quick Play');
+  await expect(page.locator('#btn-quick-play')).toContainText('Auto-start');
+  await page.locator('#btn-how').click();
+  const guide=page.getByRole('dialog',{name:'Rules & instructions'});
+  await expect(guide).toBeVisible();
+  await expect(guide).toContainText('Jail');
+  await expect(guide).toContainText('auction');
+  await expect(guide.locator('.rules-step')).toHaveCount(6);
+  await page.keyboard.press('Escape');
+  await expect(guide).not.toBeVisible();
+  await expect(page.locator('#btn-how')).toBeFocused();
+  await page.setViewportSize({width:360,height:640});
+  await expect(page.locator('#btn-quick-play')).toBeInViewport();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('quick play left panel stays compact with visible roster and back',async({page})=>{
+  await page.setViewportSize({width:1536,height:720});
+  await page.goto(baseURL);
+  await page.locator('#username-input').fill('LayoutQA');
+  await page.locator('#btn-quick-play').click();
+  const left=page.locator('.room-left');
+  await expect(left).toBeVisible();
+  await expect(page.getByRole('button',{name:'Back to lobby'})).toBeVisible();
+  await expect(page.locator('.room-roster h3')).toContainText('Players');
+  expect((await left.boundingBox()).width).toBeLessThanOrEqual(310);
+  const board=await page.locator('.monopoly-board-wrapper').boundingBox();
+  expect(board.width).toBeGreaterThan(600);
+  expect(Math.abs(board.width-board.height)).toBeLessThan(3);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.getByRole('button',{name:'Back to lobby'}).click();
+  await expect(page.locator('#btn-quick-play')).toBeVisible();
+});

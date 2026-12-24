@@ -3,6 +3,8 @@ const test = require('node:test');
 
 const {
   assignReconnectToken,
+  rotateReconnectToken,
+  confirmReconnectToken,
   canReconnect,
   getAvailablePlayerAvatar,
   createPlayerIdentity,
@@ -145,4 +147,17 @@ test('matchmaking prefers the fullest open room, then the oldest', () => {
     rooms.set(code, { ...room, code, visibility: 'public' });
   }
   assert.deepEqual(getPublicRoomSummaries(rooms).map(room => room.code), ['second', 'third', 'first']);
+});
+
+test('unconfirmed reconnect retries return the same replacement only during the bounded handoff', () => {
+  const room = createRoom([{id:'host'}]);
+  const old = assignReconnectToken(room, 'host');
+  const replacement = rotateReconnectToken(room,'host',old,1000);
+  assert.notEqual(old,replacement);
+  assert.ok(canReconnect(room,'host',old,1001));
+  assert.equal(rotateReconnectToken(room,'host',old,1001),replacement);
+  assert.equal(canReconnect(room,'host',old,121000),false);
+  assert.ok(canReconnect(room,'host',replacement,121000));
+  assert.ok(confirmReconnectToken(room,'host',replacement));
+  assert.equal(canReconnect(room,'host',old,1001),false);
 });

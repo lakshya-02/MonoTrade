@@ -5,7 +5,7 @@ const { randomUUID } = require('node:crypto');
 const { once } = require('node:events');
 const net = require('node:net');
 const { setTimeout: delay } = require('node:timers/promises');
-const { io } = require('socket.io-client');
+const { commandSocket: io } = require('./socketCommands');
 
 assert.ok(process.env.REDIS_URL, 'Set REDIS_URL to a test Redis instance');
 const namespace = 'monotrade-test-' + randomUUID();
@@ -100,7 +100,7 @@ async function testRecovery() {
     assert.match(error.message, /reconnect|expired|session|token/i);
   }
   await rejectToken('invalid');
-  await rejectToken(created.reconnectToken);
+  assert.equal(hostGame.reconnectToken, created.reconnectToken, "Starting the match must not invalidate the existing tab credential.");
   intruder.disconnect();
 
   const rolls = Promise.all([wait(one, 'dice-rolled'), wait(two, 'dice-rolled'), wait(two, 'roll-rejected')]);
@@ -137,6 +137,10 @@ async function testRecovery() {
   await crashServers();
   [a, b] = await Promise.all([startServer(), startServer()]);
   await rejoinBoth();
+  const replay = await connect(a);
+  const stale = await request(replay, 'join-room', { ...host, roomCode, reconnectToken: hostGame.reconnectToken }, 'room-error');
+  assert.match(stale.message, /reconnect|expired|session/i);
+  replay.disconnect();
   const offline = wait(two, 'player-disconnected');
   one.disconnect();
   assert.equal((await offline).playerId, host.playerId);

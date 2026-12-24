@@ -19,6 +19,21 @@ let inputField   = null;
 let badgeEl      = null;
 let bodyEl       = null;
 let headerBtn    = null;
+let chatStatus = null;
+let pendingChat = null;
+let pendingChatTimer = null;
+let chatRoom = null;
+let chatSeat = null;
+let recipientField = null;
+let rememberedRecipient = null;
+let draftRevision = 0;
+let deliverySocket = null;
+let pickerEvents = null;
+let closeEmojiPicker = null;
+const uncertainAttempts = new Map();
+const receivedChatIds = new Set();
+const CHAT_RETRY_MS = 60000; // shorter than the server's 120s receipt lifetime
+const MAX_CHAT_ATTEMPTS = 32;
 
 /* ── style injection (idempotent) ──────────────────────────────────────────── */
 function injectStyles() {
@@ -267,6 +282,75 @@ function injectStyles() {
     }
     .chat-send-btn:active { transform: scale(0.92); }
     .chat-send-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+    /* One dark Jade & Gold composer in the waiting room and live game. */
+    body.dark-theme #game-chat {
+      --bg-secondary: #1a3b39; --bg-card: #254a46; --bg-card-hover: #355e58;
+      --glass-border: #4b716b; --text-primary: #f4f7f2; --text-secondary: #e3f0e7;
+      --text-muted: #b9cec8; --accent-primary: #55d6a4;
+      background: #1a3b39; color: #f4f7f2; border-color: #4b716b;
+    }
+    body.dark-theme #game-chat :is(.chat-body,.chat-message-list) {
+      background: #1a3b39; color: #f4f7f2;
+    }
+    body.dark-theme #game-chat .chat-message-list {min-height: 44px; padding: 8px;}
+    body.dark-theme #game-chat :is(.chat-recipient-row,.chat-input-row) {
+      color: #b9cec8; background: #1a3b39; border-color: #4b716b;
+      padding: 6px 8px; gap: 6px; flex-shrink: 0;
+    }
+    body.dark-theme #game-chat .chat-recipient-select,
+    body.dark-theme #game-chat .chat-input-field {
+      min-width: 0; height: 36px; margin: 0; padding: 0 8px;
+      color: #f4f7f2; background: #102b2a; border: 1px solid #4b716b; border-radius: 10px;
+    }
+    body.dark-theme #game-chat .chat-input-field {width: 0; font-size: 13px;}
+    body.dark-theme #game-chat .chat-input-field::placeholder {color: #b9cec8;}
+    body.dark-theme #game-chat .chat-recipient-select option {background: #102b2a;color:#f4f7f2;}
+    body.dark-theme #game-chat .chat-send-btn {
+      width: 36px; height: 36px; flex-shrink: 0; padding: 0; margin: 0;
+      color: #102b2a; background: #55d6a4; border: 1px solid #55d6a4; border-radius: 12px; box-shadow:none;
+    }
+    body.dark-theme #game-chat :is(.chat-input-field,.chat-recipient-select,.chat-send-btn):focus-visible {
+      outline: 2px solid #efc76e; outline-offset: 1px;
+    }
+    body.dark-theme #game-chat .chat-header-title {color:#f4f7f2;}
+    body.dark-theme #game-chat .chat-msg-system .chat-msg-text {color:#b9cec8;}
+    body.dark-theme #game-chat .chat-msg-private-indicator {color:#ffc2f1;}
+    body.dark-theme #game-chat .chat-send-status {color:#efc76e;}
+    @media (pointer: coarse) {
+      body.dark-theme #game-chat :is(.chat-input-field,.chat-send-btn,.chat-recipient-select) {height:44px;}
+      body.dark-theme #game-chat .chat-send-btn {width:44px;}
+    }
+    #game-chat .chat-input-field { min-width: 0; width: 0; }
+    #game-chat .chat-emoji-toggle {
+      width: 36px; height: 36px; padding: 0; display: grid; place-items: center;
+      flex: 0 0 auto; color: var(--text-primary, #f4f7f2); font: 600 16px/1 system-ui;
+      background: var(--bg-card, #254a46); border: 1px solid var(--glass-border, #4b716b);
+      border-radius: 12px; cursor: pointer;
+    }
+    #game-chat .chat-emoji-toggle[aria-expanded="true"], #game-chat .chat-emoji-toggle:hover {
+      background: var(--bg-card-hover, #355e58); border-color: var(--accent-primary, #55d6a4);
+    }
+    #game-chat .chat-emoji-picker {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); gap: 5px;
+      flex: 0 0 auto; padding: 6px 10px; background: var(--bg-card, #254a46);
+      border-top: 1px solid var(--glass-border, #4b716b);
+    }
+    #game-chat .chat-emoji-picker[hidden] { display: none !important; }
+    #game-chat .chat-emoji-picker button {
+      min-width: 36px; min-height: 36px; padding: 3px; font-size: 18px; line-height: 1;
+      background: var(--bg-secondary, #1a3b39); color: var(--text-primary, #f4f7f2);
+      border: 1px solid var(--glass-border, #4b716b); border-radius: 9px; cursor: pointer;
+    }
+    #game-chat .chat-emoji-picker button:hover { background: var(--bg-card-hover, #355e58); }
+    #game-chat :is(.chat-emoji-toggle, .chat-emoji-picker button):focus-visible {
+      outline: 2px solid #efc76e; outline-offset: 2px;
+    }
+    @media (pointer: coarse) {
+      #game-chat .chat-emoji-toggle { width: 44px; height: 44px; }
+      #game-chat .chat-emoji-picker { grid-template-columns: repeat(auto-fit,minmax(44px,1fr)); }
+      #game-chat .chat-emoji-picker button { min-width: 44px; min-height: 44px; }
+    }
+
 
     /* ── Recipient Select ────────────────────────────────────────── */
     .chat-recipient-row {
@@ -359,23 +443,127 @@ function syncBadge() {
   }
 }
 
+function setChatStatus(message) {
+  if (!chatStatus) return;
+  chatStatus.textContent = message;
+  chatStatus.hidden = !message;
+}
+
+function markUncertain(attempt, message = 'Delivery not confirmed. Your draft is kept.') {
+  if (!attempt || attempt !== pendingChat) return;
+  clearTimeout(pendingChatTimer);
+  attempt.uncertain = true;
+  setChatStatus(message);
+}
+
+function completeAttempt(attempt, message = '') {
+  uncertainAttempts.delete(attempt.id);
+  if (attempt !== pendingChat) return;
+  // A user may have edited the input or selected another recipient while in flight.
+  if (inputField?.value === attempt.draft && draftRevision === attempt.revision
+      && recipientField?.value === attempt.targetPlayerId) inputField.value = '';
+  pendingChat = null;
+  clearTimeout(pendingChatTimer);
+  setChatStatus(message);
+}
+
+function handleChatResult(data) {
+  const attempt = data?.chatId && uncertainAttempts.get(data.chatId);
+  if (!attempt || attempt.roomCode !== globalState.roomCode
+      || (data.roomCode && data.roomCode !== attempt.roomCode)) return;
+  if (data.accepted === true) completeAttempt(attempt, 'Accepted earlier by the server.');
+  else if (data.accepted === false) {
+    // A rate-limit or seat rejection of the *retry* is not proof that the
+    // initial send failed. Retain its ID so a later retry cannot duplicate it.
+    if (attempt.sends > 1) {
+      markUncertain(attempt, 'Retry rejected. Original delivery is still unconfirmed; your draft is kept.');
+      return;
+    }
+    uncertainAttempts.delete(attempt.id);
+    if (attempt !== pendingChat) return;
+    pendingChat = null;
+    clearTimeout(pendingChatTimer);
+    setChatStatus(data.message || 'Message rejected. Your draft is kept.');
+  } else markUncertain(attempt);
+}
+
+function handleChatDisconnect() {
+  if (pendingChat?.roomCode === chatRoom && chatRoom === globalState.roomCode) {
+    markUncertain(pendingChat, 'Disconnected before confirmation. Your draft is kept.');
+  }
+}
+
+function bindDeliverySocket() {
+  const socket = getSocket();
+  if (socket === deliverySocket) return;
+  deliverySocket?.off('chat-result', handleChatResult);
+  deliverySocket?.off('disconnect', handleChatDisconnect);
+  deliverySocket = socket;
+  socket?.on('chat-result', handleChatResult);
+  socket?.on('disconnect', handleChatDisconnect);
+}
+
 function sendMessage() {
   if (!inputField) return;
-  const text = inputField.value.trim();
+  // Client-side convenience only. The server owns message size and safety.
+  const text = inputField.value.replace(/[\u0000-\u001f\u007f-\u009f]/gu, '').trim();
   if (!text) return;
 
-  const select = document.getElementById('chat-recipient');
-  const targetPlayerId = select ? select.value : 'everyone';
-
+  const targetPlayerId = recipientField?.value;
+  if (!targetPlayerId) {
+    setChatStatus('Choose an available recipient. Your draft is kept.');
+    return;
+  }
   const socket = getSocket();
-  if (socket) {
-    socket.emit('send-chat', { 
-      message: text,
-      targetPlayerId: targetPlayerId === 'everyone' ? null : targetPlayerId
-    });
+  const roomCode = globalState.roomCode;
+  if (!socket?.connected || !roomCode) {
+    setChatStatus('Disconnected. Your message is still a draft.');
+    return;
+  }
+  if (pendingChat && !pendingChat.uncertain) {
+    setChatStatus('Waiting for delivery confirmation.');
+    return;
   }
 
-  inputField.value = '';
+  // Never auto-resend on timeout/reconnect. An explicit repeat during the
+  // server receipt window reuses its ID and is deduplicated at the server.
+  const now = Date.now();
+  const protocol = globalState.chatReceiptProtocol;
+  const receiptSupported = protocol?.roomCode === roomCode && protocol?.socketId === socket.id;
+  let attempt = [...uncertainAttempts.values()].reverse().find(previous =>
+    previous.uncertain && previous.roomCode === roomCode
+    && previous.text === text && previous.targetPlayerId === targetPlayerId);
+  if (attempt && (!attempt.receiptSupported || !receiptSupported)) {
+    setChatStatus('This connection cannot safely retry. Check the history before editing your draft to send again.');
+    return;
+  }
+  if (attempt && now - attempt.createdAt > CHAT_RETRY_MS) {
+    setChatStatus('Confirmation expired. Edit your draft to send a new message.');
+    return;
+  }
+  if (!attempt) {
+    if (uncertainAttempts.size >= MAX_CHAT_ATTEMPTS) {
+      setChatStatus('Too many unconfirmed messages. Wait for confirmation; keep a copy before reloading.');
+      return;
+    }
+    attempt = {
+      id: globalThis.crypto?.randomUUID?.() || 'chat-' + Date.now() + '-' + Math.random().toString(36).slice(2),
+      text, targetPlayerId, roomCode, createdAt: now, receiptSupported
+    };
+    uncertainAttempts.set(attempt.id, attempt);
+  }
+  attempt.draft = inputField.value;
+  attempt.revision = draftRevision;
+  attempt.uncertain = false;
+  attempt.sends = (attempt.sends || 0) + 1;
+  pendingChat = attempt;
+  setChatStatus('Sending.');
+  clearTimeout(pendingChatTimer);
+  pendingChatTimer = setTimeout(() => markUncertain(attempt), 5000);
+  socket.emit('send-chat', {
+    roomCode, chatId: attempt.id, message: text,
+    targetPlayerId: targetPlayerId === 'everyone' ? null : targetPlayerId
+  });
   inputField.focus();
 }
 
@@ -402,7 +590,26 @@ function updateEmptyState() {
  */
 export function createChat(container) {
   injectStyles();
+  chatExpanded = false;
+  unreadCount = 0;
+  hasUnreadPrivate = false;
 
+  const sameSeat = chatRoom && chatRoom === globalState.roomCode && chatSeat === globalState.currentPlayer?.id;
+  const savedDraft = sameSeat ? inputField?.value || '' : '';
+  const savedStatus = sameSeat ? chatStatus?.textContent || '' : '';
+  rememberedRecipient = sameSeat ? (rememberedRecipient ?? recipientField?.value ?? 'everyone') : null;
+  if (!sameSeat) {
+    clearTimeout(pendingChatTimer);
+    pendingChat = null;
+    uncertainAttempts.clear();
+    receivedChatIds.clear();
+    draftRevision = 0;
+  }
+  chatRoom = globalState.roomCode;
+  chatSeat = globalState.currentPlayer?.id;
+  bindDeliverySocket();
+  pickerEvents?.abort();
+  pickerEvents = new AbortController();
   const wrapper = document.createElement('div');
   wrapper.className = 'chat-embedded';
   wrapper.id = 'game-chat';
@@ -413,6 +620,7 @@ export function createChat(container) {
   headerBtn.setAttribute('role', 'button');
   headerBtn.setAttribute('tabindex', '0');
   headerBtn.setAttribute('aria-expanded', 'false');
+  headerBtn.setAttribute('aria-controls', 'chat-content');
   headerBtn.setAttribute('aria-label', 'Toggle chat');
 
   badgeEl = document.createElement('span');
@@ -439,10 +647,15 @@ export function createChat(container) {
   // ── Collapsible body ──
   bodyEl = document.createElement('div');
   bodyEl.className = 'chat-body';
+  bodyEl.id = 'chat-content';
+  bodyEl.inert = true;
 
   messageList = document.createElement('div');
   messageList.className = 'chat-message-list';
   messageList.id = 'chat-message-list';
+  messageList.setAttribute('role', 'log');
+  messageList.setAttribute('aria-live', 'polite');
+  messageList.setAttribute('aria-label', 'Game chat messages');
   bodyEl.appendChild(messageList);
 
   // Recipient Select Row
@@ -456,11 +669,42 @@ export function createChat(container) {
   const recipientSelect = document.createElement('select');
   recipientSelect.className = 'chat-recipient-select';
   recipientSelect.id = 'chat-recipient';
+  recipientSelect.setAttribute('aria-label', 'Send message to');
   recipientSelect.innerHTML = '<option value="everyone">Everyone</option>';
+  recipientField = recipientSelect;
+  recipientSelect.addEventListener('change', () => { draftRevision++; });
   
   recipientRow.appendChild(recipientLabel);
   recipientRow.appendChild(recipientSelect);
   bodyEl.appendChild(recipientRow);
+  const reactions = document.createElement('div');
+  reactions.className = 'chat-emoji-picker';
+  reactions.id = 'chat-emoji-picker';
+  reactions.hidden = true;
+  reactions.setAttribute('role', 'group');
+  reactions.setAttribute('aria-label', 'Board game emojis');
+  for (const [emoji, label] of [
+    ['\u{1f3b2}', 'Dice'], ['\u{1f3e0}', 'House'], ['\u{1f4b0}', 'Cash'],
+    ['\u{1f91d}', 'Good deal'], ['\u{1f3c6}', 'Great game'], ['\u{1f44f}', 'Well played'],
+    ['\u{1f914}', 'Thinking'], ['\u{1f602}', 'Laugh'], ['\u{1f44d}', 'Thumbs up']
+  ]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = emoji;
+    button.title = label;
+    button.setAttribute('aria-label', 'Insert ' + label + ' emoji');
+    button.onclick = () => {
+      const start = inputField.selectionStart ?? inputField.value.length;
+      const end = inputField.selectionEnd ?? start;
+      if (inputField.value.length - (end - start) + emoji.length > inputField.maxLength) return;
+      inputField.setRangeText(emoji, start, end, 'end');
+      draftRevision++;
+      closeEmojiPicker?.();
+      inputField.focus();
+    };
+    reactions.append(button);
+  }
+  bodyEl.append(reactions);
 
   // Input row
   const inputRow = document.createElement('div');
@@ -474,6 +718,8 @@ export function createChat(container) {
   inputField.placeholder = 'Say something…';
   inputField.maxLength = 200;
   inputField.autocomplete = 'off';
+  inputField.value = savedDraft;
+  inputField.addEventListener('input', () => { draftRevision++; });
   inputField.addEventListener('keydown', (e) => {
     // Safari can end composition before the confirming Enter reaches us.
     if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
@@ -485,12 +731,55 @@ export function createChat(container) {
   sendBtn.className = 'chat-send-btn';
   sendBtn.id = 'chat-send-btn';
   sendBtn.title = 'Send message';
+  sendBtn.setAttribute('aria-label', 'Send message');
   sendBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`;
   sendBtn.addEventListener('click', sendMessage);
 
+  const emojiToggle = document.createElement('button');
+  emojiToggle.type = 'button';
+  emojiToggle.className = 'chat-emoji-toggle';
+  emojiToggle.setAttribute('aria-label', 'Emoji picker');
+  emojiToggle.setAttribute('aria-controls', reactions.id);
+  emojiToggle.setAttribute('aria-expanded', 'false');
+  emojiToggle.title = 'Choose an emoji';
+  emojiToggle.textContent = '\u{1f642}';
+  const closePicker = (restoreFocus = false) => {
+    reactions.hidden = true;
+    emojiToggle.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && emojiToggle.isConnected) emojiToggle.focus();
+  };
+  closeEmojiPicker = closePicker;
+  emojiToggle.addEventListener('click', () => {
+    if (!reactions.hidden) return closePicker(true);
+    reactions.hidden = false;
+    emojiToggle.setAttribute('aria-expanded', 'true');
+    reactions.querySelector('button')?.focus();
+  });
+  wrapper.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !reactions.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      closePicker(true);
+    }
+  });
+  document.addEventListener('pointerdown', event => {
+    if (!reactions.hidden && !reactions.contains(event.target) && !emojiToggle.contains(event.target)) closePicker();
+  }, { signal: pickerEvents.signal });
+  wrapper.addEventListener('focusout', event => {
+    if (!reactions.hidden && event.relatedTarget && !reactions.contains(event.relatedTarget)
+      && event.relatedTarget !== emojiToggle) closePicker();
+  });
+  inputRow.appendChild(emojiToggle);
   inputRow.appendChild(inputField);
   inputRow.appendChild(sendBtn);
   bodyEl.appendChild(inputRow);
+  chatStatus = document.createElement('div');
+  chatStatus.className = 'chat-send-status';
+  chatStatus.setAttribute('role','status');
+  chatStatus.style.cssText = 'font-size:12px;padding:2px 8px;overflow-wrap:anywhere';
+  chatStatus.hidden = true;
+  bodyEl.append(chatStatus);
+  setChatStatus(savedStatus);
 
   wrapper.appendChild(bodyEl);
   container.appendChild(wrapper);
@@ -503,13 +792,15 @@ export function createChat(container) {
     chatExpanded = !chatExpanded;
     wrapper.classList.toggle('expanded', chatExpanded);
     headerBtn.setAttribute('aria-expanded', String(chatExpanded));
+    bodyEl.inert = !chatExpanded;
+    if (!chatExpanded) closeEmojiPicker?.();
 
     if (chatExpanded) {
       unreadCount = 0;
       hasUnreadPrivate = false;
       syncBadge();
       scrollToBottom();
-      setTimeout(() => inputField && inputField.focus(), 350);
+      inputField?.focus({ preventScroll: true });
     }
   };
 
@@ -534,8 +825,23 @@ export function createChat(container) {
  * @param {string}      [fromPlayerId]
  * @param {string}      [toPlayerId]
  */
-export function addChatMessage(playerName, playerColor, message, isPrivate = false, fromPlayerId = null, toPlayerId = null) {
-  if (!messageList) return;
+export function addChatMessage(playerName, playerColor, message, isPrivate = false, fromPlayerId = null, toPlayerId = null, data = {}) {
+  if (!messageList || chatRoom !== globalState.roomCode || (data.roomCode && data.roomCode !== chatRoom)) return;
+  const echoId = data.chatId;
+  // Scope deduplication to sender, since different seats can use the same ID.
+  const receivedKey = echoId && fromPlayerId ? fromPlayerId + ':' + echoId : null;
+  if (receivedKey && receivedChatIds.has(receivedKey)) return;
+  if (receivedKey) {
+    receivedChatIds.add(receivedKey);
+    while (receivedChatIds.size > MAX_MESSAGES) receivedChatIds.delete(receivedChatIds.values().next().value);
+  }
+  // Old-server echoes have no ID; match only the active attempt as a compatible fallback.
+  const attempt = echoId ? uncertainAttempts.get(echoId) : pendingChat;
+  if (attempt && fromPlayerId === globalState.currentPlayer.id && attempt.roomCode === chatRoom
+      && attempt.text === message
+      && (attempt.targetPlayerId === 'everyone' ? !isPrivate : isPrivate && toPlayerId === attempt.targetPlayerId)) {
+    completeAttempt(attempt);
+  }
 
   // Remove empty state placeholder on first real message
   const emptyEl = messageList.querySelector('.chat-empty');
@@ -571,7 +877,7 @@ export function addChatMessage(playerName, playerColor, message, isPrivate = fal
     const name = document.createElement('span');
     name.className = 'chat-msg-name';
     name.textContent = playerName;
-    name.style.color = playerColor || 'rgba(255,255,255,0.85)';
+    // Keep sender text readable in both themes; token conveys player color.
 
     const time = document.createElement('span');
     time.className = 'chat-msg-time';
@@ -601,6 +907,7 @@ export function addChatMessage(playerName, playerColor, message, isPrivate = fal
 
   const text = document.createElement('div');
   text.className = 'chat-msg-text';
+  text.dir = 'auto';
   text.textContent = message;
   msg.appendChild(text);
 
@@ -632,6 +939,8 @@ export function toggleChat(open) {
   const wrapper = document.getElementById('game-chat');
   if (wrapper) wrapper.classList.toggle('expanded', chatExpanded);
   if (headerBtn) headerBtn.setAttribute('aria-expanded', String(chatExpanded));
+  if (bodyEl) bodyEl.inert = !chatExpanded;
+  if (!chatExpanded) closeEmojiPicker?.();
 
   if (chatExpanded) {
     unreadCount = 0;
@@ -650,11 +959,12 @@ export function updateChatRecipients(players, myPlayerId) {
   const select = document.getElementById('chat-recipient');
   if (!select) return;
 
-  const currentVal = select.value;
+  const currentVal = rememberedRecipient ?? select.value;
+  rememberedRecipient = null;
   select.innerHTML = '<option value="everyone">Everyone</option>';
 
   players.forEach(p => {
-    if (p.id !== myPlayerId && !p.isBankrupt) {
+    if (p.id !== myPlayerId && !p.isBot && !p.isBankrupt && p.isConnected !== false && p.connected !== false) {
       const opt = document.createElement('option');
       opt.value = p.id;
       opt.textContent = `${p.name} (${getTokenType(p.avatar)})`;
@@ -662,9 +972,13 @@ export function updateChatRecipients(players, myPlayerId) {
     }
   });
 
-  if (Array.from(select.options).some(opt => opt.value === currentVal)) {
+  if (currentVal && Array.from(select.options).some(opt => opt.value === currentVal)) {
     select.value = currentVal;
   } else {
-    select.value = 'everyone';
+    // A disconnected private recipient must never silently turn a draft into a public message.
+    const unavailable = new Option('Recipient unavailable — choose again', '');
+    unavailable.disabled = true;
+    select.prepend(unavailable);
+    select.value = '';
   }
 }

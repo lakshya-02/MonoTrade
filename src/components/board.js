@@ -15,7 +15,6 @@ import {
   positionToGrid,
   sortPlayersForMarkers,
 } from '../utils/boardPositionMap.js';
-import { getBrandMarkSvg } from '../utils/brand.js';
 
 import { getTileIcon } from '../utils/tileIcons.js';
 import '../styles/tiles.css';
@@ -25,7 +24,8 @@ import DEFAULT_BOARD from '../../server/board.json';
 
 function tileLabel(space) {
   const place = space.country ? `${space.name}, ${space.country}` : space.name;
-  return space.price ? `${place} ($${space.price})` : place;
+  const amount = space.type === 'tax' ? space.amount : space.price;
+  return amount ? `${place} ($${amount})` : place;
 }
 
 function resolveBoardSpaces(gameState) {
@@ -42,6 +42,8 @@ let tokensLayerEl = null;
 let playerTokens = {}; // playerId -> tokenElement
 let boardResizeObserver = null;
 let lastBoardState = null;
+let movementRevision = 0;
+let inspectorDialog = null;
 
 // Only bundled artwork enters this parser. Names and prices use textContent.
 function artwork(markup) {
@@ -50,6 +52,84 @@ function artwork(markup) {
 }
 
 /* ── Build a single tile element ─────────────────────────────── */
+function setTileName(node, space) {
+  const shortName = getShortTileName(space);
+  const letters = Array.from(shortName);
+  const compactName = letters.length > 6 ? letters.slice(0, 5).join('') + '…' : shortName;
+  const wide = document.createElement('span');
+  wide.className = 'tile-name-wide';
+  wide.textContent = shortName;
+  const compact = document.createElement('span');
+  compact.className = 'tile-name-compact';
+  compact.textContent = compactName;
+  compact.setAttribute('aria-hidden', 'true');
+  node.setAttribute('aria-label', space.name);
+  node.replaceChildren(wide, compact);
+}
+
+function closeBoardInspector() {
+  if (!inspectorDialog) return;
+  inspectorDialog.close();
+  inspectorDialog.remove();
+  inspectorDialog = null;
+}
+
+function showBoardInspector(clickCallback, gameState) {
+  if (!clickCallback) return;
+  closeBoardInspector();
+  const dialog = document.createElement('dialog');
+  inspectorDialog = dialog;
+  dialog.className = 'game-dialog board-inspector';
+  dialog.setAttribute('aria-labelledby', 'board-inspector-title');
+  const header = document.createElement('header');
+  const heading = document.createElement('h2');
+  heading.id = 'board-inspector-title';
+  heading.textContent = 'Inspect spaces';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = 'Close';
+  close.addEventListener('click', closeBoardInspector);
+  header.append(heading, close);
+  const hint = document.createElement('p');
+  hint.textContent = 'Select any space to see its full deed or rules.';
+  const list = document.createElement('div');
+  list.className = 'board-inspector-grid';
+  const spaces = resolveBoardSpaces(gameState);
+  for (const space of spaces) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'board-inspector-card';
+    card.dataset.pos = String(space.position);
+    card.style.setProperty('--space-color', GROUP_HEX[space.group] || '#696177');
+    card.setAttribute('aria-label', tileLabel(space));
+    const icon = document.createElement('span');
+    icon.className = 'board-inspector-art';
+    icon.append(artwork(getTileIcon(space)));
+    const content = document.createElement('span');
+    const name = document.createElement('strong');
+    name.textContent = space.name;
+    const value = document.createElement('small');
+    const amount = space.type === 'tax' ? space.amount : space.price;
+    value.textContent = amount ? `$${amount}` : 'Special space';
+    content.append(name, value);
+    card.append(icon, content);
+    card.addEventListener('click', () => {
+      const liveSpace = resolveBoardSpaces(gameState)[space.position] || space;
+      closeBoardInspector();
+      clickCallback(liveSpace, tileRefs[space.position]?.el);
+    });
+    list.append(card);
+  }
+  dialog.append(header, hint, list);
+  dialog.addEventListener('close', () => {
+    if (inspectorDialog === dialog) inspectorDialog = null;
+    dialog.remove();
+  }, { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+  close.focus();
+}
+
 function buildTile(space, edge) {
   const tile = document.createElement('button');
   tile.type = 'button';
@@ -57,6 +137,7 @@ function buildTile(space, edge) {
   tile.setAttribute('data-pos', space.position);
   tile.setAttribute('data-edge', edge);
   tile.setAttribute('data-type', space.type || 'property');
+  if (space.type === 'property' && space.group) tile.dataset.group = space.group;
   // Use custom CSS tooltip instead of native title tooltip
   const tooltipText = tileLabel(space);
   tile.setAttribute('data-tooltip', tooltipText);
@@ -86,15 +167,14 @@ function buildTile(space, edge) {
   // Name
   const name = document.createElement('div');
   name.className = 'tile-name';
-  name.textContent = getShortTileName(space);
-  name.setAttribute('aria-label', space.name);
+  setTileName(name, space);
   content.appendChild(name);
 
   // Price
-  if (space.price && (space.type === 'property' || space.type === 'railroad' || space.type === 'utility')) {
+  if ((space.type === 'tax' && space.amount) || (space.price && ['property', 'railroad', 'utility'].includes(space.type))) {
     const price = document.createElement('div');
     price.className = 'tile-price';
-    price.textContent = `$${space.price}`;
+    price.textContent = `$${space.type === 'tax' ? space.amount : space.price}`;
     content.appendChild(price);
   }
 
@@ -103,6 +183,7 @@ function buildTile(space, edge) {
   // Owner glow (hidden by default)
   const ownerGlow = document.createElement('div');
   ownerGlow.className = 'tile-owner-glow';
+  ownerGlow.setAttribute('aria-hidden', 'true');
   tile.appendChild(ownerGlow);
 
   // Houses container
@@ -127,13 +208,14 @@ function buildTile(space, edge) {
  */
 export function createBoard(container, gameState, clickCallback) {
 
+  movementRevision++;
   tileRefs = {};
   const spaces = resolveBoardSpaces(gameState);
 
   boardEl = document.createElement('div');
   boardEl.className = 'monopoly-board';
-  boardEl.style.setProperty('--board-pad', '5px');
-  boardEl.style.setProperty('--board-gap', '4px');
+  boardEl.style.setProperty('--board-pad', '0px');
+  boardEl.style.setProperty('--board-gap', '2px');
 
   // Place all 40 tiles
   for (let pos = 0; pos < 40; pos++) {
@@ -172,21 +254,6 @@ export function createBoard(container, gameState, clickCallback) {
   turnStatus.className = 'board-center-status';
   centerEl.appendChild(turnStatus);
 
-  const title = document.createElement('div');
-  title.className = 'board-center-title';
-  title.append(artwork(`
-    <div class="board-center-brand">
-      ${getBrandMarkSvg({ className: 'board-center-brand__mark', title: 'MonoTrade board mark' })}
-      <span>Mono<strong>Trade</strong></span>
-    </div>
-  `));
-  centerEl.appendChild(title);
-
-  const sub = document.createElement('div');
-  sub.className = 'board-center-sub';
-  sub.textContent = 'Live board';
-  centerEl.appendChild(sub);
-
   const diceSlot = document.createElement('div');
   diceSlot.className = 'board-center-dice';
   diceSlot.id = 'board-dice-slot';
@@ -198,6 +265,11 @@ export function createBoard(container, gameState, clickCallback) {
   recentEvent.setAttribute('role', 'log');
   recentEvent.className = 'board-center-event';
   centerEl.appendChild(recentEvent);
+
+  const inspectHint = document.createElement('p');
+  inspectHint.className = 'board-inspect-hint';
+  inspectHint.textContent = 'Select a tile to see its details';
+  centerEl.appendChild(inspectHint);
 
   boardEl.appendChild(centerEl);
 
@@ -236,7 +308,7 @@ export function createBoard(container, gameState, clickCallback) {
   // Initial render
   if (gameState) updateBoard(gameState);
 
-  return { boardEl, centerEl, boardWrapper };
+  return { boardEl, centerEl, boardWrapper, inspectSpaces: () => showBoardInspector(clickCallback, gameState) };
 }
 
 /**
@@ -245,6 +317,7 @@ export function createBoard(container, gameState, clickCallback) {
  */
 export function updateBoard(gameState) {
   if (!boardEl || !gameState) return;
+  movementRevision++;
   lastBoardState = gameState;
 
   const players = gameState.players || [];
@@ -370,10 +443,12 @@ export function updateBoard(gameState) {
       const typeChanged = prev.type !== spaceData.type;
       const nameChanged = prev.name !== spaceData.name || prev.country !== spaceData.country;
       const groupChanged = prev.group !== spaceData.group;
-      const priceChanged = prev.price !== spaceData.price;
+      const priceChanged = prev.price !== spaceData.price || prev.amount !== spaceData.amount;
 
       if (typeChanged || nameChanged || groupChanged || priceChanged) {
         ref.el.setAttribute('data-type', spaceData.type || 'property');
+        if (spaceData.type === 'property' && spaceData.group) ref.el.dataset.group = spaceData.group;
+        else delete ref.el.dataset.group;
         ref.space = spaceData;
 
         const content = ref.el.querySelector('.tile-content');
@@ -390,19 +465,18 @@ export function updateBoard(gameState) {
 
           const nameEl = content.querySelector('.tile-name');
           if (nameEl) {
-            nameEl.textContent = getShortTileName(spaceData);
-            nameEl.setAttribute('aria-label', spaceData.name);
+            setTileName(nameEl, spaceData);
           }
 
           let priceEl = content.querySelector('.tile-price');
-          const showPrice = spaceData.price && (spaceData.type === 'property' || spaceData.type === 'railroad' || spaceData.type === 'utility');
+          const showPrice = (spaceData.type === 'tax' && spaceData.amount) || (spaceData.price && ['property', 'railroad', 'utility'].includes(spaceData.type));
           if (showPrice) {
             if (!priceEl) {
               priceEl = document.createElement('div');
               priceEl.className = 'tile-price';
               content.appendChild(priceEl);
             }
-            priceEl.textContent = `$${spaceData.price}`;
+            priceEl.textContent = `$${spaceData.type === 'tax' ? spaceData.amount : spaceData.price}`;
           } else if (priceEl) {
             priceEl.remove();
           }
@@ -439,6 +513,29 @@ export function updateBoard(gameState) {
 
       ref.ownerGlow.classList.add('owned');
       ref.ownerGlow.style.setProperty('--owner-color', ownerColor);
+      const ownerName = owner?.name || owner?.username || 'Another player';
+      const ownerAvatar = getPlayerAvatar(owner);
+      const ownerBadgeKey = JSON.stringify([propData.ownerId, ownerName, ownerColor, ownerAvatar]);
+      // A dark, labelled mini-pawn distinguishes ownership from the moving
+      // tokens and the property group's color. Only refresh it on identity changes.
+      if (ref.ownerBadgeKey !== ownerBadgeKey) {
+        const badge = document.createElement('span');
+        badge.className = 'tile-owner-badge';
+        badge.append(artwork(getTokenSvg(ownerAvatar, ownerColor, {
+          className: 'tile-owner-token', label: `${ownerName} token`,
+        })));
+        const initials = document.createElement('span');
+        initials.className = 'tile-owner-initials';
+        const parts = ownerName.trim().split(/\s+/).filter(Boolean);
+        const characters = parts.length > 1 ? parts.map(part => Array.from(part)[0]) : Array.from(parts[0] || '?');
+        initials.textContent = characters.slice(0, 2).join('').toUpperCase();
+        badge.append(initials);
+        ref.ownerGlow.replaceChildren(badge);
+        ref.ownerBadgeKey = ownerBadgeKey;
+      }
+      const ownerLabel = `${tileLabel(ref.space)} · Owned by ${ownerName}${isMortgaged ? ' · Mortgaged' : ''}`;
+      ref.el.setAttribute('aria-label', ownerLabel);
+      ref.el.setAttribute('data-tooltip', ownerLabel);
 
       // Houses
       ref.housesEl.replaceChildren();
@@ -460,6 +557,12 @@ export function updateBoard(gameState) {
     } else {
       ref.ownerGlow.classList.remove('owned');
       ref.ownerGlow.style.removeProperty('--owner-color');
+      if (ref.ownerBadgeKey) {
+        ref.ownerGlow.replaceChildren();
+        ref.ownerBadgeKey = null;
+      }
+      ref.el.setAttribute('aria-label', tileLabel(ref.space));
+      ref.el.setAttribute('data-tooltip', tileLabel(ref.space));
       ref.housesEl.replaceChildren();
     }
   }
@@ -481,7 +584,9 @@ export function animateTokenMove(playerId, fromPos, toPos, gameState, teleportTo
   const player = gameState.players?.find((candidate) => candidate.id === playerId);
   const steps = getMovementPath(fromPos, toPos);
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const stepDuration = reducedMotion ? 0 : 86;
+  const stepDuration = reducedMotion ? 0 : Math.min(86, Math.ceil(1350 / Math.max(1, steps.length)));
+  const revision = ++movementRevision;
+  const isCurrent = () => revision === movementRevision && playerTokens[playerId] === token && token?.isConnected;
 
   const moveTokenTo = (position) => {
     const tile = tileRefs[position]?.el;
@@ -497,6 +602,7 @@ export function animateTokenMove(playerId, fromPos, toPos, gameState, teleportTo
     let stepIndex = 0;
 
     const finish = () => {
+      if (!isCurrent()) { resolve(); return; }
       const finalPosition = teleportToPos !== undefined ? teleportToPos : toPos;
       moveTokenTo(finalPosition);
       if (player) {
@@ -511,6 +617,7 @@ export function animateTokenMove(playerId, fromPos, toPos, gameState, teleportTo
     };
 
     const advance = () => {
+      if (!isCurrent()) { resolve(); return; }
       if (stepIndex >= steps.length) {
         if (teleportToPos !== undefined && teleportToPos !== toPos && !reducedMotion) {
           setTimeout(finish, 130);
@@ -550,6 +657,8 @@ export function getDiceSlot() {
 }
 
 export function destroyBoard() {
+  closeBoardInspector();
+  movementRevision++;
   boardResizeObserver?.disconnect();
   boardResizeObserver = null;
   boardEl = null;

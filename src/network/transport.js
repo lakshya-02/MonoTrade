@@ -2,7 +2,7 @@
 // Decouples all socket communications and event dispatches from presentation.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { getSocket } from '../main.js';
+import { getSocket, state } from '../main.js';
 
 class RealtimeTransport {
   constructor() {
@@ -15,8 +15,16 @@ class RealtimeTransport {
    * Resolve and capture socket connection.
    */
   init() {
-    if (!this.socket) {
-      this.socket = getSocket();
+    const active = getSocket();
+    if (active && active !== this.socket) {
+      // Hot module reload or socket replacement must not retain listeners
+      // attached to an obsolete socket instance.
+      for (const subscriptions of this.scopes.values()) {
+        subscriptions.forEach(({event, callback}) => this.socket?.off(event, callback));
+      }
+      this.scopes.clear();
+      this.activeScope = null;
+      this.socket = active;
     }
     return this.socket;
   }
@@ -50,10 +58,18 @@ class RealtimeTransport {
   on(event, callback) {
     this.init();
     if (this.socket) {
-      this.socket.on(event, callback);
-      if (this.activeScope) {
+      const scope = this.activeScope;
+      const roomCode = scope === 'game-page' ? state.roomCode : null;
+      const listener = roomCode ? (...args) => {
+        const packet = args[0];
+        if (state.roomCode !== roomCode) return;
+        if (packet && typeof packet === 'object' && packet.roomCode && packet.roomCode !== roomCode) return;
+        callback(...args);
+      } : callback;
+      this.socket.on(event, listener);
+      if (scope) {
         const subscriptions = this.scopes.get(this.activeScope) || [];
-        subscriptions.push({ event, callback });
+        subscriptions.push({ event, callback: listener, originalCallback: callback });
         this.scopes.set(this.activeScope, subscriptions);
       }
     }
@@ -84,6 +100,10 @@ class RealtimeTransport {
   off(event, callback) {
     this.init();
     if (this.socket) {
+      for (const subscriptions of this.scopes.values()) {
+        const match = subscriptions.find(item => item.event === event && item.originalCallback === callback);
+        if (match) this.socket.off(event, match.callback);
+      }
       this.socket.off(event, callback);
     }
   }

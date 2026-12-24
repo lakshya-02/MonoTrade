@@ -1,0 +1,47 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const { commandSocket: connectSocket } = require('./socketCommands');
+const { DistributedAbuseGate } = require('../server/distributedAbuseGate');
+const { randomBytes } = require('node:crypto');
+test('exhausted guest admissions do not use authenticated reconnect reserve; invalid tokens cannot use reserve', {timeout:10000}, async t => {
+  const previous = process.env;
+  process.env = {...previous, REDIS_URL:'', VERCEL:'1', VERCEL_ENV:'test'};
+  t.after(()=>{process.env=previous});
+  let saturated=false;
+  const charged=[];
+  t.mock.method(DistributedAbuseGate.prototype,'allow',async function(socket, action, seat){
+    charged.push({action,seat});
+    return !saturated || ['reconnect-probe','reconnect-verified','get-game-state'].includes(action);
+  });
+  const {server,io}=require('../server/index.js');
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const clients=[];
+  t.after(async()=>{clients.forEach(s=>s.disconnect()); await new Promise(resolve=>io.close(resolve));});
+  const wait=(s,e)=>once(s,e,{signal:AbortSignal.timeout(2000)}).then(([x])=>x);
+  const request=(s,cmd,data,response)=>{const p=wait(s,response);s.emit(cmd,data);return p;};
+  const client=async()=>{const s=connectSocket('http://127.0.0.1:'+server.address().port,{ path:'/api/socket',addTrailingSlash:false,transports:['websocket'],reconnection:false});clients.push(s);await wait(s,'connect'); return s;};
+  const host=await client(), guest=await client(), bad=await client(), replacement=await client();
+  const h=await request(host,'create-room',{playerId:'host',username:'Host'},'room-created');
+  const g=await request(guest,'join-room',{roomCode:h.roomCode,playerId:'guest',username:'Guest'},'room-joined');
+  const disconnected=wait(host,'player-status-changed');
+  guest.disconnect();
+  await disconnected;
+  saturated=true;
+  const blocked=await request(bad,'join-room',{roomCode:h.roomCode,playerId:'new',username:'New'},'error');
+  assert.match(blocked.message,/Too many requests/);
+  const fakeToken=randomBytes(24).toString('base64url');
+  const invalid=await request(bad,'join-room',{roomCode:h.roomCode,playerId:'guest',username:'Guest',reconnectToken:fakeToken},'room-error');
+  assert.match(invalid.message,/expired/);
+  assert.equal(charged.filter(x=>x.action==='reconnect-verified').length,0);
+  // An attacker must not send an arbitrary token and become a new room member.
+  await request(bad,'join-room',{roomCode:h.roomCode,playerId:'new',username:'New',reconnectToken:fakeToken},'room-error');
+  assert.equal(charged.filter(x=>x.action==='reconnect-verified').length,0);
+  const restored=await request(replacement,'join-room',{roomCode:h.roomCode,playerId:'guest',username:'Guest',reconnectToken:g.reconnectToken},'room-joined');
+  assert.notEqual(restored.reconnectToken,g.reconnectToken);
+  const reserves=charged.filter(x=>x.action==='reconnect-verified');
+  assert.deepEqual(reserves,[{action:'reconnect-verified',seat:{roomCode:h.roomCode,playerId:'guest'}}]);
+  assert.equal(charged.filter(x=>x.action==='reconnect-probe').length,3);
+  await request(bad,'join-room',{roomCode:h.roomCode,playerId:'guest',username:'Guest',reconnectToken:g.reconnectToken},'room-error');
+  assert.equal(charged.filter(x=>x.action==='reconnect-verified').length,1);
+});

@@ -39,8 +39,8 @@ function injectStyles() {
       text-align: left; outline: none;
     }
     body.dark-theme .prop-card {
-      --paper: #103936; --ink: #f1fcf9; --muted: #b8d5d0; --wash: #204a46;
-      --active: #176550; --line: #37605d; --warning: #ffbdbc;
+      --paper: #26213a; --ink: #fffaff; --muted: #d3cbe5; --wash: #1a1729;
+      --active: #265d51; --line: #51465e; --warning: #ffbdbc;
     }
     .prop-card-header {
       display: flex; align-items: center; gap: 14px; padding: 15px 18px;
@@ -328,6 +328,12 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
   overlay.showModal();
 
   const placeCard = () => {
+    if (window.innerWidth < 520) {
+      card.style.left = Math.max(12, (window.innerWidth - card.offsetWidth) / 2) + 'px';
+      card.style.top = Math.max(12, window.innerHeight - card.offsetHeight - 12) + 'px';
+      card.setAttribute('data-placement', 'bottom-sheet');
+      return;
+    }
     const anchorRect = options.anchorEl?.getBoundingClientRect?.();
     const rect = card.getBoundingClientRect();
     if (!anchorRect || isBuyDecision) {

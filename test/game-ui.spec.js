@@ -86,22 +86,20 @@ test.describe('Monotrade gameplay UI', () => {
     await expect(page.getByText('こんにちは', { exact: true })).toHaveCount(1);
   });
 
-  test('theme selection persists from lobby to board and after reload', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'dark' });
+  test('one reviewed dark scene ignores legacy light preferences', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.addInitScript(() => localStorage.setItem('monopoly_theme', 'light'));
     await page.goto(baseURL);
     const body = page.locator('body');
-    const toggle = page.locator('.theme-switch');
     await expect(body).toHaveClass(/dark-theme/);
-    await toggle.click();
-    await expect(body).toHaveClass(/light-theme/);
+    await expect(body).not.toHaveClass(/light-theme/);
+    await expect(page.locator('.theme-switch')).toHaveCount(0);
     await startSoloGame(page);
-    await expect(body).toHaveClass(/light-theme/);
-    await toggle.click();
     await expect(body).toHaveClass(/dark-theme/);
+    await expect(page.locator('.theme-switch')).toHaveCount(0);
     await page.reload();
     await expect(page.locator('.monopoly-board')).toBeVisible();
     await expect(body).toHaveClass(/dark-theme/);
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('monopoly_theme'))).toBe('dark');
   });
 
   test('board and roll button stay framed at every target resolution', async ({ page }) => {
@@ -144,9 +142,8 @@ test.describe('Monotrade gameplay UI', () => {
         };
       });
 
-      if (width > height * 1.7) expect(layout.layoutWidth).toBeGreaterThan(layout.layoutHeight);
-      if (height > width) expect(layout.layoutHeight).toBeGreaterThan(layout.layoutWidth);
-      expect(layout.layoutWidth).toBeGreaterThan(Math.min(500, height * 1.15, width * 0.88));
+      expect(Math.abs(layout.layoutWidth - layout.layoutHeight)).toBeLessThanOrEqual(1);
+      expect(layout.layoutWidth).toBeGreaterThan(Math.min(500, height * 0.72, width * 0.88));
       expect(layout.visual.left).toBeGreaterThanOrEqual(-1);
       expect(layout.visual.top).toBeGreaterThanOrEqual(-1);
       expect(layout.visual.right).toBeLessThanOrEqual(width + 1);
@@ -302,7 +299,7 @@ test.describe('Monotrade gameplay UI', () => {
     await guest.reload();
     await expect(guest.locator('.lobby-room-code')).toHaveText(code);
     await expect(countdown).toHaveAttribute('data-active', 'true');
-    await expect(host.locator('.monopoly-board')).toBeVisible({ timeout: 22000 });
+    await expect(host.locator('.game-page .monopoly-board')).toBeVisible({ timeout: 22000 });
     await expect(guest.locator('.player-token')).toHaveCount(2);
     expect([...errors, ...guestErrors]).toEqual([]);
   });
@@ -375,10 +372,14 @@ test.describe('Monotrade gameplay UI', () => {
     })));
     expect(refreshed).toEqual(identities.map(({ avatar, color }) => ({ avatar, color })));
     await host.locator('.topbar-trade-btn').click();
+    expect((await host.locator('.trade-player-avatar').boundingBox()).width).toBeLessThanOrEqual(42);
     await host.locator('.trade-player-card').click();
     await host.locator('#trade-offer-money').fill('25');
     await host.locator('#trade-send-btn').click();
     await expect(host.locator('#trade-pending-overlay')).toBeVisible();
+    await host.getByLabel('Minimize trade').click();
+    await expect(host.locator('.dice-roll-btn')).toBeEnabled();
+    await host.getByLabel('Restore trade').click();
     await guest.locator('.trade-btn-accept').click();
     await expect(host.locator('.trade-overlay')).toHaveCount(0);
     await expect.poll(() => guest.evaluate(() => window.gameState.players.map(p => p.money))).toEqual([1475, 1525]);

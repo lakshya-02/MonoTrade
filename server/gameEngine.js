@@ -44,10 +44,11 @@ class GameEngine {
 
     this.gameStarted = false;
     this.gameOver = false;
+    this.endedAt = null;
     this.winner = null;
     this.pendingAction = null;
     this.auction = null;
-    this.auctionDurationMs = (settings.auctionSeconds ?? 6) * 1000;
+    this.auctionDurationMs = ([5,6,10,15].includes(settings.auctionSeconds) ? settings.auctionSeconds : 5) * 1000;
     this.trades = new Map();
     this.tradeIdCounter = 0;
     this.actionLog = [];
@@ -82,7 +83,7 @@ class GameEngine {
   }
 
   rollDice() {
-    if (this.turnPhase !== 'waiting' && this.turnPhase !== 'rolling') {
+    if (this.gameOver || this.pendingAction || this.auction || (this.turnPhase !== 'waiting' && this.turnPhase !== 'rolling')) {
       return { error: 'Cannot roll dice during this phase' };
     }
 
@@ -116,7 +117,9 @@ class GameEngine {
           const positionEvents = this.resolvePosition(player.id);
           events.push(...positionEvents);
           
-          if (player.money < 0) {
+          // Landing can already create a rent debt. Preserve its creditor and owed
+          // amount: the negative balance accounts for both bail and the rent.
+          if (player.money < 0 && this.pendingAction?.type !== 'must-liquidate') {
             this.pendingAction = {
               type: 'must-liquidate',
               playerId: player.id,
@@ -432,6 +435,7 @@ class GameEngine {
     }
 
     const durationMs = this.auctionDurationMs;
+    const now = Date.now();
     this.auction = {
       position,
       property: space.name,
@@ -439,7 +443,8 @@ class GameEngine {
       currentBidder: null,
       mode: 'open',
       durationMs,
-      endsAt: Date.now() + durationMs,
+      endsAt: now + durationMs,
+      hardEndsAt: now + 15000,
       participants,
       currentTurnIndex: 0
     };
@@ -491,8 +496,9 @@ class GameEngine {
     if (this.auction.participants.every(p => p.passed || p.id === playerId)) {
       return this._resolveAuction();
     }
-    this.auction.endsAt = Date.now() + this.auction.durationMs;
-    this.addLog(`${player.name} bid $${bidAmount} on ${this.auction.property}. Auction timer reset to ${Math.round(this.auction.durationMs / 1000)}s.`, 'info');
+    this.auction.hardEndsAt ??= this.auction.endsAt;
+    this.auction.endsAt = Math.min(this.auction.hardEndsAt, Date.now() + this.auction.durationMs);
+    this.addLog(`${player.name} bid $${bidAmount} on ${this.auction.property}. Auction closes in ${Math.ceil((this.auction.endsAt - Date.now()) / 1000)}s.`, 'info');
 
     return {
       success: true,
@@ -567,6 +573,7 @@ class GameEngine {
       this.addLog(`No one bid on ${property}. Property remains unsold.`, 'info');
       this.auction = null;
       this.turnPhase = nextPhase;
+      this.checkDeferredInsolvency();
       return { success: true, result: 'no-buyer', property, position };
     }
 
@@ -586,6 +593,7 @@ class GameEngine {
 
     this.auction = null;
     this.turnPhase = nextPhase;
+    this.checkDeferredInsolvency();
 
     return {
       success: true,
@@ -600,6 +608,7 @@ class GameEngine {
 
   buildHouse(playerId, position) {
     const player = this.players.get(playerId);
+    if (!player || player.isBankrupt || this.gameOver) return { error: 'This player cannot manage properties.' };
     const space = this.board[position];
 
     if (!space || space.type !== 'property') {
@@ -649,6 +658,7 @@ class GameEngine {
       return { error: 'Not enough money' };
     }
 
+    if (this.auction?.currentBidder === playerId && player.money - cost < this.auction.currentBid) return { error: 'The highest auction bid must remain funded.' };
     player.money -= cost;
     player.houses[position] = currentHouses + 1;
 
@@ -666,6 +676,7 @@ class GameEngine {
 
   sellHouse(playerId, position) {
     const player = this.players.get(playerId);
+    if (!player || player.isBankrupt || this.gameOver) return { error: 'This player cannot manage properties.' };
     const space = this.board[position];
 
     if (!space || space.type !== 'property') {
@@ -712,6 +723,7 @@ class GameEngine {
 
   mortgageProperty(playerId, position) {
     const player = this.players.get(playerId);
+    if (!player || player.isBankrupt || this.gameOver) return { error: 'This player cannot manage properties.' };
     const space = this.board[position];
 
     if (!player.properties.includes(position)) {
@@ -751,6 +763,7 @@ class GameEngine {
 
   unmortgageProperty(playerId, position) {
     const player = this.players.get(playerId);
+    if (!player || player.isBankrupt || this.gameOver) return { error: 'This player cannot manage properties.' };
     const space = this.board[position];
 
     if (!player.properties.includes(position)) {
@@ -768,6 +781,7 @@ class GameEngine {
       return { error: 'Not enough money to unmortgage' };
     }
 
+    if (this.auction?.currentBidder === playerId && player.money - unmortgageCost < this.auction.currentBid) return { error: 'The highest auction bid must remain funded.' };
     player.money -= unmortgageCost;
     this.mortgagedProperties.delete(position);
 
@@ -793,6 +807,7 @@ class GameEngine {
     if (fromPlayer.isBankrupt || toPlayer.isBankrupt) {
       return { error: 'Cannot trade with bankrupt player' };
     }
+    if (!fromPlayer.isConnected || !toPlayer.isConnected) return { error: 'A trade participant is offline' };
 
     const offerProps = offer?.properties ?? [];
     const requestProps = request?.properties ?? [];
@@ -802,7 +817,7 @@ class GameEngine {
       return { error: 'Invalid trade' };
     }
     for (const properties of [offerProps, requestProps]) {
-      if (!Array.isArray(properties) || !properties.every(Number.isSafeInteger)
+      if (!Array.isArray(properties) || properties.length > 40 || !properties.every(p => Number.isSafeInteger(p) && p >= 0 && p < this.board.length)
         || new Set(properties).size !== properties.length) {
         return { error: 'Invalid trade properties' };
       }
@@ -880,8 +895,11 @@ class GameEngine {
       status: 'pending'
     };
 
+    for (const [id, old] of this.trades) {
+      if (this.trades.size < 100) break;
+      if (old.status !== 'pending') this.trades.delete(id);
+    }
     this.trades.set(tradeId, trade);
-    this.addLog(`${fromPlayer.name} proposed a trade to ${toPlayer.name}.`, 'info');
 
     return {
       success: true,
@@ -913,13 +931,16 @@ class GameEngine {
     if (accepted && trade.toId !== playerId) return { error: 'Only the recipient can accept a trade' };
     if (!accepted) {
       trade.status = 'rejected';
-      if (playerId === trade.fromId) {
-        this.addLog(`${fromPlayer.name} cancelled their proposed trade.`, 'system');
-      } else {
-        this.addLog(`${toPlayer.name} rejected the trade from ${fromPlayer.name}.`, 'system');
-      }
       return { success: true, result: 'rejected' };
     }
+
+    const invalid = error => {
+      trade.status = 'invalid';
+      return { error };
+    };
+    if (!fromPlayer || !toPlayer || fromPlayer.isBankrupt || toPlayer.isBankrupt
+        || !fromPlayer.isConnected || !toPlayer.isConnected) return invalid('A trade participant is no longer eligible');
+    if (trade.endsAt != null && Date.now() >= trade.endsAt) return invalid('Trade has expired');
 
     const offerProps = trade.offer?.properties || [];
     const requestProps = trade.request?.properties || [];
@@ -930,8 +951,7 @@ class GameEngine {
     for (const pos of offerProps) {
       const posInt = parseInt(pos, 10);
       if (!fromPlayer.properties.includes(posInt)) {
-        trade.status = 'invalid';
-        return { error: 'Trade is no longer valid - offered property not owned' };
+        return invalid('Trade is no longer valid - offered property not owned');
       }
 
       // Check buildings again
@@ -939,7 +959,7 @@ class GameEngine {
       if (space && space.group) {
         const group = this.colorGroups[space.group];
         if (group && group.some(p => (fromPlayer.houses[p] || 0) > 0)) {
-          return { error: 'Must sell all buildings in the color group before trading' };
+          return invalid('Must sell all buildings in the color group before trading');
         }
       }
     }
@@ -947,8 +967,7 @@ class GameEngine {
     for (const pos of requestProps) {
       const posInt = parseInt(pos, 10);
       if (!toPlayer.properties.includes(posInt)) {
-        trade.status = 'invalid';
-        return { error: 'Trade is no longer valid - requested property not owned' };
+        return invalid('Trade is no longer valid - requested property not owned');
       }
 
       // Check buildings again
@@ -956,25 +975,23 @@ class GameEngine {
       if (space && space.group) {
         const group = this.colorGroups[space.group];
         if (group && group.some(p => (toPlayer.houses[p] || 0) > 0)) {
-          return { error: 'Must sell all buildings in the color group before trading' };
+          return invalid('Must sell all buildings in the color group before trading');
         }
       }
     }
 
     if (offerMoney > 0 && offerMoney > fromPlayer.money) {
-      trade.status = 'invalid';
-      return { error: 'Trade is no longer valid - not enough money' };
+      return invalid('Trade is no longer valid - not enough money');
     }
 
     if (requestMoney > 0 && requestMoney > toPlayer.money) {
-      trade.status = 'invalid';
-      return { error: 'Trade is no longer valid - target player does not have enough money' };
+      return invalid('Trade is no longer valid - target player does not have enough money');
     }
 
     const leader = this.auction?.currentBidder;
     if ((leader === trade.fromId && fromPlayer.money - offerMoney + requestMoney < this.auction.currentBid)
       || (leader === trade.toId && toPlayer.money - requestMoney + offerMoney < this.auction.currentBid)) {
-      return { error: 'The highest bid must remain funded until the auction closes' };
+      return invalid('The highest bid must remain funded until the auction closes');
     }
 
     // Liens belong to the spaces and remain until the new owner pays them off.
@@ -1229,6 +1246,10 @@ class GameEngine {
 
   tryLeaveJail(playerId, method) {
     const player = this.players.get(playerId);
+    if (this.gameOver || !player || player.isBankrupt || player !== this.getCurrentPlayer()
+        || this.pendingAction || this.auction || !['waiting','rolling'].includes(this.turnPhase)) {
+      return { error: 'Jail release is only available before rolling on your own turn.' };
+    }
 
     if (!player.inJail) {
       return { error: 'Player is not in jail' };
@@ -1245,8 +1266,10 @@ class GameEngine {
           type: 'must-liquidate',
           playerId: player.id,
           amountNeeded: Math.abs(player.money),
-          creditorId: null
+          creditorId: null,
+          resumePhase: 'waiting'
         };
+        this.turnPhase = 'pending-action';
       }
       return { success: true, method: 'pay' };
     }
@@ -1296,6 +1319,7 @@ class GameEngine {
 
     if (activePlayers.length === 0 || (!this.settings.soloMode && activePlayers.length <= 1)) {
       this.gameOver = true;
+      this.endedAt ??= Date.now();
       this.winner = activePlayers[0] || null;
       const winnerPlayer = this.winner ? this.players.get(this.winner) : null;
       this.addLog(`Game Over! ${winnerPlayer ? winnerPlayer.name : 'No one'} wins!`, 'system');
@@ -1318,12 +1342,32 @@ class GameEngine {
     if (this.auction) this.auction.nextPhase = 'waiting';
     this.turnPhase = this.auction ? 'auction' : 'waiting';
     this.pendingAction = null;
+    this.checkDeferredInsolvency();
 
     return {
       extraTurn: false,
       currentPlayer: nextPlayer.name,
       currentPlayerId: nextPlayer.id
     };
+  }
+
+  // Birthday/card payments to another player are settled immediately. If that
+  // charge made a noncurrent player's balance negative, they must raise cash
+  // before their next roll; the recipient has already been paid.
+  checkDeferredInsolvency() {
+    if (this.turnPhase !== 'waiting' || this.pendingAction || this.gameOver) return;
+    const player = this.getCurrentPlayer();
+    if (!player || player.isBankrupt || player.money >= 0) return;
+    this.pendingAction = {
+      type: 'must-liquidate',
+      playerId: player.id,
+      amountNeeded: -player.money,
+      creditorId: null,
+      amountOwed: 0,
+      resumePhase: 'waiting',
+    };
+    this.turnPhase = 'pending-action';
+    this.addLog(`${player.name} must raise $${-player.money} before rolling.`, 'info');
   }
 
   checkBankruptcy(playerId) {
@@ -1352,7 +1396,11 @@ class GameEngine {
 
   checkResolveLiquidation(playerId) {
     const player = this.players.get(playerId);
-    if (player && player.money >= 0 && this.pendingAction && this.pendingAction.type === 'must-liquidate' && this.pendingAction.playerId === playerId) {
+    if (player && this.pendingAction?.type === 'must-liquidate' && this.pendingAction.playerId === playerId) {
+      if (player.money < 0) {
+        this.pendingAction.amountNeeded = Math.abs(player.money);
+        return;
+      }
       if (this.pendingAction.creditorId && this.pendingAction.amountOwed) {
         const creditor = this.players.get(this.pendingAction.creditorId);
         if (creditor) {
@@ -1360,8 +1408,9 @@ class GameEngine {
           this.addLog(`${player.name} paid $${this.pendingAction.amountOwed} rent to ${creditor.name}.`, 'rent');
         }
       }
+      const resumePhase = this.pendingAction.resumePhase;
       this.pendingAction = null;
-      this.turnPhase = this.doublesCount > 0 ? 'rolling' : 'end-turn';
+      this.turnPhase = resumePhase === 'waiting' ? 'waiting' : this.doublesCount > 0 ? 'rolling' : 'end-turn';
       this.addLog(`${player.name} resolved debt and can now continue.`);
     }
   }
@@ -1446,6 +1495,7 @@ class GameEngine {
 
     if (activePlayers.length === 0 || (!this.settings.soloMode && activePlayers.length <= 1)) {
       this.gameOver = true;
+      this.endedAt ??= Date.now();
       this.winner = activePlayers[0] || null;
       const winnerPlayer = this.winner ? this.players.get(this.winner) : null;
       this.addLog(`Game Over! ${winnerPlayer ? winnerPlayer.name : 'No one'} wins!`, 'system');
@@ -1484,7 +1534,7 @@ class GameEngine {
     let matchDuration = 0;
     
     if (this.gameOver) {
-      matchDuration = this.startTime ? Date.now() - this.startTime : 0;
+      matchDuration = this.startTime ? (this.endedAt || Date.now()) - this.startTime : 0;
       rankings = [
         ...activePlayers,
         ...([...this.eliminatedOrder].reverse())

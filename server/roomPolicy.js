@@ -6,6 +6,7 @@ const PLAYER_AVATARS = tokens.map(token => token.id);
 function ensurePolicyState(room) {
   if (!room.kickedPlayerIds) room.kickedPlayerIds = new Set();
   if (!room.reconnectTokens) room.reconnectTokens = new Map();
+  if (!room.reconnectHandoffs) room.reconnectHandoffs = new Map();
 }
 
 function createReconnectToken() {
@@ -16,16 +17,46 @@ function assignReconnectToken(room, playerId) {
   ensurePolicyState(room);
   const token = createReconnectToken();
   room.reconnectTokens.set(playerId, token);
+  room.reconnectHandoffs.delete(playerId);
   return token;
 }
 
-function canReconnect(room, playerId, token) {
+function canReconnect(room, playerId, token, now = Date.now()) {
   ensurePolicyState(room);
   if (room.kickedPlayerIds.has(playerId)) return false;
   if (!room.players.some(player => player.id === playerId)) return false;
 
   const expectedToken = room.reconnectTokens.get(playerId);
-  return Boolean(expectedToken && token && expectedToken === token);
+  if (typeof expectedToken !== 'string' || typeof token !== 'string') return false;
+  const matches = expected => {
+    if (typeof expected !== 'string') return false;
+    const a = Buffer.from(expected), b = Buffer.from(token);
+    return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
+  };
+  const handoff = room.reconnectHandoffs.get(playerId);
+  return matches(expectedToken) || Boolean(handoff?.expiresAt > now && matches(handoff.previous));
+}
+
+// A lost join response must not strand the legitimate reconnecting tab.
+// Retry the prior token only inside a short unconfirmed handoff and never
+// replace the replacement token. Runtime verifies any active socket first.
+function rotateReconnectToken(room, playerId, presentedToken, now = Date.now()) {
+  ensurePolicyState(room);
+  const current = room.reconnectTokens.get(playerId);
+  const handoff = room.reconnectHandoffs.get(playerId);
+  if (handoff?.previous === presentedToken && handoff.expiresAt > now) return current;
+  if (current !== presentedToken) return null;
+  const token = createReconnectToken();
+  room.reconnectTokens.set(playerId, token);
+  room.reconnectHandoffs.set(playerId, { previous: current, expiresAt: now + 120000 });
+  return token;
+}
+
+function confirmReconnectToken(room, playerId, token) {
+  ensurePolicyState(room);
+  if (room.reconnectTokens.get(playerId) !== token) return false;
+  room.reconnectHandoffs.delete(playerId);
+  return true;
 }
 
 function removePlayerFromRoom(room, playerId) {
@@ -37,6 +68,7 @@ function removePlayerFromRoom(room, playerId) {
 
   const [removedPlayer] = room.players.splice(index, 1);
   room.reconnectTokens.delete(playerId);
+  room.reconnectHandoffs.delete(playerId);
 
   let newHostId = null;
   if (removedPlayer.isHost && room.players.length > 0) {
@@ -130,7 +162,7 @@ function roomSettings(input = {}, isPublic = false, occupied = 1) {
     maxPlayers: Math.max(occupied, maxPlayers),
     startingMoney: [1000, 1500, 2000, 2500, 5000].includes(rules.startingMoney) ? rules.startingMoney : 1500,
     turnTimer: [30, 60, 90, 120, 99999].includes(rules.turnTimer) ? rules.turnTimer : 90,
-    auctionSeconds: [6, 10, 15].includes(rules.auctionSeconds) ? rules.auctionSeconds : 6,
+    auctionSeconds: [5, 6, 10, 15].includes(rules.auctionSeconds) ? rules.auctionSeconds : 5,
     soloMode: rules.soloMode === true,
   };
 }
@@ -139,6 +171,8 @@ module.exports = {
   roomSettings,
   createPlayerIdentity,
   assignReconnectToken,
+  rotateReconnectToken,
+  confirmReconnectToken,
   canReconnect,
   getAvailablePlayerAvatar,
   getPublicRoomSummaries,

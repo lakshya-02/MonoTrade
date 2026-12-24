@@ -13,12 +13,14 @@ test('lobby video stays silent and the sound button mutes effects across reload'
   await page.goto(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173');
   const webAudio = await page.evaluate(() => !!window.AudioContext);
   const sound = page.locator('#btn-sound');
-  await page.locator('.theme-switch').click();
+  await page.locator('#btn-how').click();
+  await page.keyboard.press('Escape');
   if (webAudio) expect(await page.evaluate(() => window.tones)).toBeGreaterThan(0);
   await sound.click();
   await page.reload();
   await expect(sound).toHaveAttribute('aria-pressed', 'false');
-  await page.locator('.theme-switch').click();
+  await page.locator('#btn-how').click();
+  await page.keyboard.press('Escape');
   expect(await page.evaluate(() => window.tones)).toBe(0);
   await sound.click();
   if (webAudio) expect(await page.evaluate(() => window.tones)).toBeGreaterThan(0);
@@ -40,7 +42,8 @@ test('music follows master mute, visibility and the saved room setting', async (
   await page.goto(url);
   test.skip(await page.evaluate(() => !window.AudioContext), 'This browser build lacks Web Audio');
   expect(await page.evaluate(() => window.tracks.length)).toBe(0);
-  await page.locator('.theme-switch').click();
+  await page.locator('#btn-how').click();
+  await page.keyboard.press('Escape');
   await page.waitForFunction(() => window.tracks[0]?.currentTime > 0);
   const paused = () => page.evaluate(() => window.tracks[0]?.paused);
   await page.locator('#btn-sound').click();

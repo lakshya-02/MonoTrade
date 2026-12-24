@@ -8,8 +8,11 @@
  *   4. waiting   – room info, player list, Start Game (host)
  */
 
-import { clearReconnectToken, getReconnectToken, saveReconnectToken, state, navigate, createThemeSwitch } from '../main.js';
+import { clearReconnectToken, getReconnectToken, saveReconnectToken, state, navigate } from '../main.js';
 import { PLAYER_COLORS, PLAYER_AVATARS as AVATARS, getTokenSvg, getTokenType } from '../utils/playerIdentity.js';
+import { createBoard, destroyBoard } from '../components/board.js';
+import { createDiceRow } from '../components/dice.js';
+import { createChat, addChatMessage, toggleChat, updateChatRecipients } from '../components/chat.js';
 import { SoundManager } from '../audio/soundManager.js';
 
 export function getAvatarSVG(avatar, color) {
@@ -70,6 +73,7 @@ function renderTokenButtons({ compact = false } = {}) {
               ${unavailable ? 'disabled' : ''}
               ${compact ? 'data-compact' : ''}>
         ${getAvatarSVG(avatar, PLAYER_COLORS[index])}
+        <span class="token-choice-label">${tokenName}</span>
       </button>
     `;
   }).join('');
@@ -170,6 +174,7 @@ export function renderLobby(roomCodeParam) {
 let sceneCleanup;
 const wideRoom = matchMedia('(min-width: 610px)');
 export function destroyLobby() {
+  removeTable();
   sceneCleanup?.();
   sceneCleanup = null;
   removeSocketListeners();
@@ -191,13 +196,16 @@ function buildLobbyHTML() {
       <h1 class="lobby-title"><img src="/monotrade.svg" alt="" width="64" height="64">Mono<span>Trade</span></h1>
       <section id="lobby-card" class="lobby-card"></section>
     </div>
-    <dialog id="how" aria-labelledby="how-title">
-      <h2 id="how-title">How to play</h2>
-      <ol>
-        <li><strong>Roll the dice.</strong> Move around the board. Doubles give you another roll.</li>
-        <li><strong>Buy or pass.</strong> Buy an open property or let it go to auction. Collect rent when others land on yours.</li>
-        <li><strong>Trade and build.</strong> Complete a color group to build houses and hotels for higher rent.</li>
-        <li><strong>Stay solvent.</strong> Raise cash by selling buildings or mortgaging properties. The last player standing wins.</li>
+    <dialog id="how" class="rules-guide" aria-labelledby="how-title">
+      <header class="rules-guide-header"><span>THE TABLE / PLAYER GUIDE</span><h2 id="how-title">Rules &amp; instructions</h2><p>Roll, invest, negotiate and outlast the competition.</p></header>
+      <div class="rules-guide-facts"><span><strong>$1,500</strong> default cash</span><span><strong>2–5</strong> players</span><span><strong>5 sec</strong> default bid</span></div>
+      <ol class="rules-steps">
+        <li class="rules-step"><span aria-hidden="true">01</span><div><strong>Roll &amp; move</strong><p>Roll the dice, follow the board and collect $200 when passing GO. Doubles give you another roll unless you go to jail.</p></div></li>
+        <li class="rules-step"><span aria-hidden="true">02</span><div><strong>Buy or auction</strong><p>Buy available properties or pass to auction. A valid bid resets the timer within the hard auction limit.</p></div></li>
+        <li class="rules-step"><span aria-hidden="true">03</span><div><strong>Collect rent</strong><p>Earn rent when other players land on your properties. Select any board tile to inspect its deed and rent ladder.</p></div></li>
+        <li class="rules-step"><span aria-hidden="true">04</span><div><strong>Trade &amp; build</strong><p>Use the trade panel to offer cash and properties. Complete a color group, then build evenly for higher rent.</p></div></li>
+        <li class="rules-step"><span aria-hidden="true">05</span><div><strong>Jail &amp; cards</strong><p>Chance and Chest can change your turn. Leave jail by rolling doubles, paying the fee, or using a Get Out of Jail Free card.</p></div></li>
+        <li class="rules-step"><span aria-hidden="true">06</span><div><strong>Stay solvent</strong><p>Sell buildings or mortgage eligible properties to raise cash. Mortgaged properties do not earn rent. The last player standing wins.</p></div></li>
       </ol>
       <form method="dialog"><button class="primary">Got it</button></form>
     </dialog>
@@ -207,7 +215,10 @@ function buildLobbyHTML() {
 function setupPage() {
   sceneCleanup?.();
   document.getElementById('app').innerHTML = buildLobbyHTML();
-  document.getElementById('btn-how').onclick = () => document.getElementById('how').showModal();
+  const howButton = document.getElementById('btn-how');
+  const howDialog = document.getElementById('how');
+  howButton.onclick = () => howDialog.showModal();
+  howDialog.addEventListener('close', () => howButton.focus({ preventScroll: true }));
   const video = document.querySelector('.lobby-scene');
   const motion = matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 960px)');
   const syncScene = () => {
@@ -216,14 +227,14 @@ function setupPage() {
   };
   video.onplaying = () => video.classList.add('ready');
   motion.onchange = syncScene;
+  desktopTable.onchange = () => { if (lobbyState === 'waiting') refreshCard(); };
   wideRoom.onchange = () => {
     const settings = document.getElementById('room-settings');
     if (settings && !settings.contains(document.activeElement)) settings.open = wideRoom.matches;
   };
-  sceneCleanup = () => { motion.onchange = wideRoom.onchange = null; video.pause(); };
+  sceneCleanup = () => { motion.onchange = wideRoom.onchange = desktopTable.onchange = null; video.pause(); };
   syncScene();
   const sound = document.getElementById('btn-sound');
-  sound.before(createThemeSwitch());
   const updateSound = () => {
     const muted = SoundManager.isMuted();
     sound.setAttribute('aria-pressed', String(!muted));
@@ -250,14 +261,17 @@ function buildStateContent() {
     <h2>${browse ? 'Public rooms' : 'Join with code'}</h2></div>`}
     <label for="username-input">Your name</label>
     <input id="username-input" maxlength="15" placeholder="Enter a nickname" name="nickname" autocomplete="off" value="${escapeHTML(state.currentPlayer.name)}">
-    ${browse ? '' : `<fieldset><legend>Choose your color</legend>
+    ${browse ? '' : `<fieldset><legend>Choose your game piece</legend>
       <div class="token-options">${renderTokenButtons()}</div></fieldset>`}
     ${status}
-    ${home ? `<button id="btn-quick-play" class="primary"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M5 4q0-3 3-1l13 8q2 1 0 2L8 21q-3 2-3-1z"/></svg>Quick Play</button>
-      <div class="room-actions"><button class="room-browser" id="btn-public-rooms"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Public Rooms</button><button id="btn-practice">Practice vs Pip</button></div>
+    ${home ? `<div class="lobby-mode-grid" aria-label="Choose how to play">
+      <button id="btn-quick-play" class="primary lobby-mode-card mode-quick" aria-label="Quick Play"><span class="mode-card-icon" aria-hidden="true">&rsaquo;</span><span><strong>Quick Play</strong><small>Auto-start with other players</small></span><span class="mode-arrow" aria-hidden="true">&rarr;</span></button>
+      <button class="room-browser lobby-mode-card mode-public" id="btn-public-rooms" aria-label="Public Rooms"><span class="mode-card-icon" aria-hidden="true">◎</span><span><strong>Public Rooms</strong><small>Find a table</small></span></button>
+      <button class="lobby-mode-card mode-practice" id="btn-practice" aria-label="Practice vs Pip"><span class="mode-card-icon" aria-hidden="true">✦</span><span><strong>Practice vs Pip</strong><small>Learn at your pace</small></span></button>
       <div class="lobby-divider">Play with friends</div>
-      <div class="room-actions"><button id="btn-create-private">Create Private Game</button>
-        <button id="btn-play-primary">Join with Code</button></div>` :
+      <button class="lobby-mode-card mode-private" id="btn-create-private" aria-label="Create Private Game"><span class="mode-card-icon" aria-hidden="true">+</span><span><strong>Create Private Game</strong><small>Host your own room</small></span></button>
+      <button class="lobby-mode-card mode-join" id="btn-play-primary" aria-label="Join with Code"><span class="mode-card-icon" aria-hidden="true">#</span><span><strong>Join with Code</strong><small>Use an invite code</small></span></button>
+    </div>` :
       browse ? `<small>Standard rules · $1,500 · 90 sec per turn</small>
         <div id="public-list" aria-live="polite">Finding rooms…</div>
         <button id="btn-create-public" class="primary">Create Public Room</button>` :
@@ -270,13 +284,13 @@ function buildStateContent() {
 function buildWaitingState() {
   const host = state.currentPlayer.isHost && !isPublic;
   const alone = state.currentPlayer.isHost && state.players.length === 1;
-  const expanded = document.getElementById('room-settings')?.open ?? wideRoom.matches;
+  const expanded = document.getElementById('room-settings')?.open ?? (wideRoom.matches && !isPublic);
   const settings = state.lobbySettings;
   const options = (values, current, format) => values.map(n =>
     `<option value="${n}" ${n === current ? 'selected' : ''}>${format(n)}</option>`).join('');
   const timerLabel = n => n >= 3600 ? 'Unlimited' : n + ' sec';
   return `<div class="lobby-row room-invite">
-      <div><h2>${isPublic ? 'Public' : 'Private'} room</h2>
+      <div><button type="button" id="btn-leave-lobby" class="lobby-back-btn" aria-label="Back to lobby">← Back to lobby</button><h2>${isPublic ? 'Public' : 'Private'} room</h2>
         <strong class="lobby-room-code">${escapeHTML(state.roomCode)}</strong></div>
       <button id="btn-copy-code">${copyFeedback === 'code' ? 'Copied!' : 'Copy code'}</button>
       <button id="btn-copy-link">${copyFeedback === 'link' ? 'Copied!' : 'Invite link'}</button>
@@ -291,7 +305,7 @@ function buildWaitingState() {
         <small>${!p.connected ? 'Offline' : p.isHost && !isPublic ? 'Host' : 'Ready'}</small>
         ${host && !p.isHost ? `<button class="btn-kick" aria-label="Remove ${escapeHTML(p.name)}" data-player-id="${escapeHTML(p.id)}" data-player-name="${escapeHTML(p.name)}">×</button>` : ''}
       </div>`).join('')}</div>
-    <fieldset><legend>Choose your color</legend><div class="token-options">${renderTokenButtons({compact:true})}</div></fieldset>
+    <fieldset><legend>Choose your game piece</legend><div class="token-options">${renderTokenButtons({compact:true})}</div></fieldset>
     </div>
     <div class="room-controls">
     ${host || alone ? `<details id="room-settings" ${expanded ? 'open' : ''}><summary>Room settings</summary>
@@ -306,8 +320,8 @@ function buildWaitingState() {
     ${host ? `
       <label>Starting cash<select id="setting-starting-money">${options([1000,1500,2000,2500,5000], settings.startingMoney, n => '$' + n)}</select></label>
       <label>Turn timer<select id="setting-turn-timer">${options([30,60,90,120,99999], settings.turnTimer, timerLabel)}</select></label>
-      <label>Auction timer<select id="setting-auction" aria-describedby="bid-note">${options([6,10,15], settings.auctionSeconds, timerLabel)}</select></label>
-      <small id="bid-note">Every bid restarts the countdown.</small>` : ''}
+      <label>Auction timer<select id="setting-auction" aria-describedby="bid-note">${options([5,6,10,15], settings.auctionSeconds, timerLabel)}</select></label>
+      <small id="bid-note">Valid bids reset the countdown, within the 15-second auction limit.</small>` : ''}
     </div></details>` : ''}
     ${host && alone ? `<label class="solo" for="setting-solo-mode"><input type="checkbox" id="setting-solo-mode" ${settings.soloMode ? 'checked' : ''}> Solo practice</label>` : ''}
     ${host ? '' : `<div class="rules-summary">Starting cash $${Number(settings.startingMoney)} · ${timerLabel(Number(settings.turnTimer))} per turn · ${settings.auctionSeconds}s per bid</div>`}
@@ -316,7 +330,7 @@ function buildWaitingState() {
     ${host ? `<button class="primary" id="btn-start-game"></button>
     ${alone ? '<button id="btn-practice-bot">Practice vs Pip</button>' : ''}` :
     `<strong role="status" id="${isPublic ? 'public-countdown' : 'host-status'}">Waiting for host…</strong>`}
-    <button id="btn-leave-lobby">Leave room</button></div>`;
+    </div>`;
 }
 
 function handleCountdown({ startsAt, serverTime }) {
@@ -486,7 +500,7 @@ function bindWaitingEvents() {
     const onSettingChange = () => {
       state.lobbySettings.privateRoom = privacy?.value !== 'public';
       state.lobbySettings.maxPlayers = Number(capacity.value);
-      state.lobbySettings.auctionSeconds = Number(auction?.value || 6);
+      state.lobbySettings.auctionSeconds = Number(auction?.value || 5);
       state.lobbySettings.startingMoney = Number(startingMoneySelect?.value || 1500);
       state.lobbySettings.turnTimer = Number(turnTimerSelect?.value || 90);
       state.lobbySettings.soloMode = soloModeCheckbox?.checked || false;
@@ -618,8 +632,8 @@ function handleSocketDisconnect() {
 function handlePlayerJoined(data) {
   const practice = pendingAction === 'practice' && data.roomCode && data.visibility === 'private';
   if (data.roomCode) {
-    isPublic = data.visibility === 'public';
-    handleCountdown(data);
+    if ('visibility' in data) isPublic = data.visibility === 'public';
+    if ('startsAt' in data) handleCountdown(data);
     if (data.settings) state.lobbySettings = { startingMoney: 1500, turnTimer: 90, soloMode: false, ...data.settings };
   }
   pendingAction = null;
@@ -709,6 +723,7 @@ function handleRoomError(data) {
 }
 
 function handleGameStarted(data) {
+  if (state.roomCode && data?.roomCode !== state.roomCode) return;
   if (data?.roomCode && data?.reconnectToken) {
     saveReconnectToken(data.roomCode, data.reconnectToken);
   }
@@ -819,12 +834,62 @@ async function emitJoinRoom(code, options = {}) {
 /* ================================================================
    HELPERS
    ================================================================ */
+const desktopTable = matchMedia('(min-width: 1101px) and (min-height: 590px)');
+
+function roomMessage(data) {
+  if (data.roomCode && data.roomCode !== state.roomCode) return;
+  addChatMessage(data.username, data.color, data.message, data.isPrivate, data.fromPlayerId, data.toPlayerId, data);
+}
+
+function removeTable() {
+  const table = document.querySelector('.room-table');
+  if (!table) return;
+  state.socket?.off('chat-message', roomMessage);
+  table.remove();
+  destroyBoard();
+  document.body.classList.remove('game-active');
+}
+
+function renderTable(card) {
+  if (lobbyState !== 'waiting' || !desktopTable.matches) return removeTable();
+  let table = document.querySelector('.room-table');
+  if (!table) {
+    table = document.createElement('div');
+    table.className = 'room-table';
+    table.innerHTML = `<aside class="room-left"><div class="room-share"></div>
+      <section class="left-chat-panel"><h2>Chat</h2></section></aside>
+      <div class="game-board-area"></div>`;
+    card.before(table);
+    document.body.classList.add('game-active');
+    createChat(table.querySelector('.left-chat-panel'));
+    toggleChat(true);
+    state.socket.on('chat-message', roomMessage);
+  }
+  updateChatRecipients(state.players, state.currentPlayer.id);
+  table.querySelector('.room-share').replaceChildren(card.querySelector('.room-invite'));
+  const area = table.querySelector('.game-board-area');
+  area.replaceChildren();
+  destroyBoard();
+  const { boardEl, centerEl } = createBoard(area, { players: state.players });
+  boardEl.querySelectorAll('.board-tile').forEach(tile => { tile.disabled = true; });
+  centerEl.querySelector('.board-center-status').remove();
+  const slot = centerEl.querySelector('.board-center-dice');
+  slot.append(createDiceRow().row, card.querySelector('.waiting-actions > :first-child'));
+  const feed = centerEl.querySelector('.board-center-event');
+  for (const player of state.players.slice(-3).reverse()) {
+    const line = document.createElement('div');
+    line.textContent = player.name + (player.connected ? ' joined the room' : ' is offline');
+    feed.append(line);
+  }
+}
+
 function refreshCard() {
   const card = document.getElementById('lobby-card');
   if (!card) return;
   clearInterval(lobbyTimer);
   const active = card.contains(document.activeElement) ? document.activeElement : null;
   card.innerHTML = buildStateContent();
+  renderTable(card);
   card.querySelectorAll('.lobby-emoji-btn').forEach(btn => {
     btn.onclick = () => {
       const avatar = btn.dataset.emoji;

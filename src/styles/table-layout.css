@@ -1,7 +1,7 @@
 /* Desktop keeps both sets of controls visible around the play area. */
 @media (min-width: 1101px) {
   body.game-active .game-page .game-layout {
-    grid-template-columns: clamp(254px, 18vw, 320px) minmax(0, 1fr) clamp(270px, 19vw, 340px) !important;
+    grid-template-columns: minmax(254px, 1fr) min(100dvh - 24px, 100vw - 600px) minmax(270px, 1fr) !important;
     grid-template-areas: "left center right" !important;
     width: min(100%, 2000px);
     gap: clamp(10px, 1vw, 20px);
@@ -47,3 +47,328 @@
 @media (max-width: 1100px) {
   body.game-active .game-layout .game-left-sidebar { display: none !important; }
 }
+body.game-active .game-page {background:#dce9f0}
+body.dark-theme.game-active .game-page {background:#14111f}
+body.dark-theme.game-active .game-layout {
+  :is(.right-sidebar-controls,.sidebar-players,.sidebar-portfolio,.sidebar-tabbed-panel,.share-game-panel,.player-card) {background:#28213e;border-color:#ffffff0d}
+  :is(.chat-input-field,.chat-recipient-select,.share-game-url,.chat-recipient-row,.chat-input-row,.sidebar-tab-btn,.game-command-btn,.tool-btn) {background:#19152b}
+  .sidebar-tab-btn.active {background:#392e57; border-color:#9884f6}
+}
+body.game-active .sidebar-portfolio {
+  .portfolio-header {font:700 17px/1.4 Inter,sans-serif}
+  .portfolio-item-name {font:700 15px/1.4 Inter,sans-serif}
+  .portfolio-item-details,.portfolio-btn,.portfolio-empty-state {font:550 13px/1.5 Inter,sans-serif}
+}
+
+@media (min-width:1101px) and (min-height:590px) {
+  #lobby-page:has(.room-table) {
+    --panel:#ffffff;
+    --ink:#17243b;
+    background:#dce9f0;
+    color:var(--ink);
+    padding:0;
+    &::before,.lobby-scene,.chat-header-bar {display:none}
+    .room-invite button, .chat-recipient-select, .chat-input-field {
+      color:#f6f2ff;
+      background:#19152b;
+      border:1px solid #53496e;
+      box-shadow:none;
+      margin:0;
+    }
+    .room-invite button:hover {background:#493683}
+    .chat-recipient-row {align-items:center}
+    .chat-input-row .chat-send-btn {background:#724ce2;box-shadow:none;padding:0}
+    .chat-input-field::placeholder {color:#c3bcd6}
+    .room-invite h2 {font:650 18px Inter,sans-serif;text-align:left;margin-bottom:8px}
+    .room-invite {border:0;padding:0}
+    .room-fields :is(select, label), .room-roster strong {font:600 15px/1.4 Inter,sans-serif}
+    .room-fields select {min-height:40px}
+    .room-fields small {font-size:13px}
+    .game-board-area .board-tile svg {width:100%;height:100%}
+    .lobby-stage {
+      display:grid;
+      grid-template-columns:minmax(254px,1fr) min(100dvh - 24px,100vw - 600px) minmax(270px,1fr);
+      grid-template-rows: minmax(0,1fr);
+      align-items:stretch;
+      gap:clamp(10px,1vw,20px);
+      width:100%;
+      max-width:2000px;
+      height:100dvh;
+      padding:12px;
+    }
+    .room-table {display:contents}
+    .room-left {display:flex;flex-direction:column;gap:16px;padding-top:62px;min-height:0}
+    .lobby-title {position:absolute;top:24px;left:18px;font-size:24px;margin:0;color:var(--ink);text-shadow:none}
+    @media(max-width:1330px){.lobby-title {font-size:18px}.lobby-tools {gap:3px;left:calc((100vw - min(100dvh - 24px,100vw - 600px))/2 - 148px)}}
+    .lobby-title img {width:36px;height:36px}
+    .lobby-tools {top:21px;right:auto;left:calc((100vw - min(100dvh - 24px,100vw - 600px))/2 - 170px)}
+    #btn-how {font-size:0;gap:0}
+    #btn-how b {font-size:16px}
+    .game-board-area {display:grid;place-items:center;width:100%;height:100%;min-height:0;padding:0}
+    .board-tile {opacity:1;cursor:default!important;min-height:0;min-width:0}
+    .board-center-dice {display:grid;justify-items:center;gap:16px}
+    .board-center-event {margin-top:18px;color:var(--ink)}
+    .board-center-event > div {justify-content:center}
+    #btn-start-game {background:#724ce2;color:white;min-width:154px;padding:0 18px}
+    .lobby-card,.room-share,.left-chat-panel {
+      background:var(--panel);border:none;box-shadow:none;border-radius:14px;
+      width:100%;max-width:none;padding:16px;min-width:0;
+    }
+    .lobby-card {align-self:start;max-height:100%;overflow:auto}
+    .waiting-grid,.room-fields {grid-template-columns:minmax(0,1fr)}
+    .room-fields {gap:12px}
+    .left-chat-panel {flex:1;max-height:none;min-height:0;display:flex;flex-direction:column;background:#28213e;color:white}
+    .chat-embedded {flex:1;min-height:0}
+    .left-chat-panel h2 {text-align:center;font:650 18px Inter,sans-serif}
+    .room-invite {flex-wrap:wrap;margin:0}
+    .room-invite > div {flex:1 0 100%}
+    .room-invite button,.waiting-actions button {flex:1;padding-inline:6px}
+    .waiting-actions {flex-wrap:wrap}
+  }
+  body.dark-theme #lobby-page:has(.room-table) {--panel:#28213e;--ink:#fffaff;background:#14111f}
+}
+
+body.light-theme.game-active .game-brand-lockup .brand-wordmark span {color:#142d3d}
+body.light-theme.game-active .game-brand-lockup .brand-wordmark strong {color:#7040b0}
+body.light-theme.game-active .game-page .game-board-area .board-center {background:#eff4fa}
+body.dark-theme.game-active .game-layout .chat-embedded :is(input,select,.chat-recipient-row,.chat-input-row) {background:#19152b}
+/* Shared dark tabletop palette, including mobile drawer rather than the older
+   unrelated green surface. Keep the reviewed three-column scene unchanged. */
+body.dark-theme.game-active .game-layout {
+  :is(.right-sidebar-controls,.sidebar-players,.sidebar-portfolio,.sidebar-tabbed-panel,.share-game-panel,.player-card) {
+    background:#26213a;
+    border-color:#423951;
+    color:#fffaff;
+  }
+  :is(.chat-input-field,.chat-recipient-select,.share-game-url,.chat-recipient-row,.chat-input-row,.sidebar-tab-btn,.game-command-btn,.tool-btn) {
+    background:#1a1729;
+    border-color:#51465e;
+    color:#f4eefb;
+  }
+  :is(.tool-btn,.game-command-btn,.sidebar-tab-btn,.share-game-copy):focus-visible {outline:2px solid #f8d582;outline-offset:2px}
+  .sidebar-tab-btn.active {background:#382d56;border-color:#9c83de;color:#b7f9df}
+  .chat-input-field::placeholder {color:#b9b0cb}
+  .chat-msg-system .chat-msg-text {color:#d4cbe6}
+  .share-game-copy,.chat-send-btn {background:#12694f;color:#fff}
+  .pc-name,.portfolio-header {color:#fffaff}
+}
+body.dark-theme.game-active .game-board-area {cursor:default}
+body.dark-theme.game-active .game-page > .sidebar-tab-header,
+body.dark-theme.game-active .game-layout .game-sidebar {
+  --mobile-panel:#26213a;
+}
+@media (max-width:1100px) {
+  body.dark-theme.game-active .game-layout .game-sidebar {background:var(--mobile-panel)!important;box-shadow:0 0 0 100vmax #0e0b1b99}
+  body.dark-theme.game-active .game-page > .sidebar-tab-header {background:#26213a;border-color:#51465e}
+  body.dark-theme.game-active .game-page > .sidebar-tab-header .sidebar-tab-btn {color:#f4eefb}
+  body.dark-theme.game-active .game-page > .sidebar-tab-header .sidebar-tab-btn.active {background:#514071;color:#fff}
+}
+@media (max-width:720px) and (max-aspect-ratio:3/5) {
+  body.game-active .game-layout .game-center-area {
+    grid-template-rows:auto minmax(0,1fr) minmax(80px, min(28dvh, 100dvh - 100vw - 124px));
+    gap:8px;
+  }
+  body.dark-theme.game-active .game-center-area .sidebar-players {background:#26213a;border-color:#423951}
+}
+@media(prefers-reduced-motion:reduce) {
+  body.game-active .board-tile, body.game-active .player-token, body.game-active .dice-roll-btn {transition:none!important;animation:none!important}
+}
+body.dark-theme.game-active .portfolio-group-label {
+  font:650 12px/1.4 Inter,sans-serif;
+  color:#c8bedc;
+  letter-spacing:.05em;
+  margin:10px 4px 3px;
+  text-transform:uppercase;
+}
+/* Keep the actual player panel visible during compact landscape and zoomed
+   desktop reflow. It moves back into the drawer when the Players tab opens. */
+@media (max-width:1100px) and (min-width:600px) and (min-aspect-ratio:3/5) {
+  body.game-active .game-layout .game-center-area:has(> .sidebar-players) {
+    grid-template-columns:minmax(0,1fr) clamp(150px,23vw,244px);
+    grid-template-rows:minmax(0,1fr);
+    align-items:center;
+    gap:10px;
+  }
+  body.game-active .game-center-area > .sidebar-players {
+    align-self:center;
+    min-width:0;
+    max-height:100%;
+    overflow:auto;
+    background:#26213a;
+    border:1px solid #423951;
+    border-radius:14px;
+    padding:6px;
+  }
+  body.game-active .game-center-area > .sidebar-players .player-card {min-width:0;}
+}
+@media(max-width:599px) and (min-aspect-ratio:3/5) {
+  body.game-active .game-layout .game-center-area:has(> .sidebar-players) {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) minmax(74px,min(21dvh,110px));
+    gap:4px;
+  }
+  body.game-active .game-center-area > .sidebar-players {
+    background:#26213a;border-color:#423951;
+    max-height:100%;overflow:auto;padding:4px;
+  }
+}
+@media (max-width:1100px) and (min-width:600px) and (min-aspect-ratio:3/5) {
+  body.game-active .game-layout .game-center-area > .game-board-area {
+    align-self:stretch;
+    justify-self:stretch;
+  }
+}
+body.dark-theme .game-back-btn {
+  position:absolute;z-index:10;left:18px;top:76px;
+  min-height:40px;border:1px solid #51465e;border-radius:12px;
+  padding:5px 10px;background:#1a1729;color:#fffaff;
+}
+body.dark-theme .game-back-btn:focus-visible {outline:2px solid #f8d582;outline-offset:2px}
+@media(min-width:1101px) {
+  body.dark-theme .game-back-btn {position:static;align-self:start;margin-bottom:4px}
+}
+@media(max-width:1100px) {
+  body.dark-theme .game-back-btn {top:8px;left:8px}
+}
+@media(max-width:720px) and (max-aspect-ratio:3/5) {
+  body.dark-theme .game-back-btn {top:56px;left:12px;min-height:32px;font-size:12px;}
+}
+body.game-sidebar-open .game-back-btn {display:none}
+body.dark-theme .game-layout .chat-reactions {display:flex;flex-wrap:wrap;gap:4px;padding:4px 8px;}
+body.dark-theme .game-layout .chat-reactions button {min-height:32px;min-width:32px;background:#1a1729;color:#fffaff;border:1px solid #51465e;border-radius:8px;}
+body.dark-theme .game-layout .chat-reactions button:focus-visible {outline:2px solid #f8d582;outline-offset:2px}
+/* Compact play: intentionally align controls and give the board every usable
+   pixel instead of centering a miniature tabletop in empty space. */
+body.dark-theme .game-inspect-btn {display:none}
+@media(max-width:1100px) {
+  body.dark-theme .game-inspect-btn {
+    display:flex;align-items:center;justify-content:center;
+    position:absolute;z-index:10;left:8px;top:56px;
+    min-height:44px;padding:4px 12px;
+    color:#fffaff;background:#252039;border:1px solid #51465e;border-radius:12px;
+    font:650 12px/1.2 Inter,sans-serif;
+  }
+  body.dark-theme .game-inspect-btn:focus-visible {outline:2px solid #f8d582;outline-offset:2px}
+  body.dark-theme.game-sidebar-open .game-inspect-btn {display:none}
+  body.dark-theme.game-active .game-page > .sidebar-tab-header {padding:4px;gap:4px;border-radius:16px}
+  body.dark-theme.game-active .game-page > .sidebar-tab-header .sidebar-tab-btn {height:48px;font-size:14px}
+  body.dark-theme.game-active .game-layout .chat-reactions button {min-height:40px;min-width:40px}
+}
+@media(max-width:720px) and (max-aspect-ratio:3/5) {
+  body.game-active .game-layout {padding-inline:4px}
+  body.game-active .game-center-area {gap:8px}
+  body.game-active .game-center-area .game-board-area .monopoly-board-wrapper {
+    width:100cqmin!important;height:100cqmin!important;
+  }
+  body.game-active .game-center-area .game-board-area {align-items:start}
+  body.game-active .game-layout .game-center-area {
+    grid-template-rows:96px minmax(0,1fr) minmax(80px,min(28dvh,100dvh - 100vw - 124px));
+  }
+  body.dark-theme .game-back-btn {top:56px;left:8px;min-height:40px;padding:4px 12px}
+  body.dark-theme .game-inspect-btn {top:56px;left:96px;min-height:40px}
+  body.dark-theme.game-active .game-center-area > .sidebar-players {padding:4px}
+  body.dark-theme.game-active .game-center-area .sidebar-players .player-card {padding-block:8px}
+  body.dark-theme.game-active .game-board-area .monopoly-board {--tracks:minmax(0,1.38fr) repeat(9,minmax(0,1fr)) minmax(0,1.38fr)}
+}
+@media(max-width:599px) and (min-aspect-ratio:3/5) {
+  body.dark-theme .game-inspect-btn {top:8px;left:92px;min-height:40px}
+}
+@media(max-width:720px) and (max-aspect-ratio:3/5) {
+  body.game-active .game-layout .game-center-area {
+    grid-template-rows:84px minmax(0,min(calc(100vw - 8px),calc(100dvh - 190px))) 80px;
+    align-content:start;
+    gap:8px;
+  }
+  body.game-active .game-center-area .left-sidebar-header {align-self:start;padding-top:0;min-height:40px}
+  body.dark-theme.game-active .game-center-area > .sidebar-players {
+    align-self:stretch;min-width:0;max-height:80px;
+    overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+  }
+  body.dark-theme.game-active .game-center-area > .sidebar-players .player-panel {
+    display:flex;flex-direction:row;gap:8px;min-height:0;height:100%;overflow:visible;
+  }
+  body.dark-theme.game-active .game-center-area > .sidebar-players .player-card {
+    flex:0 0 calc((100% - 8px)/2);min-width:146px;max-width:200px;
+    height:68px;min-height:0;padding:8px;overflow:hidden;border-radius:10px;
+  }
+  body.dark-theme.game-active .game-center-area > .sidebar-players .pc-name {font-size:13px;line-height:1.2}
+  body.dark-theme.game-active .game-center-area > .sidebar-players .pc-money {font-size:13px;font-variant-numeric:tabular-nums}
+  body.dark-theme.game-active .game-center-area > .sidebar-players .pc-avatar {width:30px;height:30px}
+  body.dark-theme.game-active .game-center-area > .sidebar-players .pc-top-row {gap:6px}
+  body.dark-theme.game-active .game-center-area > .sidebar-players .pc-props {display:none}
+  body.dark-theme.game-active .game-center-area > .sidebar-players .turn-badge {
+    position:absolute;top:auto;right:5px;bottom:4px;font-size:8px;
+  }
+  body.dark-theme.game-active .game-center-area > .sidebar-players .player-card.is-turn {animation:none}
+}
+@media(max-width:1100px) and (min-width:600px) and (min-aspect-ratio:3/5) {
+  body.dark-theme .game-inspect-btn {left:auto;right:8px;top:8px;}
+}
+@media(max-width:720px) and (max-aspect-ratio:3/5) {
+  body.dark-theme .game-inspect-btn,body.dark-theme .game-back-btn {min-height:44px}
+}
+
+/* Compact desktop tabletop; cap both side panels instead of stretching them into empty space. */
+@media(min-width:1101px) and (min-height:590px) {
+  body.game-active .game-page, #lobby-page:has(.room-table) {
+    --table-left:clamp(218px,17.8vw,280px);
+    --table-right:clamp(245px,19.8vw,310px);
+    --table-gap:12px;
+    --table-center:min(calc(100dvh - 42px),calc(100vw - var(--table-left) - var(--table-right) - 48px));
+    --table-width:calc(var(--table-left) + var(--table-center) + var(--table-right) + 48px);
+  }
+  body.game-active .game-page .game-layout,
+  #lobby-page:has(.room-table) .lobby-stage {
+    grid-template-columns:var(--table-left) var(--table-center) var(--table-right)!important;
+    width:min(100%,var(--table-width));margin-inline:auto;
+    gap:var(--table-gap);padding:12px;
+  }
+  #lobby-page:has(.room-table) .lobby-title {left:max(12px,calc((100vw - var(--table-width))/2 + 12px));top:20px;font-size:20px;}
+  #lobby-page:has(.room-table) .lobby-title img {width:30px;height:30px;}
+  #lobby-page:has(.room-table) .lobby-tools {left:calc(max(12px,(100vw - var(--table-width))/2 + 12px) + var(--table-left) - 88px);top:18px;gap:6px;}
+  #lobby-page:has(.room-table) .lobby-tools button {min-width:39px;min-height:39px;padding:4px;}
+  #lobby-page:has(.room-table) .room-left {gap:10px;padding-top:53px;}
+  #lobby-page:has(.room-table) :is(.lobby-card,.room-share,.left-chat-panel) {padding:12px;border-radius:15px;}
+  #lobby-page:has(.room-table) .room-invite button {font-size:12px;min-height:36px;}
+  #lobby-page:has(.room-table) .room-invite h2 {font-size:15px;}
+  #lobby-page:has(.room-table) .room-roster {gap:7px;}
+  #lobby-page:has(.room-table) .room-fields {gap:8px;}
+  #lobby-page:has(.room-table) .board-center-dice {gap:10px;}
+  #lobby-page:has(.room-table) .board-center-event {margin-top:8px;}
+  #lobby-page:has(.room-table) .board-center-event > div {font-size:12px;}
+  body.game-active .game-layout .game-left-sidebar {gap:8px;}
+  body.game-active .game-left-sidebar .share-game-panel {padding:10px;}
+}
+/* One dark palette across lobby, waiting table and active match. */
+body.dark-theme.game-active .game-page,
+body.dark-theme #lobby-page:has(.room-table) {background:#102b2a;color:#f4f7f2;}
+body.dark-theme #lobby-page:has(.room-table) {--panel:#1a3b39;--ink:#f4f7f2;}
+body.dark-theme #lobby-page:has(.room-table) :is(.room-share,.left-chat-panel,.lobby-card) {background:linear-gradient(145deg,#1a3b39,#173332);border:1px solid #4b716b;color:#f4f7f2;}
+body.dark-theme #lobby-page:has(.room-table) :is(.room-invite button,.chat-recipient-select,.chat-input-field) {background:#102b2a;border-color:#4b716b;color:#f4f7f2;}
+body.dark-theme #lobby-page:has(.room-table) :is(.room-invite button:hover,.lobby-back-btn:hover) {background:#254a46;}
+body.dark-theme #lobby-page:has(.room-table) :is(#public-countdown,#btn-start-game) {background:#55d6a4;color:#102b2a;border-color:#55d6a4;}
+body.dark-theme #lobby-page:has(.room-table) .chat-input-row .chat-send-btn {background:#55d6a4;color:#102b2a;}
+body.dark-theme.game-active .game-layout :is(.right-sidebar-controls,.sidebar-players,.sidebar-portfolio,.sidebar-tabbed-panel,.share-game-panel,.player-card) {background:#1a3b39;border-color:#4b716b;color:#f4f7f2;}
+body.dark-theme.game-active .game-layout :is(.chat-input-field,.chat-recipient-select,.share-game-url,.chat-recipient-row,.chat-input-row,.sidebar-tab-btn,.game-command-btn,.tool-btn) {background:#102b2a;border-color:#4b716b;color:#f4f7f2;}
+body.dark-theme.game-active .game-layout .sidebar-tab-btn.active {background:#254a46;border-color:#efc76e;color:#f4f7f2;}
+body.dark-theme.game-active .game-layout .chat-send-btn {background:#55d6a4;color:#102b2a;}
+body.dark-theme.game-active .game-layout .chat-input-field::placeholder {color:#b9cec8;}
+body.dark-theme.game-active .game-board-area .board-center {background:#102b2a;}
+body.dark-theme.game-active .game-page > .sidebar-tab-header,
+body.dark-theme.game-active .game-layout .game-sidebar {--mobile-panel:#1a3b39;}
+body.dark-theme .game-back-btn,body.dark-theme .game-inspect-btn {background:#1a3b39;border-color:#4b716b;color:#f4f7f2;}
+@media(max-width:1100px){
+  body.dark-theme.game-active .game-page > .sidebar-tab-header {background:#1a3b39;border-color:#4b716b;}
+  body.dark-theme.game-active .game-page > .sidebar-tab-header .sidebar-tab-btn.active {background:#254a46;color:#f4f7f2;}
+}
+/* Accent only actionable controls; disabled controls must stay visibly muted. */
+body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):enabled {
+  background:linear-gradient(150deg,#efc76e,#f6d991)!important;color:#102b2a!important;
+  border:1px solid #f6d991!important;box-shadow:0 3px #8f7436!important;
+  font-family:Inter,sans-serif;font-weight:750;
+}
+body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):disabled {
+  background:#233e3c!important;color:#b9cec8!important;border-color:#4b716b!important;box-shadow:none!important;
+}
+body.dark-theme.game-active .game-layout .turn-badge {background:#efc76e;color:#102b2a;}
+body.dark-theme.game-active .game-layout .share-game-copy {background:#55d6a4;color:#102b2a;border-color:#55d6a4;box-shadow:none;}

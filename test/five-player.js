@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { randomUUID } = require('node:crypto');
 const { setTimeout: sleep } = require('node:timers/promises');
-const { io } = require('socket.io-client');
+const { commandSocket: io } = require('./socketCommands');
 
 const url = process.argv[2] || 'http://localhost:3000';
 const ids = Array.from({ length: 5 }, () => randomUUID());
@@ -36,11 +36,28 @@ async function broadcast(event, id, command, data = {}) {
 }
 
 async function trade(from, to, offer, request = {}) {
-  const proposed = wait(seats.get(to), 'trade-proposed');
-  seats.get(from).emit('propose-trade', { toPlayerId: to, offer, request });
-  const { trade } = await proposed;
-  const [{ accepted }] = await broadcast('trade-resolved', to, 'respond-trade', { tradeId: trade.id, accepted: true });
-  assert.equal(accepted, true);
+  const observers = [...seats].filter(([id]) => id !== from && id !== to).map(([, socket]) => socket);
+  const leaks = [];
+  const watch = event => payload => leaks.push({ event, payload });
+  const handlers = ['trade-proposed', 'trade-sent', 'trade-resolved'].map(event => [event, watch(event)]);
+  observers.forEach(socket => handlers.forEach(([event, handler]) => socket.on(event, handler)));
+  try {
+    const proposed = wait(seats.get(to), 'trade-proposed');
+    const sent = wait(seats.get(from), 'trade-sent');
+    seats.get(from).emit('propose-trade', { toPlayerId: to, offer, request });
+    const [{ trade }, confirmation] = await Promise.all([proposed, sent]);
+    assert.equal(confirmation.trade.id, trade.id);
+    const privateResult = Promise.all([from, to].map(id => wait(seats.get(id), 'trade-resolved')));
+    const publicUpdate = broadcast('game-state-update', to, 'respond-trade', { tradeId: trade.id, accepted: true });
+    const [results, updates] = await Promise.all([privateResult, publicUpdate]);
+    assert.ok(results.every(result => result.accepted === true));
+    assert.ok(updates.every(update => !('trade' in update) && !('tradeId' in update)));
+    assert.ok(updates.every(update => !('trades' in update.gameState)));
+    await sleep(25);
+    assert.deepEqual(leaks, [], 'Uninvolved players must not receive private trade events');
+  } finally {
+    observers.forEach(socket => handlers.forEach(([event, handler]) => socket.off(event, handler)));
+  }
 }
 
 async function play() {

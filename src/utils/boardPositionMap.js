@@ -55,3 +55,14 @@ export function getMovementPath(fromPosition, toPosition) {
     normalizeBoardPosition(from + index + 1),
   );
 }
+
+// Final state always wins; dice travel is presentation only. Forced jail/still-in-jail
+// outcomes do not perform the normal dice steps. Card teleports follow normal travel.
+export function getRollMovement(from, dice, finalPosition, events = []) {
+  const start = normalizeBoardPosition(from);
+  const final = normalizeBoardPosition(finalPosition);
+  const noRollMovement = events.some(event =>
+    event.type === 'still-in-jail' || (event.type === 'go-to-jail' && event.reason === 'three-doubles'));
+  const expected = noRollMovement ? start : normalizeBoardPosition(start + dice[0] + dice[1]);
+  return { toPosition: expected, teleportPosition: expected === final ? undefined : final };
+}

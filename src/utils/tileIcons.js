@@ -13,6 +13,11 @@ const flags = {
   Italy: path('#009246','M1 3H11V23H1Z') + path('#ce2b37','M21 3H31V23H21Z'),
   Germany: path('#161616','M1 3H31V10H1Z') + path('#dd0000','M1 10H31V17H1Z') + path('#ffce00','M1 17H31V23H1Z'),
   Sweden: path('#006aa7','M1 3H31V23H1Z') + path('#fecc02','M10 3H14V11H31V15H14V23H10V15H1V11H10Z'),
+  'United States': Array.from({ length: 7 }, (_, i) =>
+    `<rect x="1" y="${3 + i * 40 / 13}" width="30" height="${20 / 13}" fill="#b22234"/>`).join('')
+    + path('#3c3b6e','M1 3H14V13.77H1Z')
+    + Array.from({ length: 9 }, (_, row) => Array.from({ length: row % 2 ? 5 : 6 }, (_, col) =>
+      dot('white', 2.1 + col * 2 + (row % 2 ? 1 : 0), 3.9 + row * 1.14, 0.29)).join('')).join(''),
   France: path('#002395','M1 3H11V23H1Z') + path('#ed2939','M21 3H31V23H21Z'),
   Japan: dot('#bc002d',16,13,6),
 };
