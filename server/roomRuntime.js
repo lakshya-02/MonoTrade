@@ -77,7 +77,17 @@ function installRoomRuntime(io, apply) {
 
   function deliver({ code, clients, events, deadline, transient }) {
     for (const [ids, event, payload] of events) {
-      for (const id of ids) io.sockets.sockets.get(id)?.emit(event, payload);
+      for (const id of ids) {
+        const recipient = io.sockets.sockets.get(id);
+        if (!recipient) continue;
+        // This packet follows a committed removal. Release only the precise old
+        // local binding; a delayed notification must not evict a newly joined seat.
+        if (event === 'kicked' && payload?.playerId && recipient.data.roomCode === code
+            && recipient.data.playerId === payload.playerId && !clients.includes(id)) {
+          clearSocketBinding(recipient);
+        }
+        recipient.emit(event, payload);
+      }
     }
     if (transient) return;
     clearTimeout(timers.get(code));
@@ -166,6 +176,11 @@ function installRoomRuntime(io, apply) {
     return seatError(socket, event, message);
   }
 
+  function clearSocketBinding(socket) {
+    delete socket.data.roomCode;
+    delete socket.data.playerId;
+  }
+
   async function run(raw, action, data) {
     if (action === 'list-public-rooms') return discover(raw, data);
     await ready;
@@ -182,8 +197,19 @@ function installRoomRuntime(io, apply) {
     let charged = Boolean(admission);
     let reconnectCharged = false;
     const id = raw?.id;
-    const current = raw?.data.roomCode;
-    if (current && (idempotentActions.has(action) || action === 'send-chat' || action === 'confirm-reconnect-token' || action === 'leave-room') && data?.roomCode != null && data.roomCode !== current) {
+    let current = raw?.data.roomCode;
+    // A kick (host or vote) revokes the stored seat but does not disconnect the
+    // transport. Check the authoritative room before enforcing a local binding
+    // for new admissions; a removed client may immediately enter another room.
+    // Never clear a valid binding based on a potentially delayed kick packet.
+    if (current && ['create-room','join-room','quick-play'].includes(action)) {
+      const bound = await read(current);
+      if (!bound?.players.some(player => player.socketId === id && player.connected !== false)) {
+        clearSocketBinding(raw);
+        current = undefined;
+      }
+    }
+    if (current && (idempotentActions.has(action) || action === 'send-chat' || action === 'confirm-reconnect-token' || action === 'leave-room' || action === 'get-game-state') && data?.roomCode != null && data.roomCode !== current) {
       return rejectRequest(raw, action, data, 'error', 'Room not found.');
     }
     if (current && ['create-room', 'quick-play', 'join-room'].includes(action)
@@ -264,7 +290,7 @@ function installRoomRuntime(io, apply) {
       if (action === 'quick-play' && event === 'join-room' &&
           (!before || before.visibility !== 'public' || before.gameStarted || before.players.length >= before.settings.maxPlayers)) continue;
       if (current && !before?.players.some(p => p.socketId === id)) {
-        delete raw.data.roomCode;
+        clearSocketBinding(raw);
         if (event !== 'disconnect') rejectRequest(raw, action, data, 'room-error', 'This seat is no longer active here.');
         return;
       }
@@ -417,7 +443,11 @@ function installRoomRuntime(io, apply) {
       if (event === 'send-chat') {
         const chatId = validId(input?.chatId) ? input.chatId : null;
         const sender = chatId && before?.players.find(player => player.socketId === id && player.connected !== false);
-        const receiptKey = sender && `${prefix}chat:${code}:${sender.id}:${chatId}`;
+        // Bind chat receipts to one admission, not just a client-chosen player ID.
+        // Rotation/reconnect keeps the same epoch; leave/kick and a fresh join
+        // create a new one. Older snapshots retain the original key format.
+        const receiptEpoch = sender && before.chatReceiptEpochs?.get(sender.id);
+        const receiptKey = sender && `${prefix}chat:${code}:${sender.id}:${receiptEpoch ? receiptEpoch + ':' : ''}${chatId}`;
         const receiptHash = receiptKey && fingerprintCommandPayload({ message: input.message, targetPlayerId: input.targetPlayerId ?? null });
         const accepted = events.some(([, name]) => name === 'chat-message');
         const packet = { code, clients: clients(), events, deadline: null, transient: true };
@@ -482,8 +512,12 @@ function installRoomRuntime(io, apply) {
         else local.delete(code);
         deliver(packet);
       }
-      if (raw && clients().includes(id)) raw.data.roomCode = code;
-      else if (raw && event === 'leave-room' && events.some(([,name]) => name === 'room-left')) delete raw.data.roomCode;
+      const admitted = raw && ['create-room','join-room'].includes(event)
+        && room?.players.find(player => player.socketId === id && player.connected !== false);
+      if (admitted) {
+        raw.data.roomCode = code;
+        raw.data.playerId = admitted.id;
+      } else if (raw && event === 'leave-room' && events.some(([,name]) => name === 'room-left')) clearSocketBinding(raw);
       return;
     }
     throw Error('Busy room');

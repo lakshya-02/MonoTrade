@@ -728,7 +728,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     // Send the removal notice to the previous socket only.
     const targetSocket = io.to(targetSocketId);
     if (targetSocket) {
-      targetSocket.emit('kicked', { message: 'You have been kicked by the host.' });
+      targetSocket.emit('kicked', { playerId: targetPlayerId, message: 'You have been kicked by the host.' });
     }
 
     // Inform other players in the lobby
@@ -856,7 +856,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
     const targetSocket = targetSocketId ? io.to(targetSocketId) : null;
     if (targetSocket) {
-      targetSocket.emit('kicked', { message: 'You were removed by a player vote.' });
+      targetSocket.emit('kicked', { playerId: targetPlayerId, message: 'You were removed by a player vote.' });
     }
 
     io.to(roomCode).emit('player-left', {

@@ -18,6 +18,8 @@ function assignReconnectToken(room, playerId) {
   const token = createReconnectToken();
   room.reconnectTokens.set(playerId, token);
   room.reconnectHandoffs.delete(playerId);
+  room.chatReceiptEpochs ||= new Map();
+  if (!room.chatReceiptEpochs.has(playerId)) room.chatReceiptEpochs.set(playerId, crypto.randomUUID());
   return token;
 }
 
@@ -68,6 +70,7 @@ function removePlayerFromRoom(room, playerId) {
 
   const [removedPlayer] = room.players.splice(index, 1);
   room.reconnectTokens.delete(playerId);
+  room.chatReceiptEpochs?.delete(playerId);
   room.reconnectHandoffs.delete(playerId);
 
   let newHostId = null;
