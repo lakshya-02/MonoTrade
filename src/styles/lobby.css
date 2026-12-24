@@ -862,3 +862,106 @@ body.dark-theme .lobby-page .pregame-grid :is(#public-countdown,#host-status) {d
 }
 
 body.dark-theme .lobby-page .pregame-grid #public-countdown[data-active=true] {background:#ff8882;color:#102e38;}
+/* Desktop admission table: keep roster, settings and room chat together
+   in one viewport. The mobile layout keeps its natural scrolling flow. */
+@media(min-width:1101px) and (min-height:620px) {
+  body.dark-theme .lobby-stage:has(.pregame-grid) {
+    min-height:100%;padding:64px 16px 12px;gap:0;
+  }
+  body.dark-theme .lobby-card:has(.pregame-grid) {
+    width:min(1260px,100%);max-width:100%;padding:16px;gap:12px;
+    grid-template-columns:minmax(0,2.12fr) minmax(252px,1fr);
+    grid-template-rows:auto minmax(0,1fr);
+    align-items:stretch;border-radius:20px;
+  }
+  body.dark-theme .lobby-card:has(.pregame-grid) > :is(.lobby-status,.lobby-error) {
+    grid-column:1/-1;margin:0;
+  }
+  .room-lobby-header {
+    grid-column:1/-1;grid-template-columns:auto minmax(0,1fr) auto;
+    align-items:center;gap:12px;padding-bottom:12px;
+  }
+  body.dark-theme .lobby-page .room-lobby-heading h2 {font-size:25px;line-height:1.12}
+  .room-lobby-heading {gap:3px}
+  .room-lobby-heading p {font-size:12px;line-height:1.35}
+  .room-code-card {
+    grid-template-columns:auto auto;grid-template-rows:auto auto;
+    column-gap:12px;row-gap:2px;padding:8px 10px;text-align:left;
+  }
+  .room-code-card > span {grid-column:1;grid-row:1;font-size:10px}
+  .room-code-card .lobby-room-code {grid-column:1;grid-row:2;font-size:23px;letter-spacing:.12em}
+  .room-code-card > div {grid-column:2;grid-row:1/-1;align-items:center}
+  body.dark-theme .lobby-page .room-code-card button {min-height:38px;padding:6px 9px}
+  body.dark-theme .lobby-card:has(.pregame-grid) .pregame-grid {
+    grid-template-columns:minmax(0,.90fr) minmax(0,1.10fr);gap:12px;
+    min-width:0;margin:0;
+  }
+  .pregame-grid .room-roster,.pregame-grid .room-controls {
+    min-width:0;min-height:0;padding:12px;gap:8px;border-radius:14px;
+  }
+  .pregame-grid h3 {font-size:16px;line-height:1.25}
+  .pregame-grid .room-roster-heading {gap:5px}
+  .pregame-grid .seat-grid {gap:6px}
+  .pregame-grid .empty-seat,.pregame-grid .lobby-player-card-3d {min-height:48px}
+  .pregame-grid .lobby-player-card-3d {padding:5px;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 4px}
+  .pregame-grid .lobby-player-card-3d svg {width:26px;height:26px}
+  .pregame-grid .room-join-notice {margin:0;font-size:12px;line-height:1.3}
+  .pregame-grid .room-roster fieldset {margin-top:2px}
+  .pregame-grid .room-controls {
+    grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
+    align-items:center;
+  }
+  .pregame-grid .room-controls > :is(h3,.room-fields,.room-rule-note,.rules-summary,.waiting-actions) {grid-column:1/-1}
+  .pregame-grid .room-controls > .solo {min-height:38px;font-size:13px}
+  body.dark-theme .lobby-page .pregame-grid #btn-practice-bot {
+    min-height:40px;padding:5px 8px;font-size:13px;border-color:#527780;background:#194350;
+  }
+  .pregame-grid .room-fields {gap:7px}
+  .pregame-grid .setting-options {gap:3px}
+  .pregame-grid .setting-options legend {font-size:12px;line-height:1.2}
+  .setting-buttons {gap:4px}
+  body.dark-theme .lobby-page .setting-buttons button {
+    min-height:38px;padding:5px 6px;font-size:12px;
+  }
+  .pregame-grid .waiting-actions {gap:4px;margin:0}
+  body.dark-theme .lobby-page .pregame-grid #btn-start-game {
+    min-height:42px;padding:8px;font-size:15px;
+  }
+  .pregame-grid .waiting-actions small,.room-rule-note {font-size:11px;line-height:1.3}
+  .room-chat-slot {display:flex;min-width:0;min-height:0}
+  .room-chat-slot .pregame-chat {
+    display:flex;flex-direction:column;gap:8px;flex:1;
+    min-width:0;min-height:0;padding:12px;border-radius:14px;
+  }
+  .pregame-chat .chat-embedded,.pregame-chat .chat-body {
+    display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;height:auto;
+  }
+  .pregame-chat .chat-message-list {
+    flex:1 1 0;min-height:90px;max-height:min(42dvh,300px);overflow:auto;
+  }
+  .pregame-chat :is(.chat-recipient-row,.chat-input-row) {flex:0 0 auto}
+  .pregame-chat .chat-input-field {min-width:0}
+  .pregame-chat .chat-recipient-select {min-width:0}
+}
+@media(min-width:1101px) and (min-height:620px) {
+  /* The roster/settings determine the card height; a busy chat scrolls
+     inside its own column instead of growing the entire admission page. */
+  .room-chat-slot {contain:size}
+  .pregame-chat .chat-embedded.expanded .chat-body {max-height:none;height:auto;flex:1 1 0;min-height:0}
+  .pregame-chat .chat-message-list {max-height:none;flex:1 1 0;min-height:90px}
+  body.dark-theme .lobby-page:has(.pregame-grid) :is(.lobby-tools button,.room-lobby-header .lobby-back-btn,.room-code-card button) {
+    background:#12343f;border-color:#527780;color:#fff8f0;
+  }
+}
+/* On roomier desktop windows, trade surplus height for breathing room rather
+   than stretching the card rows; keep the compact laptop layout intact. */
+@media(min-width:1101px) and (min-height:820px) {
+  body.dark-theme .lobby-stage:has(.pregame-grid) {justify-content:center;padding:64px 16px 22px}
+  body.dark-theme .lobby-page:has(.pregame-grid)::before {background:linear-gradient(#102e38ba,#102e387d),url('/skyline.svg#still') center bottom/cover no-repeat}
+  body.dark-theme .lobby-card:has(.pregame-grid) {padding:20px;gap:15px}
+  .pregame-grid .room-roster,.pregame-grid .room-controls,.room-chat-slot .pregame-chat {padding:15px;gap:10px}
+  .pregame-grid .empty-seat,.pregame-grid .lobby-player-card-3d {min-height:56px}
+  body.dark-theme .lobby-page .setting-buttons button {min-height:44px;font-size:13px}
+  .pregame-grid .room-fields {gap:10px}
+  body.dark-theme .lobby-page .pregame-grid #btn-start-game {min-height:46px}
+}

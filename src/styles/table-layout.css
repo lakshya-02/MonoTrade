@@ -791,3 +791,64 @@ body.dark-theme.game-active .board-inspector :is(p,.board-inspector-card small) 
   body.dark-theme.game-active .game-sidebar .player-panel:has(.player-card:nth-child(7)) .pc-avatar {width:32px;height:32px;flex:0 0 32px;}
   body.dark-theme.game-active .game-sidebar .player-panel:has(.player-card:nth-child(7)) .pc-props {padding-left:40px;}
 }
+/* Edge-to-edge desktop table. Side rails stay readable while the independent
+   grid axes let the board occupy the horizontal space previously left blank. */
+@media (min-width:1101px) and (min-height:590px) {
+  body.game-active .game-page .game-layout {
+    grid-template-columns: minmax(218px,1fr) minmax(0,min(60vw,145dvh)) minmax(218px,1fr) !important;
+    gap:8px; padding:8px;
+  }
+  body.game-active .game-page .game-layout :is(.game-left-sidebar,.game-sidebar) {
+    width:100%;max-width:none;padding:2px;gap:8px;
+  }
+  body.game-active .game-board-area .monopoly-board-wrapper,
+  body.game-active .game-board-area .monopoly-board-wrapper:hover {
+    width:100%!important;height:min(100%,114cqw)!important;aspect-ratio:auto;
+  }
+  /* Exact content dimensions before rotating left and right tiles. The
+     board uses eleven tracks (1.52 + nine + 1.52), with ten 2px gaps. */
+  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type]:not(.corner):is([data-edge=left],[data-edge=right]) .tile-content {
+    width:calc((100cqh - 20px)/12.04);height:calc((100cqw - 20px)*1.52/12.04);
+  }
+  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type]:has(.tile-price) .tile-name {font-size:clamp(8px,1.6cqmin,15px)}
+  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property]:has(.city-flag) .tile-price {font-size:clamp(8px,1.5cqmin,14px)}
+  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=tax]:has(.tile-price) .tile-price {font-size:clamp(7px,1.2cqmin,12px)}
+  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type]:not(.corner):is([data-edge=left],[data-edge=right]) .tile-name {font-size:clamp(7px,1.43cqmin,13px)}
+  body.game-active .game-left-sidebar .left-sidebar-brand-row {gap:6px;justify-content:space-between;flex-wrap:wrap}
+  body.game-active .game-left-sidebar .left-sidebar-tools {gap:5px;justify-content:flex-end;flex:0 1 auto;min-width:0}
+  body.game-active .game-left-sidebar .left-sidebar-tools .tool-btn {width:36px;height:38px;min-width:36px}
+  body.game-active .game-left-sidebar .game-brand-lockup .brand-wordmark {font-size:clamp(18px,1.38vw,23px)}
+  body.game-active .game-left-sidebar .share-game-panel {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:10px}
+  body.game-active .game-left-sidebar .share-game-panel :is(.share-game-title,.share-game-row) {grid-column:1/-1}
+  body.dark-theme.game-active .game-left-sidebar .room-details {min-height:34px;border:1px solid var(--night-line);border-radius:8px;background:var(--night-well);font-size:12px;padding:4px;white-space:normal}
+}
+/* At generous rail widths, keep the navigation and brand on one row;
+   the second line holds the three tools close together. No invisible columns. */
+@media (min-width:1700px) and (min-height:590px) {
+  body.game-active .game-left-sidebar {position:relative}
+  body.dark-theme.game-active .game-left-sidebar .game-back-btn {position:absolute;left:auto;right:2px;top:2px;width:auto;margin:0;z-index:2;min-height:38px}
+  body.game-active .game-left-sidebar .left-sidebar-brand-row {padding-top:0;display:grid;grid-template-columns:1fr;gap:5px}
+  body.game-active .game-left-sidebar .game-brand-lockup {max-width:calc(100% - 94px);min-height:38px}
+  body.game-active .game-left-sidebar .left-sidebar-tools {justify-content:flex-start}
+}
+body.dark-theme.game-active .game-layout .portfolio-empty-state {
+  display:grid;justify-items:center;gap:8px;padding:16px 10px 20px;
+  background:#12343f;border:1px dashed #527780;
+}
+body.dark-theme.game-active .game-layout .portfolio-empty-art {width:min(125px,75%);height:auto;aspect-ratio:5/3;display:block}
+body.dark-theme.game-active .game-layout .chat-empty::before {
+  content:'';display:block;width:76px;height:48px;margin:0 auto 8px;
+  background:url('/art/table-conversation.svg') center/contain no-repeat;
+}
+@media (min-width:1101px) and (min-height:590px) {
+  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property]:has(.city-flag):is([data-edge=left],[data-edge=right]) .tile-price {font-size:clamp(7px,1.25cqmin,12px)}
+}
+@media (min-width:1101px) and (max-width:1699px) and (min-height:590px) {
+  body.game-active .game-left-sidebar {position:relative}
+  body.dark-theme.game-active .game-left-sidebar .game-back-btn {position:absolute;left:auto;right:2px;top:2px;width:auto;margin:0;z-index:2;min-height:36px;padding-inline:8px;font-size:12px}
+  body.game-active .game-left-sidebar .left-sidebar-brand-row {display:grid;grid-template-columns:1fr;gap:5px}
+  body.game-active .game-left-sidebar .game-brand-lockup {max-width:calc(100% - 70px);min-height:36px;gap:3px}
+  body.game-active .game-left-sidebar .game-brand-lockup .brand-lockup__mark {width:30px;height:30px}
+  body.game-active .game-left-sidebar .game-brand-lockup .brand-wordmark {font-size:clamp(15px,1.23vw,19px)}
+  body.game-active .game-left-sidebar .left-sidebar-tools {justify-content:flex-start}
+}

@@ -129,6 +129,7 @@ test.describe('Monotrade gameplay UI', () => {
         const sidebar = document.querySelector('.game-sidebar');
         const positions = new Set(tiles.map(tile => tile.dataset.pos));
         return {
+          areaWidth: document.querySelector('.game-board-area').clientWidth,
           layoutWidth: board.offsetWidth,
           layoutHeight: board.offsetHeight,
           visual: { left: visual.left, top: visual.top, right: visual.right, bottom: visual.bottom },
@@ -146,7 +147,13 @@ test.describe('Monotrade gameplay UI', () => {
         };
       });
 
-      expect(Math.abs(layout.layoutWidth - layout.layoutHeight)).toBeLessThanOrEqual(1);
+      if (width > 1100 && height >= 590) {
+        expect(Math.abs(layout.layoutWidth - layout.areaWidth)).toBeLessThanOrEqual(2);
+        expect(layout.layoutWidth/layout.layoutHeight).toBeGreaterThanOrEqual(.87);
+        expect(layout.layoutWidth/layout.layoutHeight).toBeLessThanOrEqual(1.5);
+      } else {
+        expect(Math.abs(layout.layoutWidth - layout.layoutHeight)).toBeLessThanOrEqual(1);
+      }
       expect(layout.layoutWidth).toBeGreaterThan(Math.min(500, height * 0.72, width * 0.88));
       expect(layout.visual.left).toBeGreaterThanOrEqual(-1);
       expect(layout.visual.top).toBeGreaterThanOrEqual(-1);

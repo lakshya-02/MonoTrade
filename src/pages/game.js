@@ -346,7 +346,7 @@ function updatePortfolio(state) {
     countEl.textContent = '0';
     listContainer.innerHTML = `
       <div class="portfolio-empty-state">
-        <div style="font-size: 20px; margin-bottom: 6px; opacity: 0.5;">🏦</div>
+        <img class="portfolio-empty-art" src="/art/first-deed.svg" alt="" width="150" height="90" />
         No properties owned yet.
       </div>
     `;

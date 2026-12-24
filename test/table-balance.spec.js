@@ -1,7 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const url=process.env.PLAYWRIGHT_BASE_URL||'http://localhost:5173';
 const sizes=[[1917,962],[1536,720],[1440,900],[1280,720],[1101,768]];
-test('desktop active table use responsive 25/50/25 and 20/60/20 tracks without clipping',async({page})=>{
+test('desktop active table fills the available center width without wasting side gutters',async({page})=>{
   await page.setViewportSize({width:1917,height:962});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto(url);
@@ -18,14 +18,12 @@ test('desktop active table use responsive 25/50/25 and 20/60/20 tracks without c
         const left=box(l),center=box(c),right=box(r),board=box('.monopoly-board-wrapper');
         if(!left||!center||!right||!board)return false;
         const sum=left.width+center.width+right.width;
-        const wide=innerWidth>=1600, ratios=wide?[.25,.50,.25]:[.20,.60,.20];
-        return Math.abs(left.width/sum-ratios[0])<.018 &&
-          Math.abs(center.width/sum-ratios[1])<.018 &&
-          Math.abs(right.width/sum-ratios[2])<.018 &&
+        const expectedCenter=Math.min(innerWidth*.60,innerHeight*1.45,innerWidth-32-436);
+        return Math.abs(left.width-right.width)<3 && Math.abs(center.width-expectedCenter)<3 &&
           left.left>=0 && right.right<=innerWidth+1 &&
-          board.width>=Math.min(center.width,center.height)-16 &&
+          board.width>=center.width-3 &&
           board.left>=center.left-1 && board.right<=center.right+1 &&
-          Math.abs(board.width-board.height)<3 && board.bottom<=innerHeight+1 &&
+          board.height>=Math.min(center.height,center.width*1.14)-3 && board.bottom<=innerHeight+1 &&
           Math.abs(board.left+board.width/2-(center.left+center.width/2))<4 &&
           document.documentElement.scrollWidth<=innerWidth;
       },[leftSelector,centerSelector,rightSelector]),{message:'Balanced table '+width+'x'+height}).toBe(true);
