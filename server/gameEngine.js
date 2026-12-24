@@ -1,10 +1,15 @@
 const { BOARD, COLOR_GROUPS } = require('./boardData');
+const { randomInt } = require('node:crypto');
+const TAX_RULES = require('./taxRules.json');
 const { CHANCE_CARDS, COMMUNITY_CHEST_CARDS } = require('./cardData');
 
 class GameEngine {
   constructor(roomCode, players, settings = {}) {
     this.roomCode = roomCode;
-    this.board = BOARD;
+    this.board = settings.taxRuleVersion === 1
+      ? BOARD.map(space => space.type === 'tax' && TAX_RULES[space.position]
+          ? { ...space, ...TAX_RULES[space.position] } : space)
+      : BOARD;
     this.colorGroups = COLOR_GROUPS;
     this.settings = settings;
 
@@ -276,7 +281,10 @@ class GameEngine {
       }
 
       case 'tax': {
-        const amount = space.amount;
+        // Sample only when the server resolves a landing, not on reads or refreshes.
+        const amount = this.settings?.taxRuleVersion === 1 && space.taxStep === 10
+          ? space.taxMin + randomInt(0, (space.taxMax - space.taxMin) / space.taxStep + 1) * space.taxStep
+          : space.amount;
         player.money -= amount;
         events.push({ type: 'tax', name: space.name, amount });
         this.addLog(`${player.name} paid $${amount} for ${space.name}.`, 'rent');

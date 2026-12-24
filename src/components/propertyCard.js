@@ -8,6 +8,7 @@ import { getSocket } from '../main.js';
 import { getSafeFloatingPosition } from '../utils/floatingPosition.js';
 import {
   GROUP_COLORS,
+  formatTileAmount,
   canBuildOnProperty,
   canMortgageProperty,
   canSellBuildingOnProperty,
@@ -155,7 +156,7 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
     gameState.board[pos]?.group === property.group && !gameState.mortgagedProperties?.includes(pos)
   ).length || 0;
   const houses = gameState.ownedProperties[position]?.houses || 0;
-  const category = { utility: 'Utility', railroad: 'Railroad', property: 'Title deed' }[type] || 'Board space';
+  const category = { utility: 'Utility', railroad: 'Railroad', property: 'Title deed', tax: 'Tax bill' }[type] || 'Board space';
   const header = document.createElement('div');
   header.className = 'prop-card-header';
   header.innerHTML = `
@@ -166,6 +167,18 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
 
   const body = document.createElement('div');
   body.className = 'prop-card-body';
+  if (type === 'tax') {
+    const tax = document.createElement('div');
+    tax.className = 'prop-summary';
+    tax.innerHTML = '<span>Tax charge <strong></strong></span><span>Your cash <strong></strong></span>';
+    const amounts = tax.querySelectorAll('strong');
+    amounts[0].textContent = formatTileAmount(property);
+    amounts[1].textContent = '$' + currentPlayer.money.toLocaleString();
+    const note = document.createElement('p');
+    note.className = 'prop-deed-footer';
+    note.textContent = Number.isFinite(property.taxMin) ? 'A random tax within this range is selected by the game server each time you land here.' : 'Pay this fixed tax when you land here.';
+    body.append(tax, note);
+  }
   if (price) {
     body.innerHTML = `
       <div class="prop-summary">

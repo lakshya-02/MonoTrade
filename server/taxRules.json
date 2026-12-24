@@ -1,0 +1,4 @@
+{
+  "4": { "taxMin": 150, "taxMax": 250, "taxStep": 10 },
+  "38": { "taxMin": 50, "taxMax": 150, "taxStep": 10 }
+}

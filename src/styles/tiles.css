@@ -471,3 +471,18 @@ body.dark-theme.game-active .game-board-area .monopoly-board {
     .board-tile[data-edge=right] .tile-owner-badge {left:-1.8cqi}
   }
 }
+
+
+/* Country outline and its own flag share one miniature artwork slot.
+   Price, city caption, group stripe and owner badge keep their baselines. */
+body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property] .tile-icon {
+  width:88%;
+}
+body.dark-theme.game-active .game-board-area .board-tile[data-type=tax] .tile-icon .tax-character {
+  filter:none;
+}
+
+/* Tax ranges are longer than fixed prices; preserve the shared edge baseline. */
+body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=tax]:has(.tile-price) .tile-price {
+  font-size:clamp(6px,1.25cqi,11px);letter-spacing:-.035em;padding-inline:.24cqi;
+}

@@ -86,7 +86,7 @@ test('ownership shows the same selected pawn, dark badge and color cue; transfer
 });
 
 for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
-  test(`country silhouettes and all priced spaces share an edge baseline at ${viewport.width}px`,async({page})=>{
+  test(`country silhouettes, flag accents and all priced spaces share an edge baseline at ${viewport.width}px`,async({page})=>{
     await practice(page,viewport);
     const board=page.locator('.monopoly-board');
     const prices=await board.locator('.board-tile:has(.tile-price)').evaluateAll(tiles=>tiles.map(tile=>{
@@ -106,16 +106,44 @@ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
       const svg=tile.querySelector('.country-map');
       const shape=svg?.querySelector('path');
       const rect=svg?.getBoundingClientRect();
-      return {group:tile.dataset.group,path:shape?.getAttribute('d'),width:rect?.width,height:rect?.height};
+      const flag=svg?.querySelector('.country-flag-accent');
+      const flagRect=flag?.getBoundingClientRect();
+      return {group:tile.dataset.group,path:shape?.getAttribute('d'),width:rect?.width,height:rect?.height,
+        flagCountry:flag?.getAttribute('data-country'),flagWidth:flagRect?.width,
+        flagHeight:flagRect?.height, flagFills:flag?.querySelectorAll('[fill]').length};
     }));
     expect(art).toHaveLength(22);
     expect(art.every(a=>a.path?.startsWith('M')&&a.width>7&&a.height>7)).toBe(true);
     expect(new Set(art.map(a=>a.path)).size).toBe(8);
+    expect(new Set(art.map(a=>a.flagCountry)).size).toBe(8);
+    expect(art.every(a=>a.flagCountry&&a.flagWidth>4&&a.flagHeight>3&&a.flagFills>=2)).toBe(true);
     expect(new Set(art.filter(a=>a.group==='green').map(a=>a.path)).size).toBe(1);
     await expect(tile(page,12).locator('image')).toHaveAttribute('href','/pieces/power.webp');
     await expect(tile(page,28).locator('image')).toHaveAttribute('href','/pieces/water.webp');
     await expect(tile(page,5).locator('image')).toHaveAttribute('href','/pieces/train.webp');
     await expect(tile(page,7).locator('.tile-price')).toHaveCount(0);
+    await expect(board.locator('.board-tile[data-type=tax] svg.tax-character')).toHaveCount(2);
+    await expect(board.locator('.board-tile[data-type=tax] svg.tax-character .tax-face')).toHaveCount(2);
     await expect(tile(page,32).locator('.tile-name')).toBeVisible();
   });
 }
+
+test('new rooms display the server tax range in waiting, game and deed views', async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto(baseURL);
+  await page.locator('#username-input').fill('TaxRangeQA');
+  await page.locator('#btn-create-private').click();
+  await expect(tile(page,4).locator('.tile-price')).toHaveText('$150–250');
+  await expect(tile(page,38).locator('.tile-price')).toHaveText('$50–150');
+  await page.locator('#btn-practice-bot').click();
+  await expect(page.locator('.player-token')).toHaveCount(2);
+  await expect(tile(page,4)).toHaveAccessibleName('Income Tax ($150–250)');
+  await tile(page,4).focus();
+  await tile(page,4).press('Enter');
+  const deed=page.getByRole('dialog',{name:'Income Tax details'});
+  await expect(deed).toContainText('$150–250');
+  await expect(deed).toContainText('game server');
+  await page.keyboard.press('Escape');
+  await expect(deed).toHaveCount(0);
+});

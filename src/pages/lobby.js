@@ -58,10 +58,7 @@ function renderTokenButtons({ compact = false } = {}) {
       .map(player => player.avatar || player.emoji),
   );
 
-  // Six selectable pieces; legacy identities remain valid for active rooms.
-  const choices = AVATARS.slice(0, 6);
-  if (!compact && !choices.includes(state.currentPlayer.emoji)) state.currentPlayer.emoji = choices[0];
-  return choices.map((avatar, index) => {
+  return AVATARS.map((avatar, index) => {
     const selected = state.currentPlayer.emoji === avatar;
     const unavailable = taken.has(avatar);
     const tokenName = getTokenType(avatar);
@@ -175,6 +172,7 @@ export function renderLobby(roomCodeParam) {
 }
 
 let sceneCleanup;
+let sceneSync;
 const wideRoom = matchMedia('(min-width: 610px)');
 export function destroyLobby() {
   removeTable();
@@ -193,6 +191,7 @@ function buildLobbyHTML() {
     </video>
     <header class="lobby-tools">
       <button id="btn-how"><b>?</b> How to play</button>
+      <button id="btn-motion" type="button" aria-label="Pause background video" title="Pause background video" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5v14M15 5v14"/></svg></button>
       <button id="btn-sound" aria-label="Sound" aria-pressed="${!SoundManager.isMuted()}"></button>
     </header>
     <div class="lobby-stage">
@@ -211,7 +210,7 @@ function buildLobbyHTML() {
       <header class="rules-guide-header"><span>Player guide</span><h2 id="how-title">Rules &amp; instructions</h2><p>Buy properties, collect rent and be the last player standing.</p></header>
       <div class="rules-guide-facts"><span><strong>$1,500</strong> default cash</span><span><strong>2–5</strong> players</span><span><strong>5 sec</strong> default bid</span></div>
       <ol class="rules-steps">
-        <li class="rules-step"><span aria-hidden="true">01</span><div><strong>Roll &amp; move</strong><p>Roll the dice, follow the board and collect $200 when passing GO. Doubles give you another roll unless you go to jail.</p></div></li>
+        <li class="rules-step"><span aria-hidden="true">01</span><div><strong>Roll &amp; move</strong><p>Roll the dice, follow the board and collect $200 when passing GO. Doubles give you another roll unless you go to jail. New rooms draw a tax bill when you land on tax.</p></div></li>
         <li class="rules-step"><span aria-hidden="true">02</span><div><strong>Buy or auction</strong><p>Buy available properties or pass to auction. A valid bid resets the timer within the hard auction limit.</p></div></li>
         <li class="rules-step"><span aria-hidden="true">03</span><div><strong>Collect rent</strong><p>Earn rent when other players land on your properties. Select any board tile to inspect its deed and rent ladder.</p></div></li>
         <li class="rules-step"><span aria-hidden="true">04</span><div><strong>Trade &amp; build</strong><p>Use the trade panel to offer cash and properties. Complete a color group, then build evenly for higher rent.</p></div></li>
@@ -232,18 +231,28 @@ function setupPage() {
   howDialog.addEventListener('close', () => howButton.focus({ preventScroll: true }));
   const video = document.querySelector('.lobby-scene');
   const motion = matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 960px)');
+  const motionButton = document.getElementById('btn-motion');
+  let paused = localStorage.getItem('monotrade_background_paused') === 'true';
   const syncScene = () => {
-    if (!motion.matches) video.pause();
+    const eligible = motion.matches && lobbyState !== 'waiting';
+    motionButton.hidden = !eligible;
+    motionButton.setAttribute('aria-label', paused ? 'Play background video' : 'Pause background video');
+    motionButton.title = motionButton.getAttribute('aria-label');
+    motionButton.innerHTML = paused ? '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 5 12 7-12 7z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5v14M15 5v14"/></svg>';
+    if (!eligible || paused || document.hidden) { video.pause(); video.classList.remove('ready'); }
     else video.play().catch(() => {});
   };
   video.onplaying = () => video.classList.add('ready');
+  motionButton.onclick = () => { paused = !paused; localStorage.setItem('monotrade_background_paused', String(paused)); syncScene(); };
+  document.addEventListener('visibilitychange', syncScene);
+  sceneSync = syncScene;
   motion.onchange = syncScene;
   desktopTable.onchange = () => { if (lobbyState === 'waiting') refreshCard(); };
   wideRoom.onchange = () => {
     const settings = document.getElementById('room-settings');
     if (settings && !settings.contains(document.activeElement)) settings.open = wideRoom.matches;
   };
-  sceneCleanup = () => { motion.onchange = wideRoom.onchange = desktopTable.onchange = null; video.pause(); };
+  sceneCleanup = () => { motion.onchange = wideRoom.onchange = desktopTable.onchange = null; document.removeEventListener('visibilitychange', syncScene); sceneSync = null; video.pause(); };
   syncScene();
   const sound = document.getElementById('btn-sound');
   const updateSound = () => {
@@ -881,7 +890,7 @@ function renderTable(card) {
   const area = table.querySelector('.game-board-area');
   area.replaceChildren();
   destroyBoard();
-  const { boardEl, centerEl } = createBoard(area, { players: state.players });
+  const { boardEl, centerEl } = createBoard(area, { players: state.players, settings: state.lobbySettings });
   boardEl.querySelectorAll('.board-tile').forEach(tile => { tile.disabled = true; });
   centerEl.querySelector('.board-center-status').remove();
   const slot = centerEl.querySelector('.board-center-dice');
@@ -901,6 +910,7 @@ function refreshCard() {
   const active = card.contains(document.activeElement) ? document.activeElement : null;
   card.innerHTML = buildStateContent();
   renderTable(card);
+  sceneSync?.();
   card.querySelectorAll('.lobby-emoji-btn').forEach(btn => {
     btn.onclick = () => {
       const avatar = btn.dataset.emoji;

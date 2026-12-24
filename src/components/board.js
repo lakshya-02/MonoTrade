@@ -2,7 +2,7 @@
 // Renders a classic Monopoly board as an 11×11 CSS grid.
 // Exports createBoard(container, gameState) and updateBoard(gameState).
 
-import { GROUP_COLORS, getShortTileName } from '../utils/gameRulesView.js';
+import { GROUP_COLORS, getShortTileName, formatTileAmount } from '../utils/gameRulesView.js';
 import {
   getPlayerAvatar,
   getPlayerColor,
@@ -21,16 +21,18 @@ import '../styles/tiles.css';
 import '../styles/table-layout.css';
 
 import DEFAULT_BOARD from '../../server/board.json';
+import TAX_RULES from '../../server/taxRules.json';
 
 function tileLabel(space) {
   const place = space.country ? `${space.name}, ${space.country}` : space.name;
-  const amount = space.type === 'tax' ? space.amount : space.price;
-  return amount ? `${place} ($${amount})` : place;
+  const amount = formatTileAmount(space);
+  return amount ? `${place} (${amount})` : place;
 }
 
 function resolveBoardSpaces(gameState) {
   const board = gameState?.board;
-  return Array.isArray(board) && board.length === 40 ? board : DEFAULT_BOARD;
+  if (Array.isArray(board) && board.length === 40) return board;
+  return gameState?.settings?.taxRuleVersion === 1 ? DEFAULT_BOARD.map(space => space.type === 'tax' ? {...space, ...TAX_RULES[space.position]} : space) : DEFAULT_BOARD;
 }
 
 const GROUP_HEX = GROUP_COLORS;
@@ -135,8 +137,7 @@ function showBoardInspector(clickCallback, gameState) {
     const name = document.createElement('strong');
     name.textContent = space.name;
     const value = document.createElement('small');
-    const amount = space.type === 'tax' ? space.amount : space.price;
-    value.textContent = amount ? `$${amount}` : 'Special space';
+    value.textContent = formatTileAmount(space) || 'Special space';
     content.append(name, value);
     card.append(icon, content);
     card.addEventListener('click', () => {
@@ -200,7 +201,7 @@ function buildTile(space, edge) {
   if ((space.type === 'tax' && space.amount) || (space.price && ['property', 'railroad', 'utility'].includes(space.type))) {
     const price = document.createElement('div');
     price.className = 'tile-price';
-    price.textContent = `$${space.type === 'tax' ? space.amount : space.price}`;
+    price.textContent = formatTileAmount(space);
     content.appendChild(price);
   }
 
@@ -469,7 +470,7 @@ export function updateBoard(gameState) {
       const typeChanged = prev.type !== spaceData.type;
       const nameChanged = prev.name !== spaceData.name || prev.country !== spaceData.country;
       const groupChanged = prev.group !== spaceData.group;
-      const priceChanged = prev.price !== spaceData.price || prev.amount !== spaceData.amount;
+      const priceChanged = prev.price !== spaceData.price || prev.amount !== spaceData.amount || prev.taxMin !== spaceData.taxMin || prev.taxMax !== spaceData.taxMax;
 
       if (typeChanged || nameChanged || groupChanged || priceChanged) {
         ref.el.setAttribute('data-type', spaceData.type || 'property');
@@ -502,7 +503,7 @@ export function updateBoard(gameState) {
               priceEl.className = 'tile-price';
               content.appendChild(priceEl);
             }
-            priceEl.textContent = `$${spaceData.type === 'tax' ? spaceData.amount : spaceData.price}`;
+            priceEl.textContent = formatTileAmount(spaceData);
           } else if (priceEl) {
             priceEl.remove();
           }

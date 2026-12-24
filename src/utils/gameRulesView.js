@@ -195,3 +195,10 @@ export function getPropertyActionState(state, player, property) {
     unmortgage: canUnmortgageProperty(state, player, property)
   };
 }
+
+// Display the server-published range, never sample tax on the client.
+export function formatTileAmount(space) {
+  if (space?.type === 'tax' && Number.isFinite(space.taxMin) && Number.isFinite(space.taxMax)) return `$${space.taxMin}–${space.taxMax}`;
+  const amount = space?.type === 'tax' ? space.amount : space?.price;
+  return Number.isFinite(amount) ? `$${amount}` : '';
+}

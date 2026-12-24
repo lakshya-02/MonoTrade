@@ -447,7 +447,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       engine: null,
       visibility: isPublic ? 'public' : 'private',
       startsAt: null,
-      settings: roomSettings(data.settings, isPublic),
+      settings: roomSettings(data.settings, isPublic, 1, 1),
       deadlines: new Map(),
       rolls: new Map(),
       kickedPlayerIds: new Set(),
@@ -899,7 +899,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     if (room.visibility === 'public' && room.players.length > 1) return;
     const isPublic = room.players.length === 1 && settings.privateRoom === false;
     room.visibility = isPublic ? 'public' : 'private';
-    room.settings = roomSettings(settings, isPublic, room.players.length);
+    room.settings = roomSettings(settings, isPublic, room.players.length, room.settings?.taxRuleVersion);
     io.to(code).emit('lobby-settings-updated', { settings: room.settings, visibility: room.visibility });
     updatePublicCountdown(room);
   });

@@ -585,7 +585,7 @@ body.dark-theme .lobby-stage:has(.lobby-mode-grid) .lobby-card :is(.lobby-mode-c
 body.dark-theme .lobby-stage:has(.lobby-mode-grid) .lobby-card .lobby-emoji-btn {border-radius:12px;}
 @media(min-width:1000px){
   body.dark-theme .lobby-page:has(.lobby-mode-grid)::before {opacity:0;}
-  body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-scene.ready {opacity:0;}
+  body.dark-theme .lobby-page:has(.lobby-mode-grid) .lobby-scene.ready {opacity:1;filter:brightness(.58) saturate(.9);object-fit:cover;width:100vw;height:100dvh;}
   body.dark-theme .lobby-stage:has(.lobby-mode-grid) {
     display:grid;grid-template-columns:minmax(0,420px) minmax(0,520px);
     justify-content:center;align-content:center;align-items:center;
@@ -615,3 +615,9 @@ body.dark-theme .lobby-stage:has(.lobby-mode-grid) .lobby-card .lobby-emoji-btn 
   body.dark-theme .lobby-stage:has(.lobby-mode-grid) .lobby-card .lobby-home-heading {font-size:17px;}
   body.dark-theme .lobby-stage:has(.lobby-mode-grid) .lobby-card .lobby-mode-card {border-radius:14px;}
 }
+
+/* Original silent cinematic lobby video, with still hero as fallback. */
+body.dark-theme .lobby-page:has(.lobby-scene.ready) .lobby-intro-art {visibility:hidden;}
+body.dark-theme .lobby-page:has(.lobby-scene.ready) .lobby-card {background:#1b302bee;backdrop-filter:blur(4px);}
+body.dark-theme .lobby-page:has(.lobby-scene.ready) .lobby-intro {text-shadow:0 2px 5px #071b18;}
+#btn-motion[hidden] {display:none!important;}
