@@ -3,6 +3,10 @@ const { test, expect } = require('@playwright/test');
 for (const pip of [false, true]) {
   test(`practice auction ${pip ? 'against Pip' : 'alone'} settles and restores the turn clock`, async ({ page }) => {
     test.setTimeout(90000);
+    const rollThrottleErrors = [];
+    page.on('console', message => {
+      if (/\[game:roll\].*(already being processed|Too many requests)/i.test(message.text())) rollThrottleErrors.push(message.text());
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(() => {
@@ -24,10 +28,46 @@ for (const pip of [false, true]) {
     // Play through non-property landings using the real server dice.
     const auction = page.locator('body:not(:has(.card-modal-overlay[open])) .prop-btn-danger').filter({ hasText: /^Auction$/ });
     const action = page.locator('.card-dismiss-hint:visible, body:not(:has(dialog[open])) :is(.dice-roll-btn, .dice-end-turn-btn):visible:enabled');
-    while (true) {
+    // A solo turn can transition from End turn to Roll while WebKit is checking
+    // the old element's actionability. Re-read the authoritative phase and
+    // enabled controls after a timeout; only retry a genuinely superseded action.
+    const readActionState = () => page.evaluate(() => {
+      const state = window.gameState;
+      const visible = el => el && !!el.getBoundingClientRect().width && !!el.getBoundingClientRect().height && getComputedStyle(el).visibility !== 'hidden';
+      const dialogOpen = !!document.querySelector('dialog[open]');
+      const candidates = ['.card-dismiss-hint', '.dice-roll-btn', '.dice-end-turn-btn'];
+      return {
+        phase: state.phase,
+        turn: state.currentTurnPlayerId,
+        pending: state.pendingAction?.type || null,
+        positions: state.players.map(p => [p.id, p.position]),
+        available: candidates.filter(selector => {
+          const el = document.querySelector(selector);
+          return visible(el) && !el.disabled && (selector === '.card-dismiss-hint' || !dialogOpen);
+        })
+      };
+    });
+    for (let attempts = 0; ; attempts++) {
+      expect(attempts, 'Expected a buy-decision before the bounded practice loop ends').toBeLessThan(75);
       await action.or(auction).first().waitFor({ timeout: 15000 });
       if (await auction.isVisible()) break;
-      await action.first().click({ timeout: 5000 });
+      const before = await readActionState();
+      const selected = before.available[0];
+      if (!selected) {
+        await expect.poll(async () => (await auction.isVisible()) || (await readActionState()).available.length > 0).toBeTruthy();
+        continue;
+      }
+      try {
+        await page.locator(selected + ':visible:enabled').first().click({ timeout: 1500 });
+      } catch (error) {
+        if (error.name !== 'TimeoutError') throw error;
+        const after = await readActionState();
+        const progressed = JSON.stringify([before.phase, before.turn, before.pending, before.positions]) !== JSON.stringify([after.phase, after.turn, after.pending, after.positions]);
+        // Pip can own the next turn with no human controls enabled yet.
+        // The next bounded wait still requires a real action or buy decision.
+        const superseded = !after.available.includes(selected);
+        if (!progressed || !superseded) throw error;
+      }
     }
     await auction.click();
     await expect(clock).toHaveText('Ⅱ');
@@ -38,6 +78,7 @@ for (const pip of [false, true]) {
     await page.locator('#auction-bid-btn').click();
     await expect(page.locator('#auction-modal-overlay')).toHaveCount(0);
     await expect(clock).toHaveText(/^(30|2\d)$/);
+    expect(rollThrottleErrors).toEqual([]);
     expect(await page.evaluate(pos => {
       const state = window.gameState;
       return state.players.find(p => p.id === state.myPlayerId).properties.includes(pos);

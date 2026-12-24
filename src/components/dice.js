@@ -8,6 +8,23 @@ let resultEl = null;
 let availabilityEl = null;
 let statusEl = null;
 let styleInjected = false;
+let rollGeneration = 0;
+const activeDieAnimations = new Set();
+
+export function cancelDiceAnimation() {
+  rollGeneration += 1;
+  for (const animation of activeDieAnimations) animation.cancel();
+  activeDieAnimations.clear();
+  const dice = [die1El, die2El];
+  const wasRolling = dice.some(die => die?.dataset.pendingFace);
+  for (const die of dice) {
+    if (die?.dataset.pendingFace) settleDie(die, Number(die.dataset.pendingFace));
+  }
+  if (wasRolling && dice.every(die => die?.dataset.settledFace)) {
+    renderResult(...dice.map(die => Number(die.dataset.settledFace)));
+  }
+}
+
 
 const DOT_MAP = {
   1: ['mc'],
@@ -81,6 +98,20 @@ function injectStyles() {
     .die-face[data-val="4"] { transform: rotateX(90deg) translateZ(30px); }
     .die-face[data-val="5"] { transform: rotateY(-90deg) translateZ(30px); }
     .die-face[data-val="6"] { transform: rotateY(180deg) translateZ(30px); }
+
+    /* The actual result is flat and explicit: nested 3D contexts can render
+       the back of a cube (or no face) in some browser compositors. Preserve
+       the full cube for the transient roll, not the authoritative result. */
+    .die-cube[data-settled-face] {
+      transform: none !important;
+      transform-style: flat;
+    }
+    .die-cube[data-settled-face] .die-face:not(.settled-face) { display: none; }
+    .die-cube[data-settled-face] .die-face.settled-face {
+      display: grid;
+      transform: none !important;
+      backface-visibility: visible;
+    }
 
     .die-dot {
       display: none;
@@ -194,6 +225,17 @@ function createFace(value) {
   return face;
 }
 
+function settleDie(element, value) {
+  element.style.transform = toDiceTransform(value);
+  element.dataset.settledFace = String(value);
+  delete element.dataset.pendingFace;
+  for (const face of element.querySelectorAll('.die-face')) {
+    const active = face.dataset.val === String(value);
+    face.classList.toggle('settled-face', active);
+    face.setAttribute('aria-hidden', String(!active));
+  }
+}
+
 function createSingleDie(label) {
   const wrapper = document.createElement('div');
   wrapper.className = 'die-perspective';
@@ -206,6 +248,7 @@ function createSingleDie(label) {
     cube.appendChild(createFace(value));
   }
 
+  settleDie(cube, 1);
   wrapper.appendChild(cube);
   return { wrapper, cube };
 }
@@ -222,6 +265,7 @@ export function createDiceRow() {
 }
 
 export function createDice(container) {
+  cancelDiceAnimation();
 
   const area = document.createElement('div');
   area.className = 'dice-area';
@@ -275,14 +319,15 @@ function renderResult(v1, v2) {
   }
 }
 
-function animateDie(element, value, delay, reverse = false) {
-  const finalTransform = toDiceTransform(value);
+function animateDie(element, value, delay, reverse = false, generation) {
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (reduceMotion || typeof element.animate !== 'function') {
-    element.style.transform = finalTransform;
+    settleDie(element, value);
     return Promise.resolve();
   }
 
+  element.dataset.pendingFace = String(value);
+  delete element.dataset.settledFace;
   const direction = reverse ? -1 : 1;
   const duration = 990;
   const landing = toDiceTransform(value, { x: 2, y: 2 * direction });
@@ -301,12 +346,16 @@ function animateDie(element, value, delay, reverse = false) {
     },
   );
 
+  activeDieAnimations.add(animation);
+  let timeout;
   return Promise.race([
     animation.finished.catch(() => undefined),
-    new Promise((resolve) => setTimeout(resolve, duration + delay + 100)),
+    new Promise((resolve) => { timeout = setTimeout(resolve, duration + delay + 100); }),
   ]).finally(() => {
+    clearTimeout(timeout);
+    activeDieAnimations.delete(animation);
     animation.cancel();
-    element.style.transform = finalTransform;
+    if (generation === rollGeneration) settleDie(element, value);
   });
 }
 
@@ -320,22 +369,25 @@ export async function rollDice(v1, v2) {
     isDoubles: first === second,
   };
 
+  cancelDiceAnimation();
+  const generation = rollGeneration;
   if (!die1El || !die2El) return result;
   if (resultEl) resultEl.textContent = '';
   if (statusEl) statusEl.textContent = 'Dice rolling.';
 
   await Promise.all([
-    animateDie(die1El, first, 0),
-    animateDie(die2El, second, 60, true),
+    animateDie(die1El, first, 0, false, generation),
+    animateDie(die2El, second, 60, true, generation),
   ]);
-  renderResult(first, second);
+  if (generation === rollGeneration) renderResult(first, second);
   return result;
 }
 
 export function showDiceResult(v1, v2) {
+  cancelDiceAnimation();
   if (!die1El || !die2El) return;
-  die1El.style.transform = toDiceTransform(v1);
-  die2El.style.transform = toDiceTransform(v2);
+  settleDie(die1El, v1);
+  settleDie(die2El, v2);
   renderResult(Number(v1), Number(v2));
 }
 

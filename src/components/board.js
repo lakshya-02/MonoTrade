@@ -42,7 +42,33 @@ let tokensLayerEl = null;
 let playerTokens = {}; // playerId -> tokenElement
 let boardResizeObserver = null;
 let lastBoardState = null;
-let movementRevision = 0;
+let activeTokenMove = null;
+const landingTimers = new WeakMap();
+
+function finishTokenPositionTransitions(token) {
+  for (const animation of token.getAnimations?.() || []) {
+    if (['left', 'top', 'transform', 'translate'].includes(animation.transitionProperty)) animation.finish();
+  }
+}
+
+function clearLanding(token) {
+  clearTimeout(landingTimers.get(token));
+  landingTimers.delete(token);
+  token.classList.remove('landing');
+}
+
+// Resolve an interrupted presentation immediately and remove its marker, rather
+// than allowing an old timer to move the pawn after reconnect or state refresh.
+export function cancelTokenMovement() {
+  const movement = activeTokenMove;
+  activeTokenMove = null;
+  if (!movement) return;
+  clearTimeout(movement.timer);
+  movement.token.removeAttribute('data-moving-position');
+  clearLanding(movement.token);
+  finishTokenPositionTransitions(movement.token);
+  movement.resolve();
+}
 let inspectorDialog = null;
 
 // Only bundled artwork enters this parser. Names and prices use textContent.
@@ -208,7 +234,7 @@ function buildTile(space, edge) {
  */
 export function createBoard(container, gameState, clickCallback) {
 
-  movementRevision++;
+  cancelTokenMovement();
   tileRefs = {};
   const spaces = resolveBoardSpaces(gameState);
 
@@ -294,11 +320,6 @@ export function createBoard(container, gameState, clickCallback) {
     if (lastBoardState) {
       // Snap to the resized tile immediately. Only game moves should animate.
       updateBoard(lastBoardState);
-      for (const token of Object.values(playerTokens)) {
-        for (const animation of token.getAnimations()) {
-          if (['left', 'top'].includes(animation.transitionProperty)) animation.finish();
-        }
-      }
     }
   };
   if (boardResizeObserver) boardResizeObserver.disconnect();
@@ -317,7 +338,7 @@ export function createBoard(container, gameState, clickCallback) {
  */
 export function updateBoard(gameState) {
   if (!boardEl || !gameState) return;
-  movementRevision++;
+  cancelTokenMovement();
   lastBoardState = gameState;
 
   const players = gameState.players || [];
@@ -415,12 +436,17 @@ export function updateBoard(gameState) {
         token.style.top = `${tile.offsetTop + tile.offsetHeight / 2}px`;
         token.style.setProperty('--token-dx', `${x}px`);
         token.style.setProperty('--token-dy', `${y}px`);
+        // A server snapshot (or a viewport reflow) is a snap, not a move.
+        token.removeAttribute('data-moving-position');
+        clearLanding(token);
+        finishTokenPositionTransitions(token);
       });
     });
 
     // Clean up bankrupt, disconnected, or left player tokens
     Object.keys(playerTokens).forEach(id => {
       if (!activePlayerIds.has(id)) {
+        clearLanding(playerTokens[id]);
         playerTokens[id].remove();
         delete playerTokens[id];
       }
@@ -580,38 +606,42 @@ export function updateBoard(gameState) {
  * @returns {Promise<void>}
  */
 export function animateTokenMove(playerId, fromPos, toPos, gameState, teleportToPos, teleportInJail) {
+  cancelTokenMovement();
   const token = playerTokens[playerId];
-  const player = gameState.players?.find((candidate) => candidate.id === playerId);
+  if (!token) return Promise.resolve();
+  clearLanding(token);
   const steps = getMovementPath(fromPos, toPos);
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const stepDuration = reducedMotion ? 0 : Math.min(86, Math.ceil(1350 / Math.max(1, steps.length)));
-  const revision = ++movementRevision;
-  const isCurrent = () => revision === movementRevision && playerTokens[playerId] === token && token?.isConnected;
-
-  const moveTokenTo = (position) => {
-    const tile = tileRefs[position]?.el;
-    if (!tile || !token) return;
-    token.style.left = `${tile.offsetLeft + tile.offsetWidth * 0.5}px`;
-    token.style.top = `${tile.offsetTop + tile.offsetHeight * 0.5}px`;
-    token.style.setProperty('--token-dx', '0px');
-    token.style.setProperty('--token-dy', '0px');
-    token.setAttribute('data-moving-position', String(position));
-  };
+  const stepDuration = Math.min(86, Math.ceil(1350 / Math.max(1, steps.length)));
+  const finalPosition = teleportToPos ?? toPos;
+  const isTeleport = finalPosition !== toPos;
 
   return new Promise((resolve) => {
+    const movement = { token, timer: null, resolve };
+    activeTokenMove = movement;
+    const isCurrent = () => activeTokenMove === movement && playerTokens[playerId] === token && token.isConnected;
     let stepIndex = 0;
+
+    const moveTokenTo = (position, track = true) => {
+      const tile = tileRefs[position]?.el;
+      if (!tile) return;
+      token.style.left = `${tile.offsetLeft + tile.offsetWidth * 0.5}px`;
+      token.style.top = `${tile.offsetTop + tile.offsetHeight * 0.5}px`;
+      token.style.setProperty('--token-dx', '0px');
+      token.style.setProperty('--token-dy', '0px');
+      if (track) token.setAttribute('data-moving-position', String(position));
+    };
 
     const finish = () => {
       if (!isCurrent()) { resolve(); return; }
-      const finalPosition = teleportToPos !== undefined ? teleportToPos : toPos;
-      moveTokenTo(finalPosition);
-      if (player) {
-        player.position = finalPosition;
-        if (teleportInJail !== undefined) player.inJail = teleportInJail;
-      }
-      if (token) {
+      moveTokenTo(finalPosition, !reducedMotion);
+      if (teleportInJail !== undefined) token.classList.toggle('in-jail', teleportInJail);
+      finishTokenPositionTransitions(token);
+      token.removeAttribute('data-moving-position');
+      activeTokenMove = null;
+      if (!reducedMotion) {
         token.classList.add('landing');
-        setTimeout(() => token.classList.remove('landing'), reducedMotion ? 0 : 260);
+        landingTimers.set(token, setTimeout(() => clearLanding(token), 260));
       }
       resolve();
     };
@@ -619,24 +649,18 @@ export function animateTokenMove(playerId, fromPos, toPos, gameState, teleportTo
     const advance = () => {
       if (!isCurrent()) { resolve(); return; }
       if (stepIndex >= steps.length) {
-        if (teleportToPos !== undefined && teleportToPos !== toPos && !reducedMotion) {
-          setTimeout(finish, 130);
-        } else {
-          finish();
-        }
+        if (isTeleport) movement.timer = setTimeout(finish, 130);
+        else finish();
         return;
       }
-
       moveTokenTo(steps[stepIndex]);
       stepIndex += 1;
-      if (stepDuration === 0) {
-        advance();
-      } else {
-        setTimeout(advance, stepDuration);
-      }
+      movement.timer = setTimeout(advance, stepDuration);
     };
 
-    advance();
+    // Reduced motion and non-dice jumps snap to the authoritative destination.
+    if (reducedMotion || steps.length > 12) finish();
+    else advance();
   });
 }
 
@@ -658,7 +682,8 @@ export function getDiceSlot() {
 
 export function destroyBoard() {
   closeBoardInspector();
-  movementRevision++;
+  cancelTokenMovement();
+  for (const token of Object.values(playerTokens)) clearLanding(token);
   boardResizeObserver?.disconnect();
   boardResizeObserver = null;
   boardEl = null;

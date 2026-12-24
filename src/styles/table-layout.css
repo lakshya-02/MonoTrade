@@ -372,3 +372,9 @@ body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-b
 }
 body.dark-theme.game-active .game-layout .turn-badge {background:#efc76e;color:#102b2a;}
 body.dark-theme.game-active .game-layout .share-game-copy {background:#55d6a4;color:#102b2a;border-color:#55d6a4;box-shadow:none;}
+/* Durable server activity is available from the compact left-side room tools. */
+body.dark-theme.game-active .game-layout .activity-history-btn {color:#efc76e;min-height:36px;}
+body.dark-theme.game-active .activity-history-dialog .info-modal-card {background:#1a3b39;border-color:#4b716b;color:#f4f7f2;max-width:min(480px,94vw);}
+body.dark-theme.game-active .activity-history-dialog #activity-history-list {max-height:min(52dvh,380px);overflow:auto;list-style:none;padding:0;margin:14px 0;display:grid;gap:6px;}
+body.dark-theme.game-active .activity-history-dialog #activity-history-list li {display:grid;grid-template-columns:65px 1fr;gap:10px;background:#102b2a;border:1px solid #4b716b;border-radius:9px;padding:10px;color:#f4f7f2;font:500 13px/1.45 Inter,sans-serif;overflow-wrap:anywhere;}
+body.dark-theme.game-active .activity-history-dialog #activity-history-list li strong {color:#efc76e;font-weight:750;}

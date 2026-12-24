@@ -59,13 +59,13 @@ test('music follows master mute, visibility and the saved room setting', async (
   }
 
   await page.locator('#btn-practice').click();
-  await page.locator('.room-details').click();
+  await page.getByRole('button', { name: 'Room settings', exact: true }).click();
   expect(await page.evaluate(() => window.tracks.map(track => track.loop))).toEqual([true]);
   const toggle = page.getByRole('checkbox', { name: 'Background music' });
   await toggle.uncheck();
   expect(await paused()).toBe(true);
   await page.reload();
-  await page.locator('.room-details').click();
+  await page.getByRole('button', { name: 'Room settings', exact: true }).click();
   await expect(toggle).not.toBeChecked();
   expect(await page.evaluate(() => window.tracks.length)).toBe(0);
   await toggle.check();

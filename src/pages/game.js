@@ -5,7 +5,7 @@
 
 import { clearReconnectToken, getReconnectToken, saveReconnectToken, state as globalState } from '../main.js';
 import { transport } from '../network/transport.js';
-import { createBoard, updateBoard, animateTokenMove, destroyBoard } from '../components/board.js';
+import { createBoard, updateBoard, animateTokenMove, cancelTokenMovement, destroyBoard } from '../components/board.js';
 import {
   createDice,
   rollDice,
@@ -13,11 +13,13 @@ import {
   setRollButtonState,
   setRollCallback,
   showDiceResult,
+  cancelDiceAnimation,
 } from '../components/dice.js';
 import { getRollMovement } from '../utils/boardPositionMap.js';
 import { DiceRollController, DICE_ROLL_STATES } from '../controllers/diceRollController.js';
 import { createPlayerPanel, updatePlayerPanel } from '../components/playerPanel.js';
 import { addEvent, clearEvents } from '../components/eventLog.js';
+import { renderActivityHistory, showActivityHistory } from '../components/activityHistory.js';
 import { createChat, addChatMessage, toggleChat, updateChatRecipients } from '../components/chat.js';
 import { canTrade, syncTradeModal, showTradeModal, showTradeProposal, closeTradeModal, showPendingTradeProposal } from '../components/tradeModal.js';
 import { showAuctionModal, closeAuction } from '../components/auctionModal.js';
@@ -99,6 +101,7 @@ let activeKeyDownHandler = null;
 let panelMediaController;
 let diceRollController = null;
 let gameRenderGeneration = 0;
+let activeRollPresentation = null;
 let synchronized = false;
 let joinRetryTimer = null;
 let joinRetryCount = 0;
@@ -251,6 +254,7 @@ function showRoomRecovery(message) {
   synchronized = false;
   clearRollCooldown();
   gameRenderGeneration += 1;
+  cancelRollPresentation();
   diceRollController?.reset({ disconnected: true });
   clearInterval(timerInterval);
   closeCardDrawModal();
@@ -602,9 +606,15 @@ function updateTurnIndicator() {
 // A newer snapshot can arrive while the dice or pawn are still moving.
 let latestSnapshot;
 let clockOffset;
+function cancelRollPresentation() {
+  activeRollPresentation = null;
+  cancelTokenMovement();
+  cancelDiceAnimation();
+}
 function rememberSnapshot(snapshot) {
   latestSnapshot = snapshot;
   clockOffset = snapshot?.serverTime ? Date.now() - snapshot.serverTime : 0;
+  renderActivityHistory(snapshot);
 }
 
 function updateLocalState(serverState, { deferBoard = false, deferOverlays = false } = {}) {
@@ -613,7 +623,14 @@ function updateLocalState(serverState, { deferBoard = false, deferOverlays = fal
   clearTimeout(joinRetryTimer);
   joinRetryCount = 0;
   document.querySelector('.game-recovery-dialog[open]')?.close();
-  if (serverState !== latestSnapshot) rememberSnapshot(serverState);
+  if (serverState !== latestSnapshot) {
+    // Cancel accepted visual playback, not a still-pending roll request.
+    if (activeRollPresentation) {
+      cancelRollPresentation();
+      diceRollController?.reset({ superseded: true });
+    }
+    rememberSnapshot(serverState);
+  }
 
   gameState.board = serverState.board || gameState.board;
   gameState.settings = serverState.settings || gameState.settings;
@@ -857,6 +874,7 @@ export function render(container, roomCode) {
   lastPanelSec = 0;
   clockOffset = 0;
   latestSnapshot = undefined;
+  cancelRollPresentation();
   gameRenderGeneration += 1;
   diceRollController?.destroy();
   diceRollController = null;
@@ -1016,6 +1034,12 @@ export function render(container, roomCode) {
   settingsButton.className = 'room-details';
   settingsButton.textContent = 'Room settings';
   sharePanel.append(settingsButton);
+  const historyButton = document.createElement('button');
+  historyButton.type = 'button';
+  historyButton.className = 'room-details activity-history-btn';
+  historyButton.textContent = 'Game history';
+  historyButton.onclick = () => showActivityHistory(latestSnapshot, openGameDialog, historyButton);
+  sharePanel.append(historyButton);
   settingsButton.onclick = () => {
     const rules = gameState.settings || globalState.lobbySettings || {};
     const dialog = document.createElement('dialog');
@@ -1306,6 +1330,7 @@ function wireSocketEvents() {
     closeCardDrawModal();
     // Invalidate any in-flight roll before rejoining with a fresh snapshot.
     gameRenderGeneration += 1;
+    cancelRollPresentation();
     closeTradeModal();
     closeAuction();
     hidePropertyCard();
@@ -1392,13 +1417,23 @@ function wireSocketEvents() {
     const listenerGeneration = gameRenderGeneration;
     const { playerId, requestId, dice, result } = data;
     if (!synchronized || data.gameState?.roomCode !== gameState.roomCode) return;
-    const player = getPlayer(playerId);
 
     const accepted = playerId === gameState.myPlayerId
       ? diceRollController?.receiveResult(requestId)
       : diceRollController?.beginRemoteResult(requestId);
     if (accepted === false) return;
     if (playerId === gameState.myPlayerId) syncRollCooldown(data.rollReadyAt, data.serverTime ?? data.gameState.serverTime);
+    const superseded = activeRollPresentation !== null;
+    cancelRollPresentation();
+    // A newer accepted roll begins from the preceding authoritative endpoint,
+    // not an intermediate presentation tile.
+    if (superseded && latestSnapshot) updateLocalState(latestSnapshot);
+    const player = getPlayer(playerId);
+    const presentation = {};
+    activeRollPresentation = presentation;
+    const isCurrent = () => activeRollPresentation === presentation
+      && listenerGeneration === gameRenderGeneration
+      && latestSnapshot === data.gameState;
 
     addEvent(
       `${player?.name || 'Player'} rolled ${dice[0]} and ${dice[1]} (${dice[0] + dice[1]})${dice[0] === dice[1] ? ', doubles' : ''}.`,
@@ -1411,14 +1446,13 @@ function wireSocketEvents() {
       : Object.values(data.gameState?.players || {});
     const finalPlayerState = finalPlayers.find(candidate => candidate.id === playerId);
     const movement = getRollMovement(oldPosition, dice, finalPlayerState?.position ?? result?.position ?? oldPosition, result?.events);
-    const animationState = structuredClone(gameState);
     rememberSnapshot(data.gameState);
 
     try {
       diceRollController?.transition(DICE_ROLL_STATES.ROLLING, { playerId, requestId });
       SoundManager.playDiceRoll();
       await withTimeout(rollDice(dice[0], dice[1]), 1200);
-      if (listenerGeneration !== gameRenderGeneration || latestSnapshot !== data.gameState) return;
+      if (!isCurrent()) return;
 
       if (result?.position !== undefined) {
         diceRollController?.transition(DICE_ROLL_STATES.CAMERA_FOCUS, { position: result.position });
@@ -1429,13 +1463,13 @@ function wireSocketEvents() {
             playerId,
             oldPosition,
             movement.toPosition,
-            animationState,
+            null,
             movement.teleportPosition,
             finalPlayerState?.inJail,
           ),
           5000,
         );
-        if (listenerGeneration !== gameRenderGeneration || latestSnapshot !== data.gameState) return;
+        if (!isCurrent()) return;
       }
 
       diceRollController?.transition(DICE_ROLL_STATES.RESOLVING_TILE, { playerId });
@@ -1458,12 +1492,13 @@ function wireSocketEvents() {
         showCardDrawModal(cardDrawEvent.cardType, cardDrawEvent.card);
       }
     } catch (error) {
-      if (listenerGeneration !== gameRenderGeneration || latestSnapshot !== data.gameState) return;
+      if (!isCurrent()) return;
       console.error('[game] Roll presentation failed:', error);
       updateLocalState(data.gameState);
       setDiceStatus('The result was applied, but its animation could not finish.');
     } finally {
-      if (listenerGeneration === gameRenderGeneration) {
+      if (isCurrent()) {
+        activeRollPresentation = null;
         diceRollController?.complete({ playerId, requestId });
         updateActions();
       }
@@ -1781,6 +1816,7 @@ export function destroyGame() {
   panelMediaController?.abort();
   document.querySelectorAll('dialog.game-dialog').forEach(dialog => dialog.close());
   gameRenderGeneration += 1;
+  cancelRollPresentation();
   document.documentElement.classList.remove('game-active-root');
   document.body.classList.remove('game-active');
   document.body.classList.remove('game-sidebar-open');
