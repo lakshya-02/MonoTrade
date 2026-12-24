@@ -1,5 +1,6 @@
 const {test,expect}=require('@playwright/test');
 const baseURL=process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
+test.use({reducedMotion:'reduce'});
 
 test('game history exposes saved server activity and remains accessible after refresh',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
@@ -15,10 +16,10 @@ test('game history exposes saved server activity and remains accessible after re
   await expect.poll(()=>page.evaluate(()=>Number.isInteger(window.historyQAPosition))).toBe(true);
   await expect.poll(()=>page.evaluate(()=>window.gameState.players.find(p=>p.id===window.historyQAPlayer)?.position)).toBe(await page.evaluate(()=>window.historyQAPosition));
   const clearDecision = async () => {
-    const buy=page.getByRole('button',{name:/^Buy \$/});
-    if(await buy.isVisible()) { await buy.click(); await expect(page.locator('.prop-overlay[open]')).toHaveCount(0); }
     const card=page.locator('.card-dismiss-hint');
     if(await card.isVisible()) await card.click();
+    const buy=page.getByRole('button',{name:/^Buy \$/});
+    if(await buy.isVisible()) { await buy.click(); await expect(page.locator('.prop-overlay[open]')).toHaveCount(0); }
   };
   await clearDecision();
   const open=page.getByRole('button',{name:'Game history',exact:true});
@@ -35,4 +36,32 @@ test('game history exposes saved server activity and remains accessible after re
   await open.click();
   await expect(dialog.locator('#activity-history-list li').first()).toBeVisible();
   await expect(dialog.locator('#activity-history-list')).not.toContainText('No game activity yet.');
+});
+
+test('tall phone shows live seat ledger and server history without obscuring the board', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(baseURL);
+  await page.locator('#username-input').fill('MobileLedgerQA');
+  await page.locator('#btn-practice').click();
+  const roster=page.locator('.game-center-area .sidebar-players');
+  await expect(roster.locator('.player-card')).toHaveCount(2);
+  await expect(roster.locator('.is-turn .turn-badge')).toHaveText('Your turn');
+  await expect(roster.locator('.pc-property-count')).toHaveText(['0 deeds','0 deeds']);
+  const preview=page.getByRole('region',{name:'Recent game activity'});
+  await expect(preview).toBeInViewport();
+  await page.locator('.dice-roll-btn').click();
+  await expect(preview.locator('li').first()).not.toContainText('No game activity yet.');
+  await expect.poll(()=>page.evaluate(()=>!document.querySelector('.die-cube[data-pending-face]'))).toBeTruthy();
+  const card=page.locator('.card-dismiss-hint');
+  if(await card.isVisible()) await card.click();
+  const buy=page.getByRole('button',{name:/^Buy \$/});
+  if(await buy.isVisible()) {await buy.click();await expect(page.locator('.prop-overlay[open]')).toHaveCount(0);}
+  const open=preview.getByRole('button',{name:'View history'});
+  await open.click();
+  await expect(page.getByRole('dialog',{name:'Game history'})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  await page.setViewportSize({width:360,height:640});
+  await expect(preview).toBeHidden();
+  await expect(page.locator('.monopoly-board')).toBeInViewport();
 });

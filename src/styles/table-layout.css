@@ -481,3 +481,66 @@ body.dark-theme #lobby-page:has(.room-table) #btn-start-game:enabled:hover {back
     #lobby-page:has(.room-table) .room-fields .room-privacy {grid-column:1/-1;}
   }
 }
+/* Game HUD: compact seat ledgers, clear active turn and deed count at a glance. */
+body.dark-theme.game-active .game-layout .sidebar-players {padding:8px;}
+body.dark-theme.game-active .game-layout .player-panel-header {display:block;padding:4px 8px 8px;color:#b5cbc4;font:500 12px/1.4 Inter,sans-serif;text-transform:none;letter-spacing:0;}
+body.dark-theme.game-active .game-layout .player-card {padding:8px 12px;gap:4px;border:1px solid transparent;min-height:64px;background:transparent;}
+body.dark-theme.game-active .game-layout .player-card.is-turn {background:#243f36;border-color:#a98d55;animation:none;}
+body.dark-theme.game-active .game-layout .player-card.is-self:not(.is-turn) {background:#1e3931;}
+body.dark-theme.game-active .game-layout .player-card .pc-top-row {padding-right:0;min-width:0;}
+body.dark-theme.game-active .game-layout .player-card.is-turn .pc-top-row {padding-right:64px;}
+body.dark-theme.game-active .game-layout .pc-info {min-width:0;}
+body.dark-theme.game-active .game-layout .pc-name {font-size:14px;color:#f4f4e8;font-weight:600;}
+body.dark-theme.game-active .game-layout .pc-money {font-size:15px;font-weight:650;color:#c9e5c7;}
+body.dark-theme.game-active .game-layout .pc-money.flash-gain {color:#8bdea5;}
+body.dark-theme.game-active .game-layout .pc-money.flash-loss {color:#ffb9a6;}
+body.dark-theme.game-active .game-layout .pc-props {display:flex;align-items:center;gap:5px;padding:0 0 0 42px;min-width:0;}
+body.dark-theme.game-active .game-layout .pc-property-count {color:#b5cbc4;font:500 11px/1.2 Inter,sans-serif;white-space:nowrap;}
+body.dark-theme.game-active .game-layout .pc-prop-dot {width:7px;height:7px;border-radius:2px;}
+body.dark-theme.game-active .game-layout .pc-prop-label {font:500 10px/1.2 Inter,sans-serif;color:#b5cbc4;}
+body.dark-theme.game-active .game-layout .turn-badge {text-transform:none;letter-spacing:0;font-size:10px;padding:3px 6px;top:10px;right:8px;}
+body.dark-theme.game-active .game-layout .portfolio-empty-state {font:500 13px/1.6 Inter,sans-serif;color:#b5cbc4;border:1px dashed #45645c;}
+@media(max-width:720px) and (max-aspect-ratio:3/5) {
+  body.dark-theme.game-active .game-center-area > .sidebar-players .player-panel-header {display:none;}
+  body.dark-theme.game-active .game-center-area > .sidebar-players .player-card {padding:6px 8px;gap:3px;}
+  body.dark-theme.game-active .game-center-area > .sidebar-players .player-card.is-turn .pc-top-row {padding-right:0;}
+  body.dark-theme.game-active .game-center-area > .sidebar-players .pc-props {display:flex;padding:0 0 0 36px;gap:3px;}
+  body.dark-theme.game-active .game-center-area > .sidebar-players .pc-prop-dot,body.dark-theme.game-active .game-center-area > .sidebar-players .pc-prop-label {display:none;}
+  body.dark-theme.game-active .game-center-area > .sidebar-players .pc-property-count {font-size:10px;}
+  body.dark-theme.game-active .game-center-area > .sidebar-players .turn-badge {font-size:9px;top:auto;bottom:4px;right:5px;padding:2px 4px;}
+}
+/* On tall phones, reclaim otherwise empty space below the board for the
+   server-recorded game history. Short screens keep the board and roster first. */
+.mobile-table-activity {display:none;}
+@media(max-width:720px) and (min-height:760px) and (max-aspect-ratio:3/5) {
+  body.game-active .game-layout .game-center-area:has(> .sidebar-players) {
+    grid-template-rows:84px minmax(0,min(calc(100vw - 8px),calc(100dvh - 190px))) 80px minmax(0,1fr);
+  }
+  body.dark-theme.game-active .game-center-area > .mobile-table-activity {
+    display:grid;align-content:start;gap:4px;overflow:auto;min-height:0;
+    max-height:146px;margin:0 4px;padding:8px 12px;background:#1b3531;border:1px solid #45645c;border-radius:12px;
+    color:#d4e2d5;font:500 12px/1.4 Inter,sans-serif;
+  }
+  .mobile-table-activity header {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .mobile-table-activity h2 {font:600 13px/1.3 Inter,sans-serif;margin:0;}
+  .mobile-table-activity .mobile-history-btn {min-height:34px;border:1px solid #55756a;border-radius:8px;background:#142d2a;color:#eac477;padding:4px 8px;font:600 12px/1.2 Inter,sans-serif;}
+  .mobile-table-activity .mobile-history-btn:focus-visible {outline:2px solid #eac477;outline-offset:2px;}
+  .mobile-table-activity ol {list-style:none;margin:0;padding:0;display:grid;gap:4px;}
+  .mobile-table-activity li {display:grid;grid-template-columns:56px 1fr;gap:8px;border-top:1px solid #45645c;padding-block:4px;}
+  .mobile-table-activity li:only-child:not(:has(strong)) {display:block;color:#b5cbc4;}
+  .mobile-table-activity li strong {color:#b5cbc4;font-weight:500;}
+  .mobile-table-activity li span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+}
+@media(min-width:1101px) {
+  body.dark-theme.game-active .game-layout .game-sidebar > .sidebar-players {max-height:min(56dvh,460px);}
+  body.dark-theme.game-active .game-layout .player-panel:has(.player-card:nth-child(6)) .player-card {padding-block:5px;min-height:56px;}
+}
+/* Subtle, original city skyline gives the table its own identity without
+   competing with the legible dice or action text. */
+body.dark-theme.game-active .game-board-area .board-center {
+  background-color:#102b2a;
+  background-image:linear-gradient(180deg,#102b2a 4%,#102b2ae8 63%,#102b2a90 100%),url('/skyline.svg#still');
+  background-repeat:no-repeat;
+  background-position:center,bottom center;
+  background-size:100% 100%,100% 100%;
+}

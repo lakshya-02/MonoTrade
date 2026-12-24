@@ -34,40 +34,43 @@ export function showAuctionModal(property, players, currentPlayerId, auctionStat
     <style>
       .auction-overlay {
         --paper:#fffefa; --ink:#113b37; --wash:#eaf2ef; --muted:#496761; --line:#cdded9;
-        width:min(420px, 94vw); max-height:94dvh; margin:auto; padding:0;
+        width:min(490px, calc(100vw - 24px)); max-height:94dvh; margin:auto; padding:0;
         color:var(--ink); background:var(--paper); border:1px solid var(--line);
         border-radius:20px; box-shadow:0 18px 66px #00191655;
-        font:500 15px/1.28 var(--font-heading); font-variant-numeric:tabular-nums;
+        font:400 14px/1.45 Inter,sans-serif; font-variant-numeric:tabular-nums;
       }
       body.dark-theme .auction-overlay {
-        --paper:#103936; --ink:#f1fcf9; --wash:#204a46; --muted:#b8d5d0; --line:#37605d;
+        --paper:#1a302d; --ink:#f5f1e6; --wash:#122521; --muted:#c0cec5; --line:#49605a;
       }
       .auction-overlay::backdrop { background:#031e2477 }
-      .auction-card { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; padding:18px; overflow-wrap:anywhere }
+      .auction-card { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding:20px; overflow-wrap:anywhere }
       .auction-prop-banner,.auction-lead,.auction-custom-row,.auction-history li {
         display:flex; align-items:center; gap:10px; justify-content:space-between;
       }
-      .auction-prop-banner { justify-content:start; border-left:6px solid; padding-left:10px }
+      .auction-prop-banner { justify-content:start; border-left:5px solid; padding:4px 10px; }
       .auction-prop-banner svg { width:58px; height:52px; flex:none }
-      .auction-prop-name { font-size:22px; font-weight:800 }
-      .auction-overlay small,.auction-history summary { font-size:14px; color:var(--muted) }
-      .auction-lead { background:var(--wash); padding:12px 14px; border-radius:12px }
-      .auction-bid-amount { font-weight:800; font-size:32px }
+      .auction-prop-name { font-size:23px; font-weight:600 }
+      .auction-overlay small,.auction-history summary { font-size:12px; color:var(--muted) }
+      .auction-lead { background:var(--wash); padding:12px 14px; border:1px solid var(--line); border-radius:14px }
+      .auction-bid-amount { font-weight:600; font-size:34px; line-height:1.15;color:#e9c77f }
+      .auction-timer-heading {display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
+      #auction-clock {font-size:20px;font-weight:600;white-space:nowrap;}
       .auction-timer-bar { margin-top:6px; background:var(--line); height:8px; border-radius:8px; overflow:hidden }
-      .auction-timer-fill { height:100%; background:#1bba8e; transition:width .1s linear }
+      .auction-timer-fill { height:100%; background:#e9c77f; transition:width .1s linear }
       .auction-controls { display:grid; gap:10px }
       .auction-quick-bids { display:grid; grid-template-columns:repeat(4,1fr); gap:6px }
       .auction-overlay :is(button,input) {
-        font:700 16px var(--font-heading); padding:8px 4px; border-radius:11px; min-width:0;
+        font:600 14px Inter,sans-serif; padding:8px 4px; border-radius:11px; min-width:0;
         min-height:44px; color:var(--ink); background:var(--wash); border:1px solid var(--line);
       }
       .auction-overlay button { cursor:pointer }
-      .auction-overlay button:enabled:hover { box-shadow:inset 0 0 0 2px currentColor }
+      .auction-overlay button:enabled:hover { border-color:#e9c77f }
+      .auction-overlay :focus-visible {outline:2px solid #e9c77f;outline-offset:2px;}
       .auction-overlay :disabled { opacity:.5; cursor:default }
-      .auction-overlay .auction-quick-btn,.auction-overlay .auction-bid-btn {
-        background:#47deb0; color:#052926; border-color:transparent;
+      .auction-overlay .auction-bid-btn {
+        background:#f0e6cf; color:#1d302a; border-color:#f0e6cf;
       }
-      .auction-quick-btn span { display:block; font-size:13px; font-weight:500 }
+      .auction-quick-btn span { display:block; font-size:12px; font-weight:400; color:var(--muted); }
       .auction-overlay input { flex:1; padding-inline:10px; background:var(--paper) }
       .auction-overlay input::placeholder { color:var(--muted) }
       .auction-custom-row button { padding-inline:12px }
@@ -76,15 +79,14 @@ export function showAuctionModal(property, players, currentPlayerId, auctionStat
       .auction-history summary { cursor:pointer }
       .auction-history ol { max-height:92px; overflow:auto; padding:0; margin:4px 0 0 }
       .auction-history li { padding:4px; border-top:1px solid var(--line) }
-      @media(min-width:760px) {
-        .auction-overlay { width:690px }
-        .auction-card { grid-template-columns:minmax(0,1fr) 220px }
-        .auction-prop-banner {
-          grid-area:1/2/6/3; flex-direction:column; justify-content:center; text-align:center;
-          background:var(--wash); padding:18px; border-radius:14px;
-        }
-        .auction-prop-banner svg { width:96px; height:96px }
-        .auction-prop-banner small { display:block; margin:10px 0 }
+      @media(max-width:420px),(max-height:600px) {
+        .auction-card {padding:12px;gap:8px;}
+        .auction-prop-banner svg {width:48px;height:40px;}
+        .auction-lead {padding:8px 12px;}
+        .auction-bid-amount {font-size:28px;}
+        .auction-custom-row {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;}
+        .auction-custom-row button {padding-inline:8px;}
+        .auction-history ol {max-height:64px;}
       }
       @media(prefers-reduced-motion:reduce) {
         .auction-timer-fill { transition:none }
@@ -100,7 +102,7 @@ export function showAuctionModal(property, players, currentPlayerId, auctionStat
         <div><small>Highest bid</small><div class="auction-bid-amount" id="auction-bid-amount"></div></div>
         <strong id="auction-bidder-name"></strong>
       </div>
-      <div><strong id="auction-clock"></strong> · Each bid resets the clock
+      <div><div class="auction-timer-heading"><small>Each bid resets the clock</small><strong id="auction-clock" role="timer"></strong></div>
         <div class="auction-timer-bar"><div class="auction-timer-fill" id="auction-timer-fill"></div></div>
       </div>
       <div class="auction-controls" id="auction-controls">

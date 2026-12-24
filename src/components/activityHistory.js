@@ -2,8 +2,9 @@ const listId = 'activity-history-list';
 
 export function renderActivityHistory(snapshot) {
   const list = document.getElementById(listId);
-  if (!list) return;
-  const records = Array.isArray(snapshot?.actionLog) ? snapshot.actionLog.slice(-100).reverse() : [];
+  const preview = document.getElementById('mobile-activity-list');
+  if (!list && !preview) return;
+  const records = Array.isArray(snapshot?.actionLog) ? snapshot.actionLog.slice(list ? -100 : -3).reverse() : [];
   const fragment = document.createDocumentFragment();
   for (const entry of records) {
     if (!entry || typeof entry.message !== 'string') continue;
@@ -20,7 +21,11 @@ export function renderActivityHistory(snapshot) {
     empty.textContent = 'No game activity yet.';
     fragment.append(empty);
   }
-  list.replaceChildren(fragment);
+  if (preview) {
+    const visible = Array.from(fragment.children).slice(0, 3).map(item => item.cloneNode(true));
+    preview.replaceChildren(...visible);
+  }
+  list?.replaceChildren(fragment);
 }
 
 export function showActivityHistory(snapshot, openDialog, trigger) {

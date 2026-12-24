@@ -1074,6 +1074,12 @@ export function render(container, roomCode) {
   // === CENTER AREA ===
   const centerArea = document.createElement('div');
   centerArea.className = 'game-center-area';
+  const mobileActivity = document.createElement('section');
+  mobileActivity.className = 'mobile-table-activity';
+  mobileActivity.setAttribute('aria-label', 'Recent game activity');
+  mobileActivity.innerHTML = '<header><h2>Recent moves</h2><button type="button" class="mobile-history-btn">View history</button></header><ol id="mobile-activity-list"><li>No game activity yet.</li></ol>';
+  const mobileHistoryButton = mobileActivity.querySelector('button');
+  mobileHistoryButton.onclick = () => showActivityHistory(latestSnapshot, openGameDialog, mobileHistoryButton);
 
   // === BOARD AREA ===
   const boardArea = document.createElement('div');
@@ -1205,7 +1211,7 @@ export function render(container, roomCode) {
       if (selected) drawerHeader.firstElementChild.textContent = btn.textContent;
     }
     for (const pane of panes) pane.classList.toggle('active', pane.id === 'tab-pane-' + tab);
-    if (compact.matches && !open) centerArea.append(els.sidebarPlayers);
+    if (compact.matches && !open) centerArea.append(els.sidebarPlayers, mobileActivity);
     else rightControlsRow.after(els.sidebarPlayers);
     if (open) sidebar.scrollTop = 0;
   }

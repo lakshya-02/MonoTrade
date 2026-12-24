@@ -2,11 +2,7 @@
 // Sidebar showing all player info cards with live updates.
 import { getPlayerAvatar, getPlayerColor, getTokenSvg } from '../utils/playerIdentity.js';
 
-const GROUP_COLORS = {
-  brown: '#8B4513', lightblue: '#87CEEB', pink: '#FF69B4', orange: '#FF8C00',
-  red: '#FF0000', yellow: '#FFD700', green: '#008000', blue: '#0000FF',
-  railroad: '#94a3b8', utility: '#94a3b8',
-};
+import { GROUP_COLORS, getPortfolioGroup, getPortfolioGroupLabel } from '../utils/gameRulesView.js';
 
 let panelContainer = null;
 let cardRefs = {};  // playerId -> { card, moneyEl, propsEl, turnBadge, ... }
@@ -37,9 +33,8 @@ function buildCard(player, isSelf, board) {
   // Turn badge
   const turnBadge = document.createElement('span');
   turnBadge.className = 'turn-badge';
-  turnBadge.textContent = '▶ TURN';
-  turnBadge.style.background = pcolor;
-  turnBadge.style.color = '#0f172a';
+  turnBadge.textContent = isSelf ? 'Your turn' : 'Turn';
+
   card.appendChild(turnBadge);
 
   // Bankrupt overlay
@@ -84,6 +79,7 @@ function buildCard(player, isSelf, board) {
 
   // Property dots
   const propsEl = document.createElement('div');
+  propsEl.setAttribute('role', 'group');
   propsEl.className = 'pc-props';
   renderPropertyDots(propsEl, player.properties || [], board);
   card.appendChild(propsEl);
@@ -101,6 +97,11 @@ function buildCard(player, isSelf, board) {
  */
 function renderPropertyDots(container, properties, board) {
   container.replaceChildren();
+  const count = document.createElement('span');
+  count.className = 'pc-property-count';
+  count.textContent = `${properties.length} ${properties.length === 1 ? 'deed' : 'deeds'}`;
+  container.setAttribute('aria-label', count.textContent);
+  container.appendChild(count);
 
   const boardSpaces = board || [];
 
@@ -114,7 +115,7 @@ function renderPropertyDots(container, properties, board) {
     if (!p) return;
     if (p.type === 'railroad') { railroads++; return; }
     if (p.type === 'utility') { utilities++; return; }
-    const g = p.group || 'brown';
+    const g = getPortfolioGroup(p);
     groups[g] = (groups[g] || 0) + 1;
   });
 
@@ -123,7 +124,8 @@ function renderPropertyDots(container, properties, board) {
       const dot = document.createElement('span');
       dot.className = 'pc-prop-dot';
       dot.style.background = GROUP_COLORS[group] || '#888';
-      dot.title = `${group} property`;
+      dot.title = `${getPortfolioGroupLabel(group)} property`;
+      dot.setAttribute('aria-hidden', 'true');
       container.appendChild(dot);
     }
   });
@@ -131,14 +133,14 @@ function renderPropertyDots(container, properties, board) {
   if (railroads > 0) {
     const lbl = document.createElement('span');
     lbl.className = 'pc-prop-label';
-    lbl.textContent = `🚂${railroads}`;
+    lbl.textContent = `Rail ${railroads}`;
     container.appendChild(lbl);
   }
 
   if (utilities > 0) {
     const lbl = document.createElement('span');
     lbl.className = 'pc-prop-label';
-    lbl.textContent = `⚡${utilities}`;
+    lbl.textContent = `Utility ${utilities}`;
     container.appendChild(lbl);
   }
 }
@@ -162,7 +164,7 @@ export function createPlayerPanel(container, players, currentPlayerId, board) {
 
   const header = document.createElement('div');
   header.className = 'player-panel-header';
-  header.textContent = '👥 Players';
+  header.textContent = 'Players';
   panelContainer.appendChild(header);
 
   (players || []).forEach(p => {

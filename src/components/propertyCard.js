@@ -34,37 +34,35 @@ function injectStyles() {
       position: fixed; width: min(364px, calc(100vw - 24px));
       max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
       background: var(--paper); color: var(--ink); border-radius: 20px;
-      box-shadow: 0 16px 56px #001e2352; border: 1px solid var(--line);
-      font: 500 15px/1.35 var(--font-heading); font-variant-numeric: tabular-nums;
+      box-shadow: 0 16px 42px #001e2340; border: 1px solid var(--line);
+      font: 400 14px/1.45 Inter, sans-serif; font-variant-numeric: tabular-nums;
       text-align: left; outline: none;
     }
     body.dark-theme .prop-card {
-      --paper: #26213a; --ink: #fffaff; --muted: #d3cbe5; --wash: #1a1729;
-      --active: #265d51; --line: #51465e; --warning: #ffbdbc;
+      --paper: #1a302d; --ink: #f5f1e6; --muted: #c0cec5; --wash: #122521;
+      --active: #30473b; --line: #49605a; --warning: #ffbdbc;
     }
     .prop-card-header {
-      display: flex; align-items: center; gap: 14px; padding: 15px 18px;
-      background: linear-gradient(115deg, color-mix(in srgb, var(--group-color) 22%, var(--paper)), var(--paper));
-      border-bottom: 1px dashed var(--line);
+      display: flex; align-items: center; gap: 14px; padding: 16px 18px;
+      background: var(--paper);
+      border-top: 5px solid var(--group-color);
+      border-bottom: 1px solid var(--line);
     }
     .prop-card-header svg {
-      flex: none; width: 76px; height: 76px;
-      filter: drop-shadow(0 4px 3px #092f3324);
+      flex: none; width: 64px; height: 56px;
     }
     @media (prefers-reduced-motion: no-preference) {
       .prop-card { animation: deal-in .23s ease-out; }
-      .prop-card-header svg { animation: stamp-in .38s cubic-bezier(.2,1.6,.5,1); }
       @keyframes deal-in { from { opacity: 0; translate: 0 7px; } }
-      @keyframes stamp-in { from { scale: .65; rotate: -14deg; } }
     }
     .prop-deed-header {
       display: flex; align-items: center; gap: 7px; color: var(--muted);
-      font-size: 12px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase;
+      font-size: 12px; font-weight: 500;
     }
     .prop-deed-header::before {
-      content: ""; background: var(--group-color); width: 17px; height: 9px; border-radius: 4px;
+      content: ""; background: var(--group-color); width: 10px; height: 10px; border-radius: 3px;
     }
-    .prop-deed-title { margin: 4px 0 0; font: 800 24px/1.1 var(--font-heading); color: var(--ink); }
+    .prop-deed-title { margin: 4px 0 0; font: 600 24px/1.15 Inter, sans-serif; color: var(--ink); }
     .prop-card-body { display: grid; gap: 12px; padding: 14px 18px 18px; }
     .prop-summary, .prop-deed-row {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -72,22 +70,30 @@ function injectStyles() {
     .prop-summary, .prop-deed-footer, .prop-owner-info {
       font-size: 14px; color: var(--muted); overflow-wrap: anywhere;
     }
+    .prop-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-bottom:8px;border-bottom:1px solid var(--line);}
+    .prop-summary span {display:grid;gap:2px;font-size:12px;}
+    .prop-summary span:last-child {text-align:right;}
+    .prop-summary strong {font-size:20px;font-weight:600;}
     .prop-summary strong, .prop-owner-info strong { color: var(--ink); }
+    .prop-rent-label {font-weight:600;color:var(--muted);font-size:12px;margin-bottom:-8px;}
+    .prop-owner-info {background:var(--wash);border-radius:10px;padding:8px 10px;}
+    .prop-owner-info strong {font-weight:600;}
     .prop-deed-box { border-radius: 12px; background: var(--wash); padding: 6px; }
-    .prop-deed-row { border-radius: 8px; padding: 5px 9px; }
-    .prop-deed-row.active-rent { background: var(--active); font-weight: 700; }
-    .prop-deed-row small { margin-left: 6px; font-size: 12px; }
+    .prop-deed-row { border-radius: 6px; padding: 5px 8px; }
+    .prop-deed-row + .prop-deed-row {border-top:1px solid var(--line);}
+    .prop-deed-row.active-rent { background: var(--active); font-weight: 600; }
+    .prop-deed-row small { margin-left: 6px; font-size: 11px; color:var(--ink); }
     .prop-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .prop-btn {
       border-radius: 12px; min-height: 44px; padding: 8px; cursor: pointer;
       color: var(--ink); background: var(--wash); border: 1px solid var(--line);
-      font: 700 15px var(--font-heading);
+      font: 600 14px Inter, sans-serif;
     }
     .prop-btn-secondary { grid-column: 1 / -1; }
-    .prop-btn-primary { background: #47deb0; color: #052926; border-color: transparent; }
+    .prop-btn-primary { background: #f0e6cf; color: #1d302a; border-color: #f0e6cf; }
     .prop-btn-close { background: transparent; }
-    .prop-btn:enabled:hover { box-shadow: inset 0 0 0 2px currentColor; }
-    .prop-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+    .prop-btn:enabled:hover { border-color: #e9c77f; }
+    .prop-btn:focus-visible { outline: 2px solid #e9c77f; outline-offset: 2px; }
     .prop-btn:disabled { opacity: .58; cursor: not-allowed; }
     .prop-warning { color: var(--warning); font-weight: 650; }
     @media (max-height: 680px) {
@@ -166,6 +172,7 @@ export function showPropertyCard(property, owner, currentPlayer, gameState, opti
         <span>Price <strong>$${price}</strong></span>
         <span>Your cash <strong>$${currentPlayer.money.toLocaleString()}</strong></span>
       </div>
+      <div class="prop-rent-label">Rent schedule</div>
     `;
     const deed = document.createElement('div');
     deed.className = 'prop-deed-box';
