@@ -9,13 +9,13 @@ test('board positions map to the four edges and movement wraps at Start', async 
     sortPlayersForMarkers,
   } = await import('../src/utils/boardPositionMap.js');
 
-  assert.deepEqual(positionToGrid(0), { row: 10, col: 0, edge: 'left' });
-  assert.deepEqual(positionToGrid(1), { row: 9, col: 0, edge: 'left' });
-  assert.deepEqual(positionToGrid(10), { row: 0, col: 0, edge: 'top' });
-  assert.deepEqual(positionToGrid(20), { row: 0, col: 10, edge: 'right' });
-  assert.deepEqual(positionToGrid(30), { row: 10, col: 10, edge: 'bottom' });
-  assert.equal(positionToGrid(11).edge, 'top'); // Brazil
-  assert.equal(positionToGrid(37).edge, 'bottom'); // Japan
+  assert.deepEqual(positionToGrid(0), { row: 0, col: 0, edge: 'top' });
+  assert.deepEqual(positionToGrid(1), { row: 0, col: 1, edge: 'top' });
+  assert.deepEqual(positionToGrid(10), { row: 0, col: 10, edge: 'right' });
+  assert.deepEqual(positionToGrid(20), { row: 10, col: 10, edge: 'bottom' });
+  assert.deepEqual(positionToGrid(30), { row: 10, col: 0, edge: 'left' });
+  assert.equal(positionToGrid(11).edge, 'right'); // Brazil
+  assert.equal(positionToGrid(37).edge, 'left'); // Japan
   const cells = new Set(Array.from({length:40}, (_,i)=>{const p=positionToGrid(i); return p.row+','+p.col;}));
   assert.equal(cells.size, 40);
   for (let i = 0; i < 40; i++) {
@@ -27,11 +27,11 @@ test('board positions map to the four edges and movement wraps at Start', async 
 
   const sorted = sortPlayersForMarkers([{ id: 'z' }, { id: 'a' }, { id: 'm' }]);
   assert.deepEqual(sorted.map(player => player.id), ['a', 'm', 'z']);
-  for (const [pos, x, y] of [[1,58,0], [11,0,58], [21,-58,0], [31,0,-58]]) {
+  for (const [pos, x, y] of [[1,0,58], [11,-58,0], [21,0,-58], [31,58,0]]) {
     const marker = getMarkerOffset(0, 1, 100, pos);
     assert.ok(Math.hypot(marker.x - x, marker.y - y) < 0.01);
   }
-  for (let count = 1; count <= 5; count++) {
+  for (let count = 1; count <= 6; count++) {
     const offsets = Array.from({ length: count }, (_, i) => getMarkerOffset(i, count, 40, 0));
     assert.equal(new Set(offsets.map(({ x, y }) => [x, y].join(','))).size, count);
     for (const { x, y } of offsets) assert.ok(Math.abs(x) <= 13 && Math.abs(y) <= 13);

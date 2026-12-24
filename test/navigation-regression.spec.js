@@ -101,7 +101,7 @@ test('public exit opens a fresh private room and late room fanout cannot reopen 
   await page.goto(baseURL);
   await page.locator('#username-input').fill('Fresh Room QA');
   await page.locator('#btn-public-rooms').click();
-  await page.locator('#btn-create-public').click();
+
   const oldRoom=await page.locator('.lobby-room-code').innerText();
   const oldPlayers=await page.evaluate(()=>window.state.players);
   await page.locator('#btn-leave-lobby').click();

@@ -89,9 +89,9 @@ for (const viewport of [{width:1917,height:962},{width:1440,height:900},{width:3
   test(`native-proportion national flags and all priced spaces share an edge baseline at ${viewport.width}px`,async({page})=>{
     await practice(page,viewport);
     const board=page.locator('.monopoly-board');
-    await expect(tile(page,0)).toHaveAttribute('data-edge','left');
-    await expect(tile(page,11)).toHaveAttribute('data-edge','top');
-    await expect(tile(page,37)).toHaveAttribute('data-edge','bottom');
+    await expect(tile(page,0)).toHaveAttribute('data-edge','top');
+    await expect(tile(page,11)).toHaveAttribute('data-edge','right');
+    await expect(tile(page,37)).toHaveAttribute('data-edge','left');
     const prices=await board.locator('.board-tile:has(.tile-price)').evaluateAll(tiles=>tiles.map(tile=>{
       const p=tile.querySelector('.tile-price').getBoundingClientRect();
       const t=tile.getBoundingClientRect();
@@ -135,7 +135,7 @@ for (const viewport of [{width:1917,height:962},{width:1440,height:900},{width:3
     expect(art.every(a=>a.country&&a.proportional&&a.inset&&a.flagFills>=2&&!a.silhouette&&!a.fullBleed&&Math.abs(a.ratio-ratios[a.country])<.001)).toBe(true);
     expect(new Set(art.filter(a=>a.group==='green').map(a=>a.country)).size).toBe(1);
     expect(art.every(a=>a.nameSize>=a.priceSize&&a.nameFits)).toBe(true);
-    expect(art.every(a=>a.paintedInside&&a.paintCoverage>(viewport.width>1000?.23:.09))).toBe(true);
+    expect(art.every(a=>a.paintedInside&&a.paintCoverage>(viewport.width>1000?.15:.075))).toBe(true);
     expect(art.every(a=>a.flagLabelOverlap<1&&a.flagPriceOverlap<1),'Flag and labels must not overlap: '+JSON.stringify(art.filter(a=>a.flagLabelOverlap>=1||a.flagPriceOverlap>=1))).toBe(true);
     await expect(tile(page,12).locator('image')).toHaveAttribute('href','/pieces/power.webp');
     await expect(tile(page,28).locator('image')).toHaveAttribute('href','/pieces/water.webp');
@@ -147,16 +147,17 @@ for (const viewport of [{width:1917,height:962},{width:1440,height:900},{width:3
   });
 }
 
-test('new rooms display the server tax range in waiting, game and deed views', async({page})=>{
+test('new rooms display the server tax range in game and deed views', async({page})=>{
   await page.setViewportSize({width:1440,height:900});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto(baseURL);
   await page.locator('#username-input').fill('TaxRangeQA');
   await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
+  await expect(page.locator('.monopoly-board')).toHaveCount(0);
+  await page.locator('#btn-practice-bot').click();
   await expect(tile(page,4).locator('.tile-price')).toHaveText('$150–250');
   await expect(tile(page,38).locator('.tile-price')).toHaveText('$50–150');
-  await page.locator('#btn-practice-bot').click();
   await expect(page.locator('.player-token')).toHaveCount(2);
   await expect(tile(page,4)).toHaveAccessibleName('Income Tax ($150–250)');
   await tile(page,4).focus();
@@ -167,23 +168,25 @@ test('new rooms display the server tax range in waiting, game and deed views', a
   await page.keyboard.press('Escape');
   await expect(deed).toHaveCount(0);
 });
-test('wide private waiting table presents every city and undistorted flag',async({page})=>{
+test('wide started table presents every city and undistorted flag',async({page})=>{
   await page.setViewportSize({width:1917,height:962});
   await page.goto(baseURL);
   await page.locator('#username-input').fill('Wide flag QA');
   await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
-  await expect(page.locator('.room-table .board-tile svg.city-flag')).toHaveCount(22);
-  const failures=await page.locator('.room-table .board-tile[data-type=property]').evaluateAll(tiles=>tiles.filter(tile=>{
+  await expect(page.locator('.board-tile')).toHaveCount(0);
+  await page.locator('#btn-practice-bot').click();
+  await expect(page.locator('.game-page .board-tile svg.city-flag')).toHaveCount(22);
+  const failures=await page.locator('.game-page .board-tile[data-type=property]').evaluateAll(tiles=>tiles.filter(tile=>{
     const name=tile.querySelector('.tile-name'),flag=tile.querySelector('.city-flag'),m=flag.getScreenCTM(),r=tile.getBoundingClientRect();
     return name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1||!m||
       Math.abs(Math.hypot(m.a,m.b)-Math.hypot(m.c,m.d))>.01||r.bottom>innerHeight+1;
   }).map(tile=>tile.dataset.pos));
   expect(failures).toEqual([]);
-  // Waiting previews lack mortgage state; resizing must not toggle badges.
+  // Resizing a fresh match must never create false mortgage badges.
   for (const [width,height] of [[1440,900],[1280,720],[1917,962]]) {
     await page.setViewportSize({width,height});
     await page.waitForTimeout(150);
-    await expect(page.locator('.room-table .board-tile.mortgaged')).toHaveCount(0);
+    await expect(page.locator('.game-page .board-tile.mortgaged')).toHaveCount(0);
   }
 });

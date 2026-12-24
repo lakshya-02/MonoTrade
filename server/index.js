@@ -424,7 +424,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       room.deadlines.delete('start');
       room.startsAt = null;
     } else if (!room.startsAt || !room.deadlines.has('start')) {
-      room.startsAt = Date.now() + 15000;
+      room.startsAt = Date.now() + 60000;
       room.deadlines.set('start', room.startsAt);
     }
     io.to(room.code).emit('public-countdown', { startsAt: room.startsAt, serverTime: Date.now() });
@@ -933,7 +933,8 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       return;
     }
 
-    if (room.gameStarted || room.visibility === 'public') return;
+    if (room.gameStarted) return;
+    if (room.visibility === 'public') return socket.emit('error', { message: 'Public games start automatically when the countdown ends.' });
     const settings = room.settings;
 
     const practice = data?.practiceOpponent === true;
@@ -1634,6 +1635,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
     const state = engine.getState();
     let creditorId = null;
+    const debtBankruptcy = (state.pendingAction?.type === 'must-liquidate' && state.pendingAction.playerId === playerId) || player.money < 0;
     if (state.pendingAction && state.pendingAction.type === 'must-liquidate' && state.pendingAction.playerId === playerId) {
       creditorId = state.pendingAction.creditorId || null;
     }
@@ -1642,8 +1644,8 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     cancelVotesForMembershipChange(ctx.room, playerId);
     cancelPendingTradesForPlayer(ctx.room, playerId, io);
 
-    if (creditorId) {
-      const creditor = engine.players.get(creditorId);
+    if (debtBankruptcy) {
+      const creditor = creditorId ? engine.players.get(creditorId) : null;
       const creditorName = creditor ? creditor.name : 'the bank';
       engine.addLog(`${player.name} declared bankruptcy to ${creditorName}.`);
     } else {
@@ -1652,7 +1654,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
     io.to(roomCode).emit('player-bankrupt', {
       playerId,
-      reason: 'quit',
+      reason: debtBankruptcy ? 'bankruptcy' : 'quit',
       gameState: engine.getState(),
     });
 

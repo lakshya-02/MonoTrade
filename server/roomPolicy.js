@@ -155,7 +155,7 @@ function getPublicRoomSummaries(rooms) {
 }
 
 function roomSettings(input = {}, isPublic = false, occupied = 1, taxRuleVersion = 0, endTurnRuleVersion = 0) {
-  const maxPlayers = [2, 3, 4, 5].includes(input.maxPlayers) ? input.maxPlayers : 5;
+  const maxPlayers = [2, 3, 4, 5, 6].includes(input.maxPlayers) ? input.maxPlayers : 6;
   const rules = isPublic ? {} : input;
   return {
     privateRoom: !isPublic,

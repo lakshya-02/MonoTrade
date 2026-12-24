@@ -4,14 +4,12 @@
  * States:
  *   1. initial   – title + username + Create/Join buttons
  *   2. join      – room code input + Join button
- *   3. public    – browse open games
+ *   3. public matchmaking – direct admission to an open table
  *   4. waiting   – room info, player list, Start Game (host)
  */
 
 import { clearReconnectToken, getReconnectToken, saveReconnectToken, state, navigate, leaveWaitingRoom } from '../main.js';
 import { PLAYER_COLORS, PLAYER_AVATARS as AVATARS, getTokenSvg, getTokenType } from '../utils/playerIdentity.js';
-import { createBoard, destroyBoard } from '../components/board.js';
-import { createDiceRow } from '../components/dice.js';
 import { createChat, addChatMessage, toggleChat, updateChatRecipients } from '../components/chat.js';
 import { SoundManager } from '../audio/soundManager.js';
 
@@ -184,7 +182,6 @@ export function renderLobby(roomCodeParam) {
 
 let sceneCleanup;
 let sceneSync;
-const wideRoom = matchMedia('(min-width: 610px)');
 export function destroyLobby() {
   removeTable();
   sceneCleanup?.();
@@ -207,7 +204,7 @@ function buildLobbyHTML() {
         <h1 class="lobby-title"><img src="/monotrade.svg" alt="" width="64" height="64">Mono<span>Trade</span></h1>
         <div class="lobby-home-intro">
           <p class="lobby-headline">Own the board.</p>
-          <p class="lobby-tagline"><span class="lobby-night-kicker">Game night</span><span>A property-trading game for 2–5 players.</span></p>
+          <p class="lobby-tagline"><span class="lobby-night-kicker">Game night</span><span>A property-trading game for 2–6 players.</span></p>
           <p class="lobby-intro-detail">Buy cities, collect rent and make deals with your friends.</p>
           <img class="lobby-intro-art" src="/islands.svg#still" alt="" width="1440" height="820">
         </div>
@@ -216,7 +213,7 @@ function buildLobbyHTML() {
     </div>
     <dialog id="how" class="rules-guide" aria-labelledby="how-title">
       <header class="rules-guide-header"><span>Player guide</span><h2 id="how-title">Rules &amp; instructions</h2><p>Buy properties, collect rent and be the last player standing.</p></header>
-      <div class="rules-guide-facts"><span><strong>$1,500</strong> default cash</span><span><strong>2–5</strong> players</span><span><strong>5 sec</strong> default bid</span></div>
+      <div class="rules-guide-facts"><span><strong>$1,500</strong> default cash</span><span><strong>2–6</strong> players</span><span><strong>5 sec</strong> default bid</span></div>
       <ol class="rules-steps">
         <li class="rules-step"><span aria-hidden="true">01</span><div><strong>Roll &amp; move</strong><p>Roll the dice, follow the board and collect $200 when passing GO. Doubles give you another roll unless you go to jail. New rooms draw a tax bill on tax tiles and automatically end a ready turn after 15 seconds.</p></div></li>
         <li class="rules-step"><span aria-hidden="true">02</span><div><strong>Buy or auction</strong><p>Buy available properties or pass to auction. A valid bid resets the timer within the hard auction limit.</p></div></li>
@@ -271,11 +268,8 @@ function setupPage() {
   motion.onchange = portraitScene.onchange = syncScene;
   connection?.addEventListener?.('change', syncScene);
   desktopTable.onchange = () => { if (lobbyState === 'waiting') refreshCard(); };
-  wideRoom.onchange = () => {
-    const settings = document.getElementById('room-settings');
-    if (settings && !settings.contains(document.activeElement)) settings.open = wideRoom.matches;
-  };
-  sceneCleanup = () => { motion.onchange = portraitScene.onchange = wideRoom.onchange = desktopTable.onchange = null; document.removeEventListener('visibilitychange', syncScene); lobbyPage.removeEventListener('click', retryScene, true); connection?.removeEventListener?.('change', syncScene); sceneSync = null; video.onplaying = video.onerror = null; video.pause(); video.removeAttribute('src'); video.load(); };
+
+  sceneCleanup = () => { motion.onchange = portraitScene.onchange = desktopTable.onchange = null; document.removeEventListener('visibilitychange', syncScene); lobbyPage.removeEventListener('click', retryScene, true); connection?.removeEventListener?.('change', syncScene); sceneSync = null; video.onplaying = video.onerror = null; video.pause(); video.removeAttribute('src'); video.load(); };
   syncScene();
   const sound = document.getElementById('btn-sound');
   const updateSound = () => {
@@ -299,23 +293,19 @@ function buildStateContent() {
     ${errorMessage ? `<div role="alert" class="lobby-error">${escapeHTML(errorMessage)}</div>` : ''}`;
   if (lobbyState === 'waiting') return status + buildWaitingState();
   const home = lobbyState === 'initial';
-  const browse = lobbyState === 'public';
+
   return `${home ? `<h2 class="lobby-home-heading">Take a seat</h2>` : `<div class="lobby-row"><button id="btn-back" aria-label="Back">←</button>
-    <h2>${browse ? 'Public rooms' : 'Private room'}</h2></div>`}
+    <h2>Private room</h2></div>`}
     <label for="username-input">Your name</label>
     <input id="username-input" maxlength="15" placeholder="Enter a nickname" name="nickname" autocomplete="off" value="${escapeHTML(state.currentPlayer.name)}">
-    ${browse ? '' : `<fieldset><legend>Choose your game piece</legend>
-      <div class="token-options">${renderTokenButtons()}</div></fieldset>`}
+    <fieldset><legend>Choose your game piece</legend>
+      <div class="token-options">${renderTokenButtons()}</div></fieldset>
     ${status}
     ${home ? `<div class="lobby-mode-grid" aria-label="Choose how to play">
-      <button class="primary room-browser lobby-mode-card mode-public" id="btn-public-rooms" aria-label="Public Rooms"><span class="mode-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a15 15 0 0 1 0 16M12 4a15 15 0 0 0 0 16"/></svg></span><span><strong>Public Room</strong><small>Find an open table</small></span><span class="mode-arrow" aria-hidden="true">&rarr;</span></button>
+      <button class="primary room-browser lobby-mode-card mode-public" id="btn-public-rooms" aria-label="Public Rooms"><span class="mode-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a15 15 0 0 1 0 16M12 4a15 15 0 0 0 0 16"/></svg></span><span><strong>Public Room</strong><small>Join the next open table</small></span><span class="mode-arrow" aria-hidden="true">&rarr;</span></button>
       <button class="lobby-mode-card mode-private" id="btn-private-rooms" aria-label="Private Room"><span class="mode-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span><strong>Private Room</strong><small>Create or join with a code</small></span><span class="mode-arrow" aria-hidden="true">&rarr;</span></button>
       <button class="lobby-mode-card mode-practice" id="btn-practice" aria-label="Practice vs Pip"><span class="mode-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7" width="14" height="12" rx="3"/><path d="M12 3v4M3 11h2M19 11h2M9 12v1M15 12v1M9 16h6"/></svg></span><span><strong>Practice vs Pip</strong><small>Play against the bot</small></span><span class="mode-arrow" aria-hidden="true">&rarr;</span></button>
     </div>` :
-      browse ? `<p class="room-menu-note">Public tables start automatically 15 seconds after a second player joins.</p>
-        <small>Standard rules · $1,500 · 90 sec per turn</small>
-        <div id="public-list" class="room-menu-list" aria-live="polite">Finding rooms…</div>
-        <button id="btn-create-public" class="primary">Create Public Room</button>` :
         `<div class="private-room-actions">
         <button id="btn-create-private" class="primary">Create Private Room</button>
         <div class="lobby-divider">Or join a friend</div>
@@ -328,58 +318,50 @@ function buildStateContent() {
 function buildWaitingState() {
   const host = state.currentPlayer.isHost && !isPublic;
   const alone = state.currentPlayer.isHost && state.players.length === 1;
-  const expanded = document.getElementById('room-settings')?.open ?? (wideRoom.matches && !isPublic);
   const settings = state.lobbySettings;
-  const openSeats = Math.max(0, (settings.maxPlayers || 5) - state.players.length);
-  const options = (values, current, format) => values.map(n =>
-    `<option value="${n}" ${n === current ? 'selected' : ''}>${format(n)}</option>`).join('');
-  const timerLabel = n => n >= 3600 ? 'Unlimited' : n + ' sec';
-  return `<div class="lobby-row room-invite">
-      <div><button type="button" id="btn-leave-lobby" class="lobby-back-btn" aria-label="Back to lobby">← Back to lobby</button><h2>${isPublic ? 'Public' : 'Private'} room</h2>
-        <strong class="lobby-room-code">${escapeHTML(state.roomCode)}</strong></div>
-      <button id="btn-copy-code">${copyFeedback === 'code' ? 'Copied!' : 'Copy code'}</button>
-      <button id="btn-copy-link">${copyFeedback === 'link' ? 'Copied!' : 'Invite link'}</button>
-    </div>
-    <div class="waiting-grid">
-    <div class="room-roster">
-    <h3 class="room-roster-heading">Players <small>${state.players.length} / ${settings.maxPlayers}</small><span class="open-seat-count">${openSeats ? `${openSeats} open ${openSeats === 1 ? 'seat' : 'seats'}` : 'Room full'}</span></h3>
+  const capacity = settings.maxPlayers || 6;
+  const connected = state.players.filter(p => p.connected).length;
+  const openSeats = Math.max(0, capacity - state.players.length);
+  const options = (id, label, values, current, format) => `<fieldset class="setting-options" id="${id}"><legend>${label}</legend><div class="setting-buttons">
+    ${values.map(n => `<button type="button" data-setting="${id}" data-value="${n}" aria-pressed="${n === current}">${format(n)}</button>`).join('')}</div></fieldset>`;
+  const timerLabel = n => n >= 3600 ? 'Unlimited' : n + 's';
+  return `<header class="room-lobby-header">
+    <button type="button" id="btn-leave-lobby" class="lobby-back-btn" aria-label="Back to lobby">← Back</button>
+    <div class="room-lobby-heading"><span class="room-lobby-eyebrow">MATCH LOBBY · ${isPublic ? 'PUBLIC' : 'PRIVATE'}</span><h2>${isPublic ? 'Find your table' : 'Invite your friends'}</h2>
+    <p>${isPublic ? 'The table starts automatically 60 seconds after two players are connected.' : 'Share the room code. Start whenever 2–6 players are connected.'}</p></div>
+    <div class="room-code-card"><span>ROOM CODE</span><strong class="lobby-room-code">${escapeHTML(state.roomCode)}</strong><div><button id="btn-copy-code">${copyFeedback === 'code' ? 'Copied!' : 'Copy code'}</button><button id="btn-copy-link">${copyFeedback === 'link' ? 'Copied!' : 'Invite link'}</button></div></div>
+    </header>
+    <div class="waiting-grid pregame-grid">
+    <section class="room-roster">
+      <h3 class="room-roster-heading">Players <small>${connected} / ${capacity}</small><span class="open-seat-count">${openSeats ? `${openSeats} open ${openSeats === 1 ? 'seat' : 'seats'}` : 'Room full'}</span></h3>
       ${rosterNoticeRoom === state.roomCode && rosterNotice ? `<p class="room-join-notice">${escapeHTML(rosterNotice)}</p>` : ''}
-    <div id="player-list">${state.players.map(p => `
-      <div class="lobby-player-card-3d lobby-row">
-        ${getAvatarSVG(p.avatar, p.color)}
-        <strong>${escapeHTML(p.name)}${p.id === state.currentPlayer.id ? ' (you)' : ''}</strong>
+      <div class="seat-grid"><div id="player-list">${state.players.map(p => `<div class="lobby-player-card-3d lobby-row">
+        ${getAvatarSVG(p.avatar,p.color)}<strong>${escapeHTML(p.name)}${p.id === state.currentPlayer.id ? ' (you)' : ''}</strong>
         <small>${!p.connected ? 'Offline' : p.isHost && !isPublic ? 'Host' : 'Joined'}</small>
-        ${host && !p.isHost ? `<button class="btn-kick" aria-label="Remove ${escapeHTML(p.name)}" data-player-id="${escapeHTML(p.id)}" data-player-name="${escapeHTML(p.name)}">×</button>` : ''}
-      </div>`).join('')}</div>
-    <fieldset><legend>Choose your game piece</legend><div class="token-options">${renderTokenButtons({compact:true})}</div></fieldset>
-    </div>
-    <div class="room-controls">
-    ${host || alone ? `<details id="room-settings" ${expanded ? 'open' : ''}><summary>Room settings</summary>
-    <div class="room-fields">
-    ${alone ? `<label class="room-privacy">Room privacy
-      <select id="setting-privacy"><option value="private" ${!isPublic ? 'selected' : ''}>Private · invite only</option><option value="public" ${isPublic ? 'selected' : ''}>Public · listed</option></select>
-      <small>Public rooms use standard rules and start automatically 15 seconds after a second player joins.</small>
-    </label>` : ''}
-    <label>Player limit
-      <select id="setting-capacity">${options([2,3,4,5].filter(n => n >= state.players.length), settings.maxPlayers, n => n + ' players')}</select>
-    </label>
-    ${host ? `
-      <label>Starting cash<select id="setting-starting-money">${options([1000,1500,2000,2500,5000], settings.startingMoney, n => '$' + n)}</select></label>
-      <label>Turn timer<select id="setting-turn-timer">${options([30,60,90,120,99999], settings.turnTimer, timerLabel)}</select></label>
-      <label>Auction timer<select id="setting-auction" aria-describedby="bid-note">${options(settings.endTurnRuleVersion === 1 ? [4,5] : [5,6,10,15], settings.auctionSeconds, timerLabel)}</select></label>
-      <small id="bid-note">Valid bids reset the countdown, within the 15-second auction limit. ${settings.endTurnRuleVersion === 1 ? 'Once actions are complete, the turn ends automatically in 15 seconds.' : ''}</small>` : ''}
-    </div></details>` : ''}
-    ${host && alone ? `<label class="solo" for="setting-solo-mode"><input type="checkbox" id="setting-solo-mode" ${settings.soloMode ? 'checked' : ''}> Solo practice</label>` : ''}
-    ${host ? '' : `<div class="rules-summary">Starting cash $${Number(settings.startingMoney)} · ${timerLabel(Number(settings.turnTimer))} per turn · ${settings.auctionSeconds}s per bid</div>`}
-    </div></div>
-    <div class="waiting-actions">
-    ${host ? `<button class="primary" id="btn-start-game"></button>
-    ${alone ? '<button id="btn-practice-bot">Practice vs Pip</button>' : ''}` :
-    `<strong role="status" id="${isPublic ? 'public-countdown' : 'host-status'}">Waiting for host…</strong>`}
-    </div>`;
+        ${host && !p.isHost ? `<button class="btn-kick" aria-label="Remove ${escapeHTML(p.name)}" data-player-id="${escapeHTML(p.id)}" data-player-name="${escapeHTML(p.name)}">×</button>` : ''}</div>`).join('')}</div>
+        ${Array.from({length:openSeats},(_,i)=>`<div class="empty-seat"><span aria-hidden="true">+</span><small>Seat ${state.players.length+i+1} · Open</small></div>`).join('')}</div>
+      <fieldset><legend>Choose your game piece</legend><div class="token-options">${renderTokenButtons({compact:true})}</div></fieldset>
+    </section>
+    <section class="room-controls">
+      <h3>Room settings</h3>
+      <div class="room-fields" id="room-settings">
+        ${alone ? options('setting-privacy','Room privacy',['private','public'],isPublic?'public':'private',v=>v==='private'?'Private':'Public') : ''}
+        ${host || alone ? options('setting-capacity','Player limit',[2,3,4,5,6].filter(n=>n>=state.players.length),capacity,String) : ''}
+        ${host ? options('setting-starting-money','Starting cash',[1000,1500,2000,2500,5000],settings.startingMoney,n=>'$'+n) : ''}
+        ${host ? options('setting-turn-timer','Turn timer',[30,60,90,120,99999],settings.turnTimer,timerLabel) : ''}
+        ${host ? options('setting-auction','Auction timer',settings.endTurnRuleVersion===1?[4,5]:[5,6,10,15],settings.auctionSeconds,timerLabel) : ''}
+      </div>
+      ${host ? '<small class="room-rule-note">Valid bids reset the timer within the 15-second auction limit.</small>' : `<div class="rules-summary">Starting cash $${Number(settings.startingMoney)} · ${timerLabel(Number(settings.turnTimer))} per turn · ${settings.auctionSeconds}s per bid</div>`}
+      ${host && alone ? `<label class="solo" for="setting-solo-mode"><input type="checkbox" id="setting-solo-mode" ${settings.soloMode?'checked':''}> Solo practice</label><button id="btn-practice-bot">Practice vs Pip</button>` : ''}
+      <div class="waiting-actions">
+      ${host ? '<button class="primary" id="btn-start-game"></button><small>Only the host can start the private match.</small>' : `<strong role="status" id="${isPublic?'public-countdown':'host-status'}">${isPublic?'Waiting for another player…':'Waiting for host…'}</strong>`}
+      </div>
+    </section>
+    </div><div class="room-chat-slot"></div>`;
 }
 
-function handleCountdown({ startsAt, serverTime }) {
+function handleCountdown({ startsAt, serverTime, roomCode }) {
+  if (state.roomCode && roomCode && roomCode !== state.roomCode) return;
   publicStart = startsAt ? performance.now() + startsAt - (serverTime ?? Date.now()) : null;
   updateCountdown();
 }
@@ -390,22 +372,6 @@ function updateCountdown() {
   el.dataset.active = String(Boolean(publicStart));
   const seconds = Math.max(0, Math.ceil((publicStart - performance.now()) / 1000));
   el.textContent = !publicStart ? 'Waiting for another player…' : seconds ? `Starting in ${seconds}s` : 'Starting…';
-}
-
-function listRooms() {
-  const list = document.getElementById('public-list');
-  if (!list || !isSocketReady()) return;
-  state.socket.timeout(4000).emit('list-public-rooms', (err, rooms) => {
-    if (!list.isConnected) return;
-    if (err) {
-      list.textContent = 'Could not load rooms. Retrying…';
-      return;
-    }
-    const html = rooms.map(({code, count, capacity}) =>
-      `<button data-room-code="${escapeHTML(code)}">Room ${escapeHTML(code)} <small>${count}/${capacity} players</small> Join →</button>`
-    ).join('') || 'No open rooms yet. Start one below.';
-    if (list.innerHTML !== html) list.innerHTML = html;
-  });
 }
 
 function submitOnEnter(input, submit) {
@@ -431,27 +397,13 @@ function bindInitialEvents() {
     errorMessage = '';
     refreshCard();
   };
-  if (lobbyState === 'public') {
-    document.getElementById('btn-back').onclick = () => openMenu('initial');
-    document.getElementById('btn-create-public').onclick = () => {
-      ensureGuestName();
-      emitCreateRoom('public');
-    };
-    document.getElementById('public-list').onclick = e => {
-      const room = e.target.closest('[data-room-code]');
-      if (room) { ensureGuestName(); emitJoinRoom(room.dataset.roomCode); }
-    };
-    listRooms();
-    lobbyTimer = setInterval(listRooms, 5000);
-    return;
-  }
   document.getElementById('btn-practice').onclick = () => {
     ensureGuestName();
     emitCreateRoom('practice');
   };
   document.getElementById('btn-private-rooms').onclick = () => openMenu('join');
-  document.getElementById('btn-public-rooms').onclick = () => openMenu('public');
-  submitOnEnter(input, () => openMenu('public'));
+  document.getElementById('btn-public-rooms').onclick = () => { ensureGuestName(); emitCreateRoom('public'); };
+  submitOnEnter(input, () => document.getElementById('btn-public-rooms').click());
 }
 
 
@@ -537,39 +489,27 @@ function bindWaitingEvents() {
 
   // Bind settings controls if host
   if (state.currentPlayer.isHost) {
-    const privacy = document.getElementById('setting-privacy');
-    const capacity = document.getElementById('setting-capacity');
-    const auction = document.getElementById('setting-auction');
-    const startingMoneySelect = document.getElementById('setting-starting-money');
-    const turnTimerSelect = document.getElementById('setting-turn-timer');
-    const soloModeCheckbox = document.getElementById('setting-solo-mode');
-
-    const onSettingChange = () => {
-      state.lobbySettings.privateRoom = privacy?.value !== 'public';
-      state.lobbySettings.maxPlayers = Number(capacity.value);
-      state.lobbySettings.auctionSeconds = Number(auction?.value || 5);
-      state.lobbySettings.startingMoney = Number(startingMoneySelect?.value || 1500);
-      state.lobbySettings.turnTimer = Number(turnTimerSelect?.value || 90);
-      state.lobbySettings.soloMode = soloModeCheckbox?.checked || false;
-
-      // Emit to server to sync with other players in lobby
-      if (state.socket) {
-        state.socket.emit('update-lobby-settings', {
-          roomCode: state.roomCode,
-          settings: state.lobbySettings
-        });
-      }
-
-      // Update just the start button without full re-render to avoid re-pop
-      updateStartButton();
+    const settingKeys = {
+      'setting-privacy': 'privateRoom', 'setting-capacity': 'maxPlayers',
+      'setting-auction': 'auctionSeconds', 'setting-starting-money': 'startingMoney',
+      'setting-turn-timer': 'turnTimer'
     };
-
-    privacy?.addEventListener('change', onSettingChange);
-    capacity?.addEventListener('change', onSettingChange);
-    auction?.addEventListener('change', onSettingChange);
-    startingMoneySelect?.addEventListener('change', onSettingChange);
-    turnTimerSelect?.addEventListener('change', onSettingChange);
-    soloModeCheckbox?.addEventListener('change', onSettingChange);
+    const sendSettings = (patch) => {
+      if (!isSocketReady()) return;
+      state.socket.emit('update-lobby-settings', {
+        roomCode: state.roomCode, settings: { ...state.lobbySettings, ...patch }
+      });
+    };
+    document.querySelectorAll('[data-setting]').forEach(button => {
+      button.addEventListener('click', () => {
+        const key = settingKeys[button.dataset.setting];
+        const value = key === 'privateRoom' ? button.dataset.value === 'private' : Number(button.dataset.value);
+        sendSettings({ [key]: value });
+      });
+    });
+    document.getElementById('setting-solo-mode')?.addEventListener('change', event => {
+      sendSettings({ soloMode: event.target.checked });
+    });
 
     // Bind kick buttons
     document.querySelectorAll('.btn-kick').forEach(btn => {
@@ -724,7 +664,7 @@ function handlePlayerJoined(data) {
       if (announcer) announcer.textContent = rosterNotice;
     }
   }
-  
+
   // Update host status if we are in the players list
   const me = state.players.find(p => p.id === state.currentPlayer.id);
   if (me) {
@@ -769,7 +709,7 @@ function handlePlayerLeft(data) {
   const departed = state.players.find(p => p.id === data.playerId);
   state.players = normalizePlayers(data.players || state.players.filter(p => p.id !== data.playerId));
   if (departed) { rosterNoticeRoom = state.roomCode; rosterNotice = departed.name + ' left the room'; const announcer = document.getElementById('room-join-announcer'); if (announcer) announcer.textContent = rosterNotice; }
-  
+
   // Update host status if it got transferred to us
   const me = state.players.find(p => p.id === state.currentPlayer.id);
   if (me && me.isHost) {
@@ -823,13 +763,13 @@ function handleKicked(data) {
   if (!isWaitingRoomEvent(data)) return;
   alert(data.message || 'You have been kicked by the host.');
   clearReconnectToken(state.roomCode);
-  
+
   state.roomCode = null;
   state.players = [];
   state.currentPlayer.isHost = false;
   lobbyState = 'initial';
   pendingAction = null;
-  
+
   location.hash = '#lobby';
   refreshCard();
 }
@@ -868,7 +808,7 @@ async function emitCreateRoom(mode) {
 
   try {
     await waitForSocket();
-    state.socket.emit('create-room', {
+    state.socket.emit(mode === 'public' ? 'quick-play' : 'create-room', {
       visibility: mode === 'public' ? 'public' : 'private',
       // Send both naming styles so older/newer server handlers always work
       playerName: state.currentPlayer.name,
@@ -928,52 +868,30 @@ async function emitJoinRoom(code, options = {}) {
    HELPERS
    ================================================================ */
 const desktopTable = matchMedia('(min-width: 1101px) and (min-height: 590px)');
-
+let waitingChat = null;
 function roomMessage(data) {
   if (data.roomCode && data.roomCode !== state.roomCode) return;
   addChatMessage(data.username, data.color, data.message, data.isPrivate, data.fromPlayerId, data.toPlayerId, data);
 }
-
 function removeTable() {
-  const table = document.querySelector('.room-table');
-  if (!table) return;
+  if (!waitingChat) return;
   state.socket?.off('chat-message', roomMessage);
-  table.remove();
-  destroyBoard();
-  document.body.classList.remove('game-active');
+  waitingChat.remove();
+  waitingChat = null;
 }
-
 function renderTable(card) {
   if (lobbyState !== 'waiting' || !desktopTable.matches) return removeTable();
-  let table = document.querySelector('.room-table');
-  if (!table) {
-    table = document.createElement('div');
-    table.className = 'room-table';
-    table.innerHTML = `<aside class="room-left"><div class="room-share"></div>
-      <section class="left-chat-panel"><h2>Chat</h2></section></aside>
-      <div class="game-board-area"></div>`;
-    card.before(table);
-    document.body.classList.add('game-active');
-    createChat(table.querySelector('.left-chat-panel'));
+  if (!waitingChat) {
+    waitingChat = document.createElement('section');
+    waitingChat.className = 'pregame-chat';
+    waitingChat.innerHTML = '<h3>Room chat</h3>';
+    card.querySelector('.room-chat-slot').append(waitingChat);
+    createChat(waitingChat);
     toggleChat(true);
     state.socket.on('chat-message', roomMessage);
   }
+  card.querySelector('.room-chat-slot').append(waitingChat);
   updateChatRecipients(state.players, state.currentPlayer.id);
-  table.querySelector('.room-share').replaceChildren(card.querySelector('.room-invite'));
-  const area = table.querySelector('.game-board-area');
-  area.replaceChildren();
-  destroyBoard();
-  const { boardEl, centerEl } = createBoard(area, { players: state.players, settings: state.lobbySettings });
-  boardEl.querySelectorAll('.board-tile').forEach(tile => { tile.disabled = true; });
-  centerEl.querySelector('.board-center-status').remove();
-  const slot = centerEl.querySelector('.board-center-dice');
-  slot.append(createDiceRow().row, card.querySelector('.waiting-actions > :first-child'));
-  const feed = centerEl.querySelector('.board-center-event');
-  for (const player of state.players.slice(-3).reverse()) {
-    const line = document.createElement('div');
-    line.textContent = player.name + (player.connected ? ' joined the room' : ' is offline');
-    feed.append(line);
-  }
 }
 
 function refreshCard() {
@@ -1009,6 +927,7 @@ function refreshCard() {
   else bindInitialEvents();
   if (pendingAction) card.querySelectorAll('button, input').forEach(el => el.disabled = true);
   if (active?.id) document.getElementById(active.id)?.focus({preventScroll: true});
+  if (active?.dataset.setting) card.querySelector(`[data-setting="${active.dataset.setting}"][data-value="${active.dataset.value}"]`)?.focus({preventScroll:true});
   if (active?.dataset.emoji) card.querySelector('[aria-pressed="true"]')?.focus({preventScroll: true});
 }
 
@@ -1016,8 +935,9 @@ function updateStartButton() {
   const button = document.getElementById('btn-start-game');
   if (!button) return;
   const solo = state.players.filter(player => player.connected).length < 2;
-  button.disabled = !isSocketReady() || (solo && !state.lobbySettings.soloMode);
-  button.textContent = !solo ? 'Start Game' : state.lobbySettings.soloMode ? 'Start Solo Play' : 'Waiting for another player…';
+  const offline = state.players.some(player => !player.connected);
+  button.disabled = !isSocketReady() || offline || (solo && !state.lobbySettings.soloMode);
+  button.textContent = offline ? 'Waiting for reconnect…' : !solo ? 'Start Game' : state.lobbySettings.soloMode ? 'Start Solo Play' : 'Waiting for another player…';
 }
 
 function validateName() {

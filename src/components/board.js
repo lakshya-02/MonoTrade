@@ -416,7 +416,7 @@ export function updateBoard(gameState) {
         token.className = 'player-token player-token-svg';
         token.style.setProperty('--token-color', pcolor);
         if (total > 1) {
-          const scale = total === 5 ? .34 : .42;
+          const scale = total === 6 ? .28 : total === 5 ? .34 : .42;
           token.style.setProperty('--marker-size', Math.min(32, tileSize * scale) + 'px');
         } else {
           token.style.removeProperty('--marker-size');

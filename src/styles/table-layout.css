@@ -783,3 +783,11 @@ body.dark-theme.game-active .board-inspector :is(p,.board-inspector-card small) 
   body.game-active .game-sidebar[data-panel="chat"] .sidebar-tabbed-panel {flex:1 1 0;min-height:0}
   body.game-active .game-sidebar[data-panel="chat"] .chat-body {min-height:0}
 }
+
+/* Six-seat desktop ledger: cards must not flex-shrink and clip deed counts. */
+@media(min-width:1101px) {
+  body.dark-theme.game-active .game-sidebar .player-panel:has(.player-card:nth-child(7)) {gap:4px;height:auto;}
+  body.dark-theme.game-active .game-sidebar .player-panel:has(.player-card:nth-child(7)) .player-card {flex:0 0 auto;min-height:64px;padding-block:5px;}
+  body.dark-theme.game-active .game-sidebar .player-panel:has(.player-card:nth-child(7)) .pc-avatar {width:32px;height:32px;flex:0 0 32px;}
+  body.dark-theme.game-active .game-sidebar .player-panel:has(.player-card:nth-child(7)) .pc-props {padding-left:40px;}
+}

@@ -465,10 +465,10 @@ body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-ty
   .tile-color-band {box-shadow:0 0 0 1px #12313b;}
   .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {
     visibility:visible;left:50%;right:auto;top:47%;bottom:auto;align-self:auto;
-    width:94%;height:39%;translate:-50% -50%;border-radius:0;overflow:visible;box-shadow:none;
+    width:76%;height:31%;translate:-50% -50%;border-radius:0;overflow:visible;box-shadow:none;
   }
   .tile-icon .city-flag {
-    display:block;width:100%;height:100%;scale:1;filter:drop-shadow(0 1px 1px #12313b80);
+    display:block;width:100%;height:100%;scale:1;filter:none;
   }
   .tile-name {
     width:100%;max-width:100%;padding:0;border-radius:0;
@@ -520,5 +520,5 @@ body.dark-theme.game-active .game-board-area .monopoly-board {
 /* GO faces the first visual step after the board's presentation rotation.
    Keep the corner title upright and rotate the original arrow art only. */
 body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-pos="0"] .tile-icon .painted-piece {
-  rotate:-90deg;
+  rotate:0deg;
 }

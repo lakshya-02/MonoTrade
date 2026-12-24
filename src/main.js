@@ -34,6 +34,7 @@ export const state = {
   },
   roomCode: null,
   chatReceiptProtocol: null,
+  authenticatedRoom: null,
   players: [],
   gameStarted: false
 };
@@ -119,6 +120,7 @@ function initSocket() {
   for (const event of ['room-created','room-joined','game-started']) {
     state.socket.on(event, data => {
       if (!data?.roomCode) return;
+      state.authenticatedRoom = { roomCode: data.roomCode, socketId: state.socket.id };
       // Retries are safe only on a socket whose room handshake advertises receipts.
       state.chatReceiptProtocol = data.chatReceiptProtocol === 1 ? { roomCode: data.roomCode, socketId: state.socket.id } : null;
       saveCommandSequence(data.roomCode, data.lastCommandSequence || 0);
@@ -156,6 +158,9 @@ function initSocket() {
     const receipt = data?.commandReceipt;
     if (receipt?.found) forgetMutation(receipt.commandId);
   });
+  state.socket.on('room-left', data => {
+    if (state.authenticatedRoom?.roomCode === data?.roomCode) state.authenticatedRoom = null;
+  });
   state.socket.on('command-ack', ack => {
     const known = pendingById.has(ack?.commandId);
     forgetMutation(ack?.commandId);
@@ -167,6 +172,7 @@ function initSocket() {
   });
   state.socket.on('disconnect', () => {
     state.chatReceiptProtocol = null;
+    state.authenticatedRoom = null;
     for (const id of pendingById.keys()) forgetMutation(id);
   });
   state.socket.emit = function(event, data, ...rest) {

@@ -60,13 +60,13 @@ test.describe('Monotrade gameplay UI', () => {
     await expect(page.locator('.dice-roll-btn')).toBeEnabled();
   });
 
-  test('painted pieces start at bottom-left and chat respects composition', async ({ page }) => {
+  test('painted pieces start at top-left and chat respects composition', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await startSoloGame(page);
     const go = await page.locator('.board-tile[data-pos="0"]').boundingBox();
     const first = await page.locator('.board-tile[data-pos="1"]').boundingBox();
-    expect(first.x).toBeCloseTo(go.x, 0);
-    expect(first.y).toBeLessThan(go.y);
+    expect(first.y).toBeCloseTo(go.y, 0);
+    expect(first.x).toBeGreaterThan(go.x);
     const pawn = await page.locator('.player-token').boundingBox();
     expect(pawn.x + pawn.width / 2).toBeGreaterThan(go.x);
     expect(pawn.x + pawn.width / 2).toBeLessThan(go.x + go.width);
@@ -275,7 +275,7 @@ test.describe('Monotrade gameplay UI', () => {
   });
 
   test('public countdown stops on disconnect and resumes after refresh', async ({ page: host, context }) => {
-    test.setTimeout(45000);
+    test.setTimeout(105000);
     const guest = await context.newPage();
     const errors = watchErrors(host);
     const guestErrors = watchErrors(guest);
@@ -287,23 +287,23 @@ test.describe('Monotrade gameplay UI', () => {
     await host.goto(baseURL);
     await host.locator('#username-input').fill('PublicHost');
     await host.locator('#btn-public-rooms').click();
-    await host.locator('#btn-create-public').click();
+
     const code = (await host.locator('.lobby-room-code').innerText()).trim();
 
     await guest.goto(baseURL);
     await guest.locator('#username-input').fill('PublicGuest');
     await guest.locator('#btn-public-rooms').click();
-    await guest.locator(`#public-list button[data-room-code="${code}"]`).click();
+
     await expect(guest.locator('.lobby-room-code')).toHaveText(code);
     const countdown = host.locator('#public-countdown');
-    await expect(countdown).toHaveText(/Starting in 1\ds/);
+    await expect(countdown).toHaveText(/Starting in (60|5\d)s/);
     await expect(countdown).toHaveAttribute('data-active', 'true');
     await guest.evaluate(() => window.state.socket.disconnect());
     await expect(countdown).toHaveAttribute('data-active', 'false');
     await guest.reload();
     await expect(guest.locator('.lobby-room-code')).toHaveText(code);
     await expect(countdown).toHaveAttribute('data-active', 'true');
-    await expect(host.locator('.game-page .monopoly-board')).toBeVisible({ timeout: 22000 });
+    await expect(host.locator('.game-page .monopoly-board')).toBeVisible({ timeout: 75000 });
     await expect(guest.locator('.player-token')).toHaveCount(2);
     expect([...errors, ...guestErrors]).toEqual([]);
   });
@@ -314,7 +314,6 @@ test.describe('Monotrade gameplay UI', () => {
     await page.goto(baseURL);
     await expect(page.locator('#btn-public-rooms')).toBeInViewport();
     await page.locator('#btn-public-rooms').click();
-    await page.locator('#btn-create-public').click();
     await expect(page.locator('.lobby-room-code')).toBeVisible();
     await expect(page.locator('#public-countdown')).toBeVisible();
     await page.locator('#btn-leave-lobby').click();

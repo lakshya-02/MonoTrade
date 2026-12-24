@@ -32,7 +32,7 @@ test('auction hard deadline survives repeated late bids', t => {
   assert.equal(e.resolveAuctionByTimeout().winnerId,'a');
 });
 
-test('real loopback sockets enforce lobby clock, membership, quorum, private chat/trades and limits', {timeout: 45000}, async t => {
+test('real loopback sockets enforce lobby clock, membership, quorum, private chat/trades and limits', {timeout: 110000}, async t => {
   // This process never opens Redis or the deployed environment.
   process.env.REDIS_URL = '';
   process.env.VERCEL = '1';
@@ -81,7 +81,7 @@ test('real loopback sockets enforce lobby clock, membership, quorum, private cha
   const code = created.roomCode;
   const joinedB = await request(b,'join-room',{...ident('b'),roomCode:code},'room-joined');
   assert.ok(joinedB.startsAt > joinedB.serverTime);
-  assert.ok(joinedB.startsAt-joinedB.serverTime<=15000);
+  assert.ok(joinedB.startsAt-joinedB.serverTime<=60000 && joinedB.startsAt-joinedB.serverTime>=59000);
   assert.ok(joinedB.players.every(player => !('socketId' in player) && !('reconnectToken' in player)));
   const joinedC = await request(c,'join-room',{...ident('c'),roomCode:code},'room-joined');
   assert.equal(joinedC.startsAt,joinedB.startsAt);
@@ -111,7 +111,7 @@ test('real loopback sockets enforce lobby clock, membership, quorum, private cha
   d.off('chat-message',countLeak);
   let roomLeak=0;
   other.on('game-started',()=>roomLeak++);
-  const start = Promise.all([a,b,c,d].map(s=>once(s,'game-started',{signal:AbortSignal.timeout(20000)}).then(([x])=>x)));
+  const start = Promise.all([a,b,c,d].map(s=>once(s,'game-started',{signal:AbortSignal.timeout(75000)}).then(([x])=>x)));
   const states = await start;
   assert.equal(roomLeak,0);
   assert.ok(states.every(s=>s.gameState.roomCode===code));

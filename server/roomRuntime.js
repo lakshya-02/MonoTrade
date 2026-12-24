@@ -19,6 +19,7 @@ function decode(value) {
 // on the winning snapshot without leaking a speculative dice roll to clients.
 const commit = `
   if (redis.call('hget', KEYS[1], 'version') or '') ~= ARGV[1] then return 0 end
+  if ARGV[10] ~= '' and (redis.call('get', KEYS[5]) or '0') ~= ARGV[10] then return 0 end
   redis.call('zremrangebyscore', KEYS[4], '-inf', ARGV[8])
   if ARGV[1] == '' and ARGV[3] ~= '' and redis.call('zcard', KEYS[4]) >= tonumber(ARGV[9]) then return 2 end
   if ARGV[3] == '' then
@@ -30,6 +31,7 @@ const commit = `
     redis.call('zadd', KEYS[4], tonumber(ARGV[8]) + tonumber(ARGV[4]) * 1000, KEYS[1])
   end
   if ARGV[5] == '1' then
+    if not redis.call('zscore', KEYS[2], KEYS[1]) then redis.call('incr', KEYS[5]) end
     redis.call('zadd', KEYS[2], ARGV[6], KEYS[1])
   else
     redis.call('zrem', KEYS[2], KEYS[1])
@@ -41,6 +43,8 @@ const commit = `
 function installRoomRuntime(io, apply) {
   const prefix = (process.env.ROOM_NAMESPACE || 'monotrade:v1') + ':';
   const directory = prefix + 'public';
+  const publicGeneration = prefix + 'public-generation';
+  let localPublicGeneration = 0;
   const channel = prefix + 'events';
   const registry = prefix + 'room-capacity';
   const maxRooms = 500;
@@ -190,12 +194,17 @@ function installRoomRuntime(io, apply) {
       let event = action;
       let code = current;
       let input = data;
+      let creationGeneration = null;
       if (event === 'quick-play') {
+        // Two simultaneous first entrants must not create separate empty rooms.
+        // Compare the public-directory generation only on creation; joins use room CAS.
+        const generation = redis ? (await redis.get(publicGeneration) || '0') : String(localPublicGeneration);
         const rooms = await list();
         const name = String(data.username || data.playerName || 'Player').trim().slice(0, 32).toLowerCase();
         const match = getPublicRoomSummaries(rooms).find(({ code }) =>
           !rooms.get(code).players.some(p => p.id === data.playerId || p.username.toLowerCase() === name));
         event = match ? 'join-room' : 'create-room';
+        if (!match) creationGeneration = generation;
         input = { ...data, visibility: 'public', code: match?.code };
       }
       if (event === 'create-room') code = randomInt(36 ** 6).toString(36).padStart(6, '0').toUpperCase();
@@ -460,13 +469,15 @@ function installRoomRuntime(io, apply) {
         room.createdAt ??= Date.now();
       }
       if (redis) {
-        const saved = await redis.eval(commit, 4, prefix + code, directory, channel, registry, version,
+        const saved = await redis.eval(commit, 5, prefix + code, directory, channel, registry, publicGeneration, version,
           room?.version || '', room ? serialize(room).toString('base64') : '', room?.gameStarted ? 604800 : 86400,
-          room?.visibility === 'public' && !room.gameStarted ? 1 : 0, room?.createdAt || 0, JSON.stringify(packet), Date.now(), maxRooms);
+          room?.visibility === 'public' && !room.gameStarted ? 1 : 0, room?.createdAt || 0, JSON.stringify(packet), Date.now(), maxRooms, creationGeneration ?? '');
         if (saved === 2) return seatError(raw, 'error', 'Room capacity reached. Try again later.');
         if (!saved) continue;
       } else {
         if (local.get(code)?.version !== before?.version) continue;
+        if (creationGeneration !== null && String(localPublicGeneration) !== creationGeneration) continue;
+        if (room?.visibility === 'public' && !room.gameStarted && before?.visibility !== 'public') localPublicGeneration++;
         if (room) local.set(code, room);
         else local.delete(code);
         deliver(packet);

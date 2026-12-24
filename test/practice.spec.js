@@ -19,9 +19,13 @@ for (const pip of [false, true]) {
     await page.locator('#btn-create-private').click();
     const settings = page.locator('#room-settings');
     await settings.waitFor();
-    if (!(await settings.evaluate(el => el.open))) await settings.locator('summary').click();
-    await page.locator('#setting-turn-timer').selectOption('30');
-    if (!pip) await page.locator('label[for="setting-solo-mode"]').click();
+    await page.locator('#setting-turn-timer [data-value="30"]').click();
+    await expect(page.locator('#setting-turn-timer [data-value="30"]')).toHaveAttribute('aria-pressed','true');
+    if (!pip) {
+      await page.locator('label[for="setting-solo-mode"]').click();
+      await expect(page.locator('#setting-solo-mode')).toBeChecked();
+      await expect(page.locator('#btn-start-game')).toBeEnabled();
+    }
     await page.locator(pip ? '#btn-practice-bot' : '#btn-start-game').click();
     const clock = page.locator('.timer-text');
     await expect(clock).toHaveText(/^(30|2\d)$/);

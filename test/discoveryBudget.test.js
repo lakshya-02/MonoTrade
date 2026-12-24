@@ -25,7 +25,7 @@ test('discovery saturation and outage ACK gracefully without spending join, game
   const [browser,host,joiner,guest,replacement]=await Promise.all(Array.from({length:5},client));
   const pub=await request(host,'create-room',{playerId:'host',username:'Host',visibility:'public'},'room-created');
   const cached=await list(browser);
-  assert.deepEqual(cached,[{code:pub.roomCode,count:1,capacity:5}]);
+  assert.deepEqual(cached,[{code:pub.roomCode,count:1,capacity:6}]);
   saturated=true;
   assert.deepEqual(await list(browser),cached);
   outage=true;

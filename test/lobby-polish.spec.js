@@ -30,19 +30,13 @@ test('public waiting room left panel stays compact with visible roster and back'
   await page.goto(baseURL);
   await page.locator('#username-input').fill('LayoutQA');
   await page.locator('#btn-public-rooms').click();
-  await page.locator('#btn-create-public').click();
-  const left=page.locator('.room-left');
-  await expect(left).toBeVisible();
+
+  await expect(page.getByRole('heading',{name:'Find your table'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Back to lobby'})).toBeVisible();
-  await expect(page.locator('.room-roster h3')).toContainText('Players');
-  const leftBox = await left.boundingBox();
-  const rightBox = await page.locator('.lobby-card:has(.waiting-grid)').boundingBox();
-  expect(leftBox.x).toBeLessThanOrEqual(16);
-  expect(1536 - (rightBox.x + rightBox.width)).toBeLessThanOrEqual(16);
-  expect(leftBox.width).toBeGreaterThanOrEqual(218);
-  const board=await page.locator('.monopoly-board-wrapper').boundingBox();
-  expect(board.width).toBeGreaterThan(600);
-  expect(Math.abs(board.width-board.height)).toBeLessThan(3);
+  await expect(page.locator('.lobby-room-code')).toBeInViewport();
+  await expect(page.locator('.room-roster-heading')).toContainText('1 / 6');
+  await expect(page.locator('.empty-seat')).toHaveCount(5);
+  await expect(page.locator('.monopoly-board')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByRole('button',{name:'Back to lobby'}).click();
   await expect(page.locator('#btn-public-rooms')).toBeVisible();

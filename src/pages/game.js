@@ -217,6 +217,11 @@ function getMyPlayer() {
 
 function requestGameJoin() {
   if (!gameState.roomCode) return;
+  const admitted = globalState.authenticatedRoom;
+  if (admitted?.roomCode === gameState.roomCode && admitted.socketId === globalState.socket?.id) {
+    transport.emit('get-game-state');
+    return;
+  }
   transport.emit('join-room', {
     roomCode: gameState.roomCode,
     code: gameState.roomCode,
@@ -239,7 +244,7 @@ function isRoomRecoveryError(message) {
 
 function recoverOrRetry(message) {
   // Refresh may open the replacement socket before the old socket closes.
-  if (!synchronized && message.startsWith('Reconnect denied') && joinRetryCount < 2) {
+  if (!synchronized && message.startsWith('Reconnect denied') && joinRetryCount < 4) {
     const generation = gameRenderGeneration;
     joinRetryCount += 1;
     clearTimeout(joinRetryTimer);

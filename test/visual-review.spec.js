@@ -47,7 +47,7 @@ test('public room, private room and practice have visible back controls and sele
   await expect(pawn).toHaveAttribute('aria-pressed','true');
   await expect(pawn.locator('image')).toHaveAttribute('href','/pieces/pawn-violet.webp');
   await page.locator('#btn-public-rooms').click();
-  await page.locator('#btn-create-public').click();
+
   const back=page.getByRole('button',{name:'Back to lobby'});
   await expect(back).toBeInViewport({ratio:1});
   await back.click();

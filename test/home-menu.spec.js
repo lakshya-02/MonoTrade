@@ -1,7 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const baseURL=process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
 test('three entry points, public listing and automatic start with two actual browsers',async({browser})=>{
-  test.setTimeout(45000);
+  test.setTimeout(100000);
   const hostContext=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
   const guestContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
   try{
@@ -11,15 +11,15 @@ test('three entry points, public listing and automatic start with two actual bro
     await expect(host.getByRole('button',{name:'Quick Play'})).toHaveCount(0);
     await host.locator('#username-input').fill('Public Host QA');
     await host.locator('#btn-public-rooms').click();
-    await expect(host.getByRole('heading',{name:'Public rooms'})).toBeVisible();
-    await host.locator('#btn-create-public').click();
+    await expect(host.getByRole('heading',{name:'Find your table'})).toBeVisible();
+
     const room=(await host.locator('.lobby-room-code').innerText()).trim();
     await guest.locator('#username-input').fill('Public Guest QA');
     await guest.locator('#btn-public-rooms').click();
-    await guest.locator('[data-room-code="'+room+'"]').click();
+
     await expect(host.locator('.room-roster')).toContainText('Public Guest QA');
     await expect(host.locator('#public-countdown')).toContainText('Starting');
-    await Promise.all([host.waitForURL(/#game\//,{timeout:25000}),guest.waitForURL(/#game\//,{timeout:25000})]);
+    await Promise.all([host.waitForURL(/#game\//,{timeout:75000}),guest.waitForURL(/#game\//,{timeout:75000})]);
     await expect(host.locator('.player-token')).toHaveCount(2);
     await expect(guest.locator('.player-token')).toHaveCount(2);
   }finally{await hostContext.close();await guestContext.close();}

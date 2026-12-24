@@ -1,14 +1,15 @@
 const {test,expect}=require('@playwright/test');
 const url=process.env.PLAYWRIGHT_BASE_URL||'http://localhost:5173';
 const sizes=[[1917,962],[1536,720],[1440,900],[1280,720],[1101,768]];
-test('desktop waiting and active table use responsive 25/50/25 and 20/60/20 tracks without clipping',async({page})=>{
+test('desktop active table use responsive 25/50/25 and 20/60/20 tracks without clipping',async({page})=>{
   await page.setViewportSize({width:1917,height:962});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto(url);
   await page.locator('#username-input').fill('Table balance QA');
   await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
-  await expect(page.locator('.room-left')).toBeVisible();
+  await expect(page.locator('.room-lobby-heading')).toBeVisible();
+  await expect(page.locator('.monopoly-board')).toHaveCount(0);
   async function check(leftSelector,centerSelector,rightSelector){
     for(const [width,height] of sizes){
       await page.setViewportSize({width,height});
@@ -30,7 +31,6 @@ test('desktop waiting and active table use responsive 25/50/25 and 20/60/20 trac
       },[leftSelector,centerSelector,rightSelector]),{message:'Balanced table '+width+'x'+height}).toBe(true);
     }
   }
-  await check('.room-left','.room-table .game-board-area','.lobby-card:has(.waiting-grid)');
   await page.locator('#btn-practice-bot').click();
   await expect(page.locator('.player-token')).toHaveCount(2);
   await expect(page.locator('.game-layout .player-card.is-turn')).toHaveCSS('background-color','rgb(33, 75, 85)');

@@ -6,11 +6,11 @@ test('room privacy, capacity and game rules stay synchronized', async ({ page, c
   await page.locator('#username-input').fill('SettingsHost');
   await page.locator('#btn-private-rooms').click();
   await page.locator('#btn-create-private').click();
-  await page.locator('#setting-capacity').selectOption('2');
-  await expect(page.locator('h3')).toContainText('1 / 2');
-  await page.locator('#setting-privacy').selectOption('public');
+  await page.locator('#setting-capacity [data-value=\"2\"]').click();
+  await expect(page.locator('.room-roster-heading')).toContainText('1 / 2');
+  await page.locator('#setting-privacy [data-value=\"public\"]').click();
   await expect(page.locator('#public-countdown')).toBeVisible();
-  await page.locator('#setting-privacy').selectOption('private');
+  await page.locator('#setting-privacy [data-value=\"private\"]').click();
   await expect(page.locator('#btn-start-game')).toBeVisible();
   const code = (await page.locator('.lobby-room-code').innerText()).trim();
   const guest = await context.newPage();
@@ -19,9 +19,9 @@ test('room privacy, capacity and game rules stay synchronized', async ({ page, c
   await guest.locator('#btn-join-submit').click();
   await expect(guest.locator('.lobby-room-code')).toHaveText(code);
   await expect(page.locator('#setting-privacy')).toHaveCount(0);
-  await expect(guest.locator('h3')).toContainText('2 / 2');
-  await page.locator('#setting-auction').selectOption('4');
+  await expect(guest.locator('.room-roster-heading')).toContainText('2 / 2');
+  await page.locator('#setting-auction [data-value=\"4\"]').click();
   await expect(guest.locator('.rules-summary')).toContainText('4s per bid');
-  await page.locator('#setting-starting-money').selectOption('2500');
+  await page.locator('#setting-starting-money [data-value=\"2500\"]').click();
   await expect(guest.locator('.rules-summary')).toContainText('$2500');
 });

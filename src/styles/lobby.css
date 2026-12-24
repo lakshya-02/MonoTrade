@@ -762,14 +762,14 @@ body.dark-theme .lobby-page :is(#btn-create-public,#btn-create-private).primary:
 /* Ambient skyline only; city lights breathe instead of competing with the
    authoritative dice or controls. A static SVG remains for reduced motion. */
 body.dark-theme.game-active .game-board-area .monopoly-board .board-center {
-  background-image:linear-gradient(180deg,#102e38 3%,#102e38d9 56%,#102e3855 100%),url('/skyline.svg');
+  background-image:linear-gradient(#102e3880,#102e3880),url('/skyline.svg');
   background-size:100% 100%,100% 100%;
   background-position:center,bottom center;
   background-repeat:no-repeat;
 }
 @media(prefers-reduced-motion:reduce) {
   body.dark-theme.game-active .game-board-area .monopoly-board .board-center {
-    background-image:linear-gradient(180deg,#102e38 3%,#102e38d9 56%,#102e3855 100%),url('/skyline.svg#still');
+    background-image:linear-gradient(#102e3880,#102e3880),url('/skyline.svg#still');
   }
 }
 body.dark-theme.game-active .game-board-area .monopoly-board .board-center-event > div {
@@ -793,3 +793,72 @@ body.dark-theme .lobby-page:not(:has(.lobby-mode-grid,.waiting-grid)) .lobby-tit
 body.dark-theme .lobby-page:not(:has(.lobby-mode-grid,.waiting-grid)) .lobby-card {width:min(440px,100%);padding:20px;gap:10px;}
 body.dark-theme .lobby-page:not(:has(.lobby-mode-grid,.waiting-grid)) .lobby-stage {gap:12px;}
 body.dark-theme .lobby-page:not(:has(.lobby-mode-grid,.waiting-grid)) .lobby-tools button {background:#194350;}
+
+/* A separate admission lobby: no dice or board until the match starts. */
+body.dark-theme .lobby-page:has(.pregame-grid) {
+  background:#102e38;--paper:#194350;--ink:#fff8f0;
+}
+body.dark-theme .lobby-page:has(.pregame-grid)::before {background:#102e38;}
+body.dark-theme .lobby-stage:has(.pregame-grid) {
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  gap:12px;height:auto;min-height:100%;padding:64px 16px 22px;
+}
+body.dark-theme .lobby-stage:has(.pregame-grid) .lobby-intro {display:none}
+body.dark-theme .lobby-card:has(.pregame-grid) {
+  width:min(1020px,100%);max-width:none;gap:18px;padding:clamp(14px,2vw,26px);
+  background:#194350;border:1px solid #527780;border-radius:23px;
+  box-shadow:none;color:#fff8f0;
+}
+.room-lobby-header {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:start;border-bottom:1px solid #527780;padding-bottom:18px}
+.room-lobby-heading {min-width:0;display:grid;gap:5px}
+.room-lobby-eyebrow,.room-code-card>span {font:700 11px/1.2 Inter,sans-serif;letter-spacing:.11em;color:#9dbeb8}
+body.dark-theme .lobby-page .room-lobby-heading h2 {text-align:left;font-size:clamp(21px,3vw,30px);line-height:1.12;color:#fff8f0}
+.room-lobby-heading p {font:500 13px/1.4 Inter,sans-serif;color:#9dbeb8}
+.room-code-card {display:grid;gap:6px;background:#12343f;border:1px solid #527780;border-radius:14px;padding:12px;text-align:center}
+.room-code-card .lobby-room-code {color:#ffc2b4;font:800 28px/1.2 Inter,sans-serif;letter-spacing:.18em}
+.room-code-card>div {display:flex;gap:6px}
+body.dark-theme .lobby-page .room-code-card button {font-size:12px;min-height:40px;padding:6px 10px}
+.pregame-grid {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+.pregame-grid .room-controls,.pregame-grid .room-roster {background:#12343f;border:1px solid #527780;border-radius:16px;padding:14px;gap:13px}
+.pregame-grid h3 {font:700 18px/1.2 Inter,sans-serif;color:#fff8f0}
+.pregame-grid .seat-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pregame-grid #player-list {display:contents}
+.pregame-grid .lobby-player-card-3d {display:grid;grid-template-columns:32px minmax(0,1fr) auto;grid-template-rows:auto auto;gap:2px 6px;align-items:center;padding:7px;border:1px solid #527780;border-radius:10px;background:#194350;min-height:58px}
+.pregame-grid .lobby-player-card-3d svg {grid-row:span 2;width:30px;height:30px}
+.pregame-grid .lobby-player-card-3d strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.pregame-grid .lobby-player-card-3d small {grid-column:2;font-size:11px;color:#9dbeb8}
+.pregame-grid .lobby-player-card-3d .btn-kick {grid-column:3;grid-row:1/span 2;padding:3px;min-width:29px;min-height:32px}
+.empty-seat {display:flex;align-items:center;gap:6px;min-height:58px;padding:8px;border:1px dashed #527780;border-radius:10px;color:#9dbeb8}
+.empty-seat>span {font-size:21px;color:#9dbeb8}
+.empty-seat small {font-size:11px}
+.pregame-grid .room-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.pregame-grid .setting-options {padding:0;margin:0;display:grid;gap:6px}
+.pregame-grid .setting-options legend {font:650 13px/1.3 Inter,sans-serif;color:#cce0dc}
+.setting-buttons {display:flex;flex-wrap:wrap;gap:5px}
+body.dark-theme .lobby-page .setting-buttons button {flex:1 1 auto;min-height:42px;padding:7px 9px;font:650 13px/1.2 Inter,sans-serif;background:#194350;border:1px solid #527780;color:#fff8f0;border-radius:9px;box-shadow:none;transform:none}
+body.dark-theme .lobby-page .setting-buttons button[aria-pressed=true] {background:#9dbeb8;color:#102e38;border-color:#9dbeb8}
+.pregame-grid .waiting-actions {display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-top:auto}
+.pregame-grid .waiting-actions small,.room-rule-note {font:500 12px/1.3 Inter,sans-serif;color:#9dbeb8}
+body.dark-theme .lobby-page .pregame-grid #btn-start-game {background:#ff8882;color:#102e38;border:1px solid #ff8882;box-shadow:none;padding:12px;font-size:16px}
+body.dark-theme .lobby-page .pregame-grid #btn-start-game:disabled {background:#285663;border-color:#527780;color:#cce0dc;opacity:1}
+body.dark-theme .lobby-page .pregame-grid :is(#public-countdown,#host-status) {display:block;padding:14px;border-radius:12px;text-align:center;color:#102e38;background:#9dbeb8;font:700 17px/1.3 Inter,sans-serif}
+.pregame-chat {padding:12px;background:#12343f;border:1px solid #527780;border-radius:14px}
+.pregame-chat h3 {font:700 15px/1.2 Inter,sans-serif}
+.pregame-chat .chat-message-list {max-height:110px;overflow:auto;}
+.room-chat-slot:empty {display:none}
+@media(max-width:700px) {
+ body.dark-theme .lobby-stage:has(.pregame-grid) {padding:62px 10px 14px;gap:8px}
+ body.dark-theme .lobby-card:has(.pregame-grid) {padding:12px;gap:10px;border-radius:16px}
+ .room-lobby-header {grid-template-columns:auto minmax(0,1fr);gap:8px;padding-bottom:10px}
+ .room-code-card {grid-column:1/-1;grid-template-columns:1fr 1fr;align-items:center;text-align:left;padding:8px;gap:3px}
+ .room-code-card>span {grid-column:1;grid-row:1}
+ .room-code-card .lobby-room-code {grid-column:1;grid-row:2;font-size:24px}
+ .room-code-card>div {grid-column:2;grid-row:1/span 2;justify-content:flex-end}
+ .room-code-card button {white-space:nowrap}
+ .pregame-grid {grid-template-columns:minmax(0,1fr);gap:10px}
+ .pregame-grid .room-roster,.pregame-grid .room-controls {padding:10px;gap:8px}
+ .pregame-grid .seat-grid {gap:4px}
+ .pregame-grid .empty-seat,.pregame-grid .lobby-player-card-3d {min-height:44px}
+}
+
+body.dark-theme .lobby-page .pregame-grid #public-countdown[data-active=true] {background:#ff8882;color:#102e38;}
