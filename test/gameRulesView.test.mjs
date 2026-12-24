@@ -83,5 +83,8 @@ test('portfolio ordering groups color sets before transportation and utilities w
   const owned = [12,39,5,6,1,15];
   assert.deepEqual(sortPortfolioPositions(owned, board), [1,6,39,5,15,12]);
   assert.deepEqual(owned, [12,39,5,6,1,15]);
-  assert.equal(getPortfolioGroupLabel(getPortfolioGroup(board[6])), 'Light blue');
+  assert.equal(getPortfolioGroupLabel(getPortfolioGroup(board[6])), 'India');
+  assert.equal(getPortfolioGroupLabel('yellow', 'United States'), 'United States');
+  assert.equal(getPortfolioGroupLabel('yellow', 'Sweden'), 'Sweden');
+  assert.equal(getPortfolioGroupLabel('railroad', 'France'), 'Railroads');
 });

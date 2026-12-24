@@ -33,16 +33,16 @@ export function showAuctionModal(property, players, currentPlayerId, auctionStat
   overlay.innerHTML = `
     <style>
       .auction-overlay {
-        --paper:#3a2525; --ink:#fff8f0; --wash:#201725; --muted:#e8d7d2; --line:#88666d;
+        --paper:#194350; --ink:#fff8f0; --wash:#102e38; --muted:#9dbeb8; --line:#6d9693;
         width:min(490px, calc(100vw - 24px)); max-height:94dvh; margin:auto; padding:0;
         color:var(--ink); background:var(--paper); border:1px solid var(--line);
-        border-radius:20px; box-shadow:0 18px 66px #100c1d99;
+        border-radius:20px; box-shadow:0 18px 66px #071f2a99;
         font:400 14px/1.45 Inter,sans-serif; font-variant-numeric:tabular-nums;
       }
       body.dark-theme .auction-overlay {
-        --paper:#3a2525; --ink:#fff8f0; --wash:#201725; --muted:#e8d7d2; --line:#88666d;
+        --paper:#194350; --ink:#fff8f0; --wash:#102e38; --muted:#9dbeb8; --line:#6d9693;
       }
-      .auction-overlay::backdrop { background:#100c1dbb }
+      .auction-overlay::backdrop { background:#071f2abb }
       .auction-card { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding:20px; overflow-wrap:anywhere }
       .auction-prop-banner,.auction-lead,.auction-custom-row,.auction-history li {
         display:flex; align-items:center; gap:10px; justify-content:space-between;
@@ -56,7 +56,7 @@ export function showAuctionModal(property, players, currentPlayerId, auctionStat
       .auction-timer-heading {display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
       #auction-clock {font-size:20px;font-weight:600;white-space:nowrap;}
       .auction-timer-bar { margin-top:6px; background:var(--wash); height:8px; border-radius:8px; overflow:hidden }
-      .auction-timer-fill { height:100%; background:#ff8888; transition:width .1s linear }
+      .auction-timer-fill { height:100%; background:#ffc2b4; transition:width .1s linear }
       .auction-controls { display:grid; gap:10px }
       .auction-quick-bids { display:grid; grid-template-columns:repeat(4,1fr); gap:6px }
       .auction-overlay :is(button,input) {
@@ -64,11 +64,11 @@ export function showAuctionModal(property, players, currentPlayerId, auctionStat
         min-height:44px; color:var(--ink); background:var(--wash); border:1px solid var(--line);
       }
       .auction-overlay button { cursor:pointer }
-      .auction-overlay button:enabled:hover { border-color:#ff8888 }
-      .auction-overlay :focus-visible {outline:2px solid #ff8888;outline-offset:2px;}
+      .auction-overlay button:enabled:hover { border-color:#ff8882 }
+      .auction-overlay :focus-visible {outline:2px solid #ff8882;outline-offset:2px;}
       .auction-overlay :disabled { opacity:.5; cursor:default }
       .auction-overlay .auction-bid-btn {
-        background:#000080; color:#fff8f0; border-color:#8078bd;
+        background:#ff8882; color:#102e38; border-color:#ff8882;
       }
       .auction-quick-btn span { display:block; font-size:12px; font-weight:400; color:var(--muted); }
       .auction-overlay input { flex:1; padding-inline:10px; background:var(--paper) }
@@ -175,7 +175,7 @@ export function updateAuction(state, players, myId) {
     const ms = Math.max(0, state.endsAt - Date.now());
     clock.textContent = Math.ceil(ms / 1000) + 's left';
     fill.style.width = Math.min(100, ms * 100 / state.durationMs) + '%';
-    fill.style.background = ms < 1500 ? '#ff0000' : '';
+    fill.style.background = ms < 1500 ? '#ff8882' : '';
     if (!ms) {
       clearInterval(timer);
       for (const control of overlay.querySelectorAll('input, button')) control.disabled = true;

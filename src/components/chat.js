@@ -85,15 +85,15 @@ function injectStyles() {
       min-width: 18px;
       height: 18px;
       border-radius: 9px;
-      background: #000080;
-      color: #fff;
+      background: #9dbeb8;
+      color: #102e38;
       font-size: 10px;
       font-weight: 700;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 0 5px;
-      box-shadow: 0 2px 8px rgba(0, 0, 128, 0.22);
+      box-shadow: 0 2px 8px rgba(157, 190, 184, 0.15);
       opacity: 0;
       transform: scale(0);
       transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -119,8 +119,8 @@ function injectStyles() {
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: #bcb8ef;
-      box-shadow: 0 0 6px rgba(188, 184, 239, 0.2);
+      background: #9dbeb8;
+      box-shadow: 0 0 6px rgba(157, 190, 184, 0.15);
       flex-shrink: 0;
       animation: chatLivePulse 2s ease-in-out infinite;
     }
@@ -264,8 +264,8 @@ function injectStyles() {
       width: 32px; height: 32px;
       border-radius: 50%;
       border: none;
-      background: #bcb8ef;
-      color: #171124;
+      background: #9dbeb8;
+      color: #102e38;
       font-size: 14px;
       cursor: pointer;
       display: flex;
@@ -275,48 +275,48 @@ function injectStyles() {
       transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
     }
     .chat-send-btn:hover {
-      background: #d8d8ff;
+      background: #ffc2b4;
       transform: scale(1.1);
-      box-shadow: 0 4px 14px rgba(188,184,239,0.2);
+      box-shadow: 0 4px 14px rgba(157,190,184,0.15);
     }
     .chat-send-btn:active { transform: scale(0.92); }
     .chat-send-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
     /* One transparent night composer in the waiting room and live game. */
     body.dark-theme #game-chat {
-      --bg-secondary: #3a2525; --bg-card: #201725; --bg-card-hover: #5a3039;
-      --glass-border: #88666d; --text-primary: #fff8f0; --text-secondary: #fff8f0;
-      --text-muted: #e8d7d2; --accent-primary: #9e2a3a;
-      background: transparent; color: #fff8f0; border-color: #88666d;
+      --bg-secondary: #194350; --bg-card: #102e38; --bg-card-hover: #28565d;
+      --glass-border: #6d9693; --text-primary: #fff8f0; --text-secondary: #fff8f0;
+      --text-muted: #9dbeb8; --accent-primary: #ff8882;
+      background: transparent; color: #fff8f0; border-color: #6d9693;
     }
     body.dark-theme #game-chat :is(.chat-body,.chat-message-list) {
       background: transparent; color: #fff8f0;
     }
     body.dark-theme #game-chat .chat-message-list {min-height: 44px; padding: 8px;}
     body.dark-theme #game-chat :is(.chat-recipient-row,.chat-input-row) {
-      color: #e8d7d2; background: transparent; border-color: #88666d66;
+      color: #9dbeb8; background: transparent; border-color: #6d969366;
       padding: 4px 6px; gap: 4px; flex-shrink: 0;
     }
     body.dark-theme #game-chat .chat-recipient-select,
     body.dark-theme #game-chat .chat-input-field {
       min-width: 0; height: 36px; margin: 0; padding: 0 8px;
-      color: #fff8f0; background-color: transparent; border: 1px solid #88666d; border-radius: 8px;
+      color: #fff8f0; background-color: transparent; border: 1px solid #6d9693; border-radius: 8px;
     }
     body.dark-theme #game-chat .chat-recipient-select {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23e8d7d2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%239dbeb8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
       background-repeat:no-repeat; background-size:16px; background-position:right 8px center;
       padding-right:28px; appearance:none;
     }
     body.dark-theme #game-chat .chat-input-field {width: 0; font-size: 13px; background:transparent;}
-    body.dark-theme #game-chat .chat-input-field:focus {border-color:#ff8888; background:transparent;}
-    body.dark-theme #game-chat .chat-input-field::placeholder {color: #e8d7d2;}
-    body.dark-theme #game-chat .chat-recipient-select option {background: #201725;color:#fff8f0;}
+    body.dark-theme #game-chat .chat-input-field:focus {border-color:#ffc2b4; background:transparent;}
+    body.dark-theme #game-chat .chat-input-field::placeholder {color: #9dbeb8;}
+    body.dark-theme #game-chat .chat-recipient-select option {background: #102e38;color:#fff8f0;}
     body.dark-theme #game-chat .chat-send-btn {
       width: 36px; height: 36px; flex-shrink: 0; padding: 0; margin: 0;
-      color: #e8d7d2; background: transparent; border: 1px solid #88666d; border-radius: 8px; box-shadow:none;
+      color: #9dbeb8; background: transparent; border: 1px solid #6d9693; border-radius: 8px; box-shadow:none;
       transition:background-color 120ms ease,border-color 120ms ease,color 120ms ease;
     }
     body.dark-theme #game-chat .chat-send-btn:enabled:hover {
-      color:#fff8f0; background:#9e2a3a1a; border-color:#ff8888; transform:none; box-shadow:none;
+      color:#fff8f0; background:#ff88821a; border-color:#ffc2b4; transform:none; box-shadow:none;
     }
     body.dark-theme #game-chat .chat-send-btn:active {transform:none;}
     /* The desktop waiting room has its own table styles. Keep the same
@@ -325,19 +325,19 @@ function injectStyles() {
       background-color:transparent;
     }
     body.dark-theme #lobby-page #game-chat .chat-send-btn {
-      color:#e8d7d2; border:1px solid #88666d;
+      color:#9dbeb8; border:1px solid #6d9693;
     }
     body.dark-theme #lobby-page #game-chat :is(.chat-send-btn,.chat-emoji-toggle):hover,
     body.dark-theme #lobby-page #game-chat .chat-emoji-toggle[aria-expanded="true"] {
-      background-color:#9e2a3a1a; border-color:#ff8888;
+      background-color:#ff88821a; border-color:#ffc2b4;
     }
     body.dark-theme #game-chat :is(.chat-input-field,.chat-recipient-select,.chat-send-btn):focus-visible {
-      outline: 2px solid #ff8888; outline-offset: 1px;
+      outline: 2px solid #ffc2b4; outline-offset: 1px;
     }
     body.dark-theme #game-chat .chat-header-title {color:#fff8f0;}
-    body.dark-theme #game-chat .chat-msg-system .chat-msg-text {color:#e8d7d2;}
-    body.dark-theme #game-chat .chat-msg-private-indicator {color:#ffb5b5;}
-    body.dark-theme #game-chat .chat-send-status {color:#ffb5b5;}
+    body.dark-theme #game-chat .chat-msg-system .chat-msg-text {color:#9dbeb8;}
+    body.dark-theme #game-chat .chat-msg-private-indicator {color:#ffc2b4;}
+    body.dark-theme #game-chat .chat-send-status {color:#ffc2b4;}
     @media (pointer: coarse) {
       body.dark-theme #game-chat :is(.chat-input-field,.chat-send-btn,.chat-recipient-select) {height:44px;}
       body.dark-theme #game-chat .chat-send-btn {width:44px;}
@@ -346,26 +346,26 @@ function injectStyles() {
     #game-chat .chat-emoji-toggle {
       width: 36px; height: 36px; padding: 0; display: grid; place-items: center;
       flex: 0 0 auto; color: var(--text-primary, #fff8f0); font: 600 16px/1 system-ui;
-      background: transparent; border: 1px solid var(--glass-border, #88666d);
+      background: transparent; border: 1px solid var(--glass-border, #6d9693);
       border-radius: 8px; cursor: pointer;
     }
     #game-chat .chat-emoji-toggle[aria-expanded="true"], #game-chat .chat-emoji-toggle:hover {
-      background: var(--bg-card-hover, #5a3039); border-color: var(--accent-primary, #9e2a3a);
+      background: var(--bg-card-hover, #28565d); border-color: var(--accent-primary, #ff8882);
     }
     #game-chat .chat-emoji-picker {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); gap: 5px;
-      flex: 0 0 auto; padding: 6px 10px; background: var(--bg-card, #201725);
-      border-top: 1px solid var(--glass-border, #88666d);
+      flex: 0 0 auto; padding: 6px 10px; background: var(--bg-card, #102e38);
+      border-top: 1px solid var(--glass-border, #6d9693);
     }
     #game-chat .chat-emoji-picker[hidden] { display: none !important; }
     #game-chat .chat-emoji-picker button {
       min-width: 36px; min-height: 36px; padding: 3px; font-size: 18px; line-height: 1;
-      background: var(--bg-secondary, #3a2525); color: var(--text-primary, #fff8f0);
-      border: 1px solid var(--glass-border, #88666d); border-radius: 9px; cursor: pointer;
+      background: var(--bg-secondary, #194350); color: var(--text-primary, #fff8f0);
+      border: 1px solid var(--glass-border, #6d9693); border-radius: 9px; cursor: pointer;
     }
-    #game-chat .chat-emoji-picker button:hover { background: var(--bg-card-hover, #5a3039); }
+    #game-chat .chat-emoji-picker button:hover { background: var(--bg-card-hover, #28565d); }
     #game-chat :is(.chat-emoji-toggle, .chat-emoji-picker button):focus-visible {
-      outline: 2px solid #ff8888; outline-offset: 2px;
+      outline: 2px solid #ffc2b4; outline-offset: 2px;
     }
     @media (pointer: coarse) {
       #game-chat .chat-emoji-toggle { width: 44px; height: 44px; }
@@ -406,26 +406,26 @@ function injectStyles() {
       transition: background 0.2s, border-color 0.2s;
     }
     .chat-recipient-select:focus {
-      background: rgba(158, 42, 58, 0.12);
-      border-color: rgba(158, 42, 58, 0.4);
+      background: rgba(255, 136, 130, 0.12);
+      border-color: rgba(255, 136, 130, 0.4);
     }
     .chat-recipient-select option {
-      background: #171124;
+      background: #102e38;
       color: #fff;
     }
 
     /* ── Private Messages ────────────────────────────────────────── */
     .chat-msg.chat-msg-private {
-      background: rgba(158,42,58,0.18) !important;
-      border-left: 3px solid #9e2a3a;
+      background: rgba(255,136,130,0.10) !important;
+      border-left: 3px solid #ff8882;
     }
     .chat-msg.chat-msg-private:hover {
-      background: rgba(158,42,58,0.28) !important;
+      background: rgba(255,136,130,0.17) !important;
     }
     .chat-msg-private-indicator {
       font-size: 9px;
       font-weight: 750;
-      color: #9e2a3a;
+      color: #ff8882;
       text-transform: uppercase;
       letter-spacing: 0.5px;
       margin-left: 6px;
@@ -452,11 +452,11 @@ function syncBadge() {
     let text = unreadCount > 99 ? '99+' : unreadCount;
     if (hasUnreadPrivate) {
       text = '🔒 ' + text;
-      badgeEl.style.background = '#9e2a3a';
-      badgeEl.style.boxShadow = '0 2px 8px rgba(158, 42, 58, 0.22)';
+      badgeEl.style.background = '#ff8882';
+      badgeEl.style.boxShadow = '0 2px 8px rgba(255, 136, 130, 0.15)';
     } else {
-      badgeEl.style.background = '#000080';
-      badgeEl.style.boxShadow = '0 2px 8px rgba(0, 0, 128, 0.22)';
+      badgeEl.style.background = '#9dbeb8';
+      badgeEl.style.boxShadow = '0 2px 8px rgba(157, 190, 184, 0.15)';
     }
     badgeEl.textContent = text;
     badgeEl.classList.add('visible');

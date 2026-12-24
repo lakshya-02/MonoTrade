@@ -48,12 +48,12 @@ function dialog(id, title, trade) {
   overlay.innerHTML = `
     <style>
       .trade-overlay {
-        --paper:#3a2525; --ink:#fff8f0; --wash:#201725; --muted:#e8d7d2;
-        --line:#88666d; --focus:#ff8888; --give:#ffb5b5; --get:#d8d8ff; --selection:#9e2a3a;
+        --paper:#194350; --ink:#fff8f0; --wash:#102e38; --muted:#9dbeb8;
+        --line:#6d9693; --focus:#ff8882; --give:#ffc2b4; --get:#9dbeb8; --selection:#ff8882;
         box-sizing:border-box; width:min(520px,calc(100vw - 32px)); max-height:88dvh;
         position:fixed; inset:0 16px 0 auto; margin:auto 0; z-index:5002; padding:0;
         color:var(--ink); background:var(--paper); border:1px solid var(--line);
-        border-radius:20px; box-shadow:0 20px 60px #100c1daa;
+        border-radius:20px; box-shadow:0 20px 60px #071f2aaa;
         font:500 14px/1.45 Inter,system-ui,sans-serif; font-variant-numeric:tabular-nums;
         overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
       }
@@ -112,11 +112,11 @@ function dialog(id, title, trade) {
       .trade-ticket-give { color:var(--give) }
       .trade-ticket-get { color:var(--get) }
       .trade-ticket-balance { padding-top:8px; border-top:1px solid var(--line); font-size:13px }
-      .trade-ticket-error:not(:empty) { color:#ffb5b5;font-size:13px }
+      .trade-ticket-error:not(:empty) { color:#ffc2b4;font-size:13px }
       .trade-actions { position:sticky; bottom:0; z-index:1; background:var(--paper); padding:8px 0 4px }
       .trade-actions button { flex:1 }
-      .trade-overlay button.trade-btn-send,.trade-overlay button.trade-btn-accept { background:#000080; color:#fff8f0; border-color:#8078bd }
-      .trade-overlay .trade-btn-send:enabled:hover,.trade-overlay .trade-btn-accept:enabled:hover { background:#24249a }
+      .trade-overlay button.trade-btn-send,.trade-overlay button.trade-btn-accept { background:#ff8882; color:#102e38; border-color:#ff8882 }
+      .trade-overlay .trade-btn-send:enabled:hover,.trade-overlay .trade-btn-accept:enabled:hover { background:#ffc2b4 }
       .trade-overlay progress { width:100%; accent-color:var(--focus); height:6px }
       @media(max-width:520px) {
         .trade-overlay { inset:auto 8px calc(72px + env(safe-area-inset-bottom)); margin:0; width:auto; max-width:none; max-height:calc(100dvh - 80px - env(safe-area-inset-bottom)); border-radius:16px }
@@ -253,7 +253,7 @@ function tradeSide(container, player, kind, state, proposal) {
     if (group !== lastGroup) {
       const heading = document.createElement('h3');
       heading.className = 'trade-group-label';
-      heading.textContent = getPortfolioGroupLabel(group);
+      heading.textContent = getPortfolioGroupLabel(group, space.country);
       list.append(heading);
       lastGroup = group;
     }

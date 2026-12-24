@@ -459,52 +459,59 @@ body.dark-theme.game-active .game-board-area .monopoly-board {
 }
 
 
-/* Full-bleed national flags belong to the outer tile (not the rotated
-   text wrapper). Dark labels stay readable even against bright stripes. */
-body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property]:has(.tile-flag-background) {
-  background:#142c29;
-  .tile-flag-background {
-    position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;
-    overflow:hidden;pointer-events:none;z-index:0;opacity:.82;
+/* Country-group cards use muted night surfaces and a proportional flag inset. */
+body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property]:has(.city-flag) {
+  background:color-mix(in srgb,var(--group-color) 25%,#194350);
+  .tile-color-band {box-shadow:0 0 0 1px #12313b;}
+  .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {
+    visibility:visible;left:50%;right:auto;top:43%;bottom:auto;align-self:auto;
+    width:82%;height:35%;translate:-50% -50%;border-radius:0;overflow:visible;box-shadow:none;
   }
-  .tile-content {z-index:1;}
-  .tile-color-band {box-shadow:0 0 0 1px #122521;}
+  .tile-icon .city-flag {
+    display:block;width:100%;height:100%;scale:1;filter:drop-shadow(0 1px 1px #12313b80);
+  }
   .tile-name {
-    width:max-content;max-width:94%;padding:.25cqi .48cqi;border-radius:clamp(2px,.36cqi,4px);
-    background:#122521eb;color:#fffaf0;text-shadow:none;
-    font-size:clamp(7px,1.7cqi,14px);
+    width:100%;max-width:100%;padding:0;border-radius:0;
+    background:transparent;color:#fff8f0;text-shadow:0 1px 1px #12313b;
+    font-size:clamp(7px,1.52cqi,13px);font-weight:700;letter-spacing:-.025em;top:72%;
   }
   .tile-price {
-    background:#122521eb;color:#fffaf0;font-size:clamp(6px,1.34cqi,11px);
+    background:#12313b;color:#fff8f0;font-size:clamp(6px,1.40cqi,12px);
     font-weight:650;
+  }
+  &[data-edge=bottom] {
+    .tile-name {top:28%}
+    .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {top:57%;}
   }
 }
 @container (max-width:530px) {
-  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property]:has(.tile-flag-background) {
-    .tile-name {font-size:clamp(6px,1.9cqi,10px);max-width:100%;padding:0 .12cqi;}
+  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property]:has(.city-flag) {
+    .tile-name {font-size:clamp(6px,1.9cqi,10px);max-width:100%;padding:0;top:62%;}
     .tile-price {font-size:clamp(6px,1.68cqi,9px);}
+    .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {top:39%;height:29%;}
+    &[data-edge=bottom] {
+      .tile-name {top:38%;}
+      .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {top:61%;}
+    }
   }
 }
-body.dark-theme.game-active .game-board-area .board-tile[data-type=tax] .tile-icon .tax-character {
-  filter:none;
-}
+body.dark-theme.game-active .game-board-area .board-tile[data-type=tax] .tile-icon .tax-character {filter:none;}
 
 /* Tax ranges are longer than fixed prices; preserve the shared edge baseline. */
 body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=tax]:has(.tile-price) .tile-price {
   font-size:clamp(6px,1.25cqi,11px);letter-spacing:-.035em;padding-inline:.24cqi;
 }
-/* Night-table neutrals for special spaces; property flags keep national hues. */
+/* Special spaces share the deep-teal table palette. Transport and utility
+   use gently lighter, distinct slate/teal materials; original art is unchanged. */
 body.dark-theme.game-active .game-board-area .monopoly-board {
-  --surface:#352a3c;--label:#fff8f0;--badge:#201725;
+  --surface:#214957;--label:#fff8f0;--badge:#12313b;
   .board-tile[data-type]:not([data-type=property]) {
-    background:#352a3c;
-    color:#fff8f0;border-color:#745764;
+    background:#214957;
+    color:#fff8f0;border-color:#48646d;
   }
-  .board-tile:is([data-type=railroad],[data-type=utility]) {
-    background:#2d3458;
-  }
-  .board-tile:is([data-type=tax],[data-type=chance],[data-type=community-chest]) {
-    background:#49303a;
-  }
-  .board-tile:not([data-type=property]) .tile-price {background:#201725;color:#fff8f0;}
+  .board-tile[data-type=railroad] {background:#315363;}
+  .board-tile[data-type=utility] {background:#2f5c61;}
+  .board-tile:is([data-type=tax],[data-type=chance],[data-type=community-chest]) {background:#284753;}
+  .board-tile.corner:not([data-type=property]) {background:#285462;}
+  .board-tile:not([data-type=property]) .tile-price {background:#12313b;color:#fff8f0;}
 }

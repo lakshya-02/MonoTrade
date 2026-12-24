@@ -361,7 +361,7 @@ function updatePortfolio(state) {
     if (group !== lastGroup) {
       const heading = document.createElement('h3');
       heading.className = 'portfolio-group-label';
-      heading.textContent = getPortfolioGroupLabel(group);
+      heading.textContent = getPortfolioGroupLabel(group, tile.country);
       listContainer.appendChild(heading);
       lastGroup = group;
     }

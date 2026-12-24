@@ -79,20 +79,14 @@ function artwork(markup) {
   return document.importNode(source.body.firstElementChild, true);
 }
 
-// Property flags fill the outer tile, independent of the rotated content
-// wrapper. Non-property spaces retain their ordinary original artwork.
-function renderTileArtwork(tile, content, space) {
-  tile.querySelector(':scope > .tile-flag-background')?.remove();
+// Every tile artwork stays within the same rotated content frame. Country
+// flags preserve their original proportions instead of stretching to the tile.
+function renderTileArtwork(content, space) {
   content.querySelector('.tile-icon')?.remove();
-  const visual = artwork(getTileIcon(space, { fullFlag: true }));
-  if (visual.classList.contains('tile-flag-background')) {
-    tile.prepend(visual);
-  } else {
-    const icon = document.createElement('div');
-    icon.className = 'tile-icon';
-    icon.append(visual);
-    content.prepend(icon);
-  }
+  const icon = document.createElement('div');
+  icon.className = 'tile-icon';
+  icon.append(artwork(getTileIcon(space)));
+  content.prepend(icon);
 }
 
 
@@ -203,7 +197,7 @@ function buildTile(space, edge) {
   const content = document.createElement('div');
   content.className = 'tile-content';
 
-  renderTileArtwork(tile, content, space);
+  renderTileArtwork(content, space);
 
   // Name
   const name = document.createElement('div');
@@ -495,7 +489,7 @@ export function updateBoard(gameState) {
         const content = ref.el.querySelector('.tile-content');
         if (content) {
           if (typeChanged || nameChanged) {
-            renderTileArtwork(ref.el, content, spaceData);
+            renderTileArtwork(content, spaceData);
           }
 
           const nameEl = content.querySelector('.tile-name');
@@ -537,7 +531,7 @@ export function updateBoard(gameState) {
       }
     }
 
-    const isMortgaged = gameState.mortgagedProperties && gameState.mortgagedProperties.includes(pos);
+    const isMortgaged = gameState.mortgagedProperties?.includes(pos) === true;
     ref.el.classList.toggle('mortgaged', isMortgaged);
 
     const propData = ownedProperties[pos];

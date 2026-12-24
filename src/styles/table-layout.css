@@ -308,14 +308,14 @@ body.dark-theme .game-inspect-btn {display:none}
   body.dark-theme .game-inspect-btn,body.dark-theme .game-back-btn {min-height:44px}
 }
 
-/* Compact desktop tabletop; cap both side panels instead of stretching them into empty space. */
+/* Balanced tabletop: 25/50/25 on wide displays; smaller laptops retain 20/60/20 for readable tiles. */
 @media(min-width:1101px) and (min-height:590px) {
   body.game-active .game-page, #lobby-page:has(.room-table) {
     --table-gap:12px;
-    --table-center:min(calc(100dvh - 24px),calc(100vw - 218px - 245px - 48px));
-    --table-side:calc(100vw - var(--table-center) - 48px);
-    --table-left:clamp(218px,calc(var(--table-side) * .36),320px);
-    --table-right:calc(var(--table-side) - var(--table-left));
+    --table-side:max(218px,calc((100vw - 48px) * .2));
+    --table-left:var(--table-side);
+    --table-right:var(--table-side);
+    --table-center:calc(100vw - 48px - var(--table-left) - var(--table-right));
     --table-width:100vw;
   }
   body.game-active .game-page .game-layout,
@@ -324,6 +324,9 @@ body.dark-theme .game-inspect-btn {display:none}
     width:100%;max-width:none;margin-inline:0;
     gap:var(--table-gap);padding:12px;
   }
+  body.game-active .game-page .game-layout .game-center-area {min-width:0;}
+  body.game-active .game-page .game-center-area > .game-board-area {width:100%;min-width:0;justify-self:stretch;}
+  #lobby-page:has(.room-table) .lobby-stage .game-board-area {min-width:0;justify-items:center;}
   #lobby-page:has(.room-table) .lobby-title {left:max(12px,calc((100vw - var(--table-width))/2 + 12px));top:20px;font-size:20px;}
   #lobby-page:has(.room-table) .lobby-title img {width:30px;height:30px;}
   #lobby-page:has(.room-table) .lobby-tools {left:calc(max(12px,(100vw - var(--table-width))/2 + 12px) + var(--table-left) - 88px);top:18px;gap:6px;}
@@ -339,6 +342,12 @@ body.dark-theme .game-inspect-btn {display:none}
   #lobby-page:has(.room-table) .board-center-event > div {font-size:12px;}
   body.game-active .game-layout .game-left-sidebar {gap:8px;}
   body.game-active .game-left-sidebar .share-game-panel {padding:10px;}
+}
+@media(min-width:1600px) and (min-height:590px) {
+  body.game-active .game-page, #lobby-page:has(.room-table) {
+    --table-left:calc((100vw - 48px) * .25);
+    --table-right:var(--table-left);
+  }
 }
 /* One dark palette across lobby, waiting table and active match. */
 body.dark-theme.game-active .game-page,
@@ -551,56 +560,80 @@ body.dark-theme.game-active .game-board-area .board-center {
   background-position:center,bottom center;
   background-size:100% 100%,100% 100%;
 }
-/* Night table: exact owner-selected colors are used for focused actions, not
-   for every large surface. Flag art and ownership/group colors stay true. */
+/* Night table: the owner-selected ocean teal, coral, peach and muted mint.
+   Derived darker teal surfaces preserve the night mood and legibility. */
 body.dark-theme {
-  --night-base:#131125; --night-panel:#3a2525; --night-well:#201725;
-  --night-ink:#fff8f0; --night-muted:#e8d7d2; --night-line:#765458;
-  --night-navy:#000080; --night-burgundy:#9e2a3a; --night-focus:#ff8888;
+  --night-base:#102e38; --night-panel:#194350; --night-well:#12343f;
+  --night-ink:#fff8f0; --night-muted:#9dbeb8; --night-line:#527780;
+  --night-action:#ff8882; --night-selection:#285663; --night-focus:#ffc2b4;
 }
 body.dark-theme.game-active .game-page,
 body.dark-theme #lobby-page:has(.room-table) {background:var(--night-base);color:var(--night-ink);}
-body.dark-theme.game-active .game-layout {--table-ink:var(--night-ink);--table-muted:var(--night-muted);--table-felt:var(--night-well);--table-panel:var(--night-panel);--table-edge:var(--night-line);--table-brass:#ffc6c6;}
-body.dark-theme #lobby-page:has(.room-table) {--panel:var(--night-panel);--ink:var(--night-ink);--paper:var(--night-panel);--lobby-well:var(--night-well);--lobby-muted:var(--night-muted);--lobby-line:var(--night-line);--lobby-accent:#ffc6c6;}
+body.dark-theme.game-active .game-layout {--table-ink:var(--night-ink);--table-muted:var(--night-muted);--table-felt:var(--night-well);--table-panel:var(--night-panel);--table-edge:var(--night-line);--table-brass:#ffc2b4;}
+body.dark-theme #lobby-page:has(.room-table) {--panel:var(--night-panel);--ink:var(--night-ink);--paper:var(--night-panel);--lobby-well:var(--night-well);--lobby-muted:var(--night-muted);--lobby-line:var(--night-line);--lobby-accent:#ffc2b4;}
 body.dark-theme #lobby-page:has(.room-table) :is(.room-share,.left-chat-panel,.lobby-card) {background:var(--night-panel);border-color:var(--night-line);color:var(--night-ink);}
 body.dark-theme #lobby-page:has(.room-table) .room-invite button {background:var(--night-well);border-color:var(--night-line);color:var(--night-ink);}
-body.dark-theme #lobby-page:has(.room-table) .room-invite button:hover {background:var(--night-burgundy);}
+body.dark-theme #lobby-page:has(.room-table) .room-invite button:hover {background:var(--night-selection);}
 body.dark-theme #lobby-page:has(.room-table) .room-fields label {color:var(--night-muted);}
 body.dark-theme #lobby-page:has(.room-table) .room-fields select {background-color:var(--night-well);border-color:var(--night-line);color:var(--night-ink);}
 body.dark-theme #lobby-page:has(.room-table) .room-fields select option {background:var(--night-well);color:var(--night-ink);}
-body.dark-theme #lobby-page:has(.room-table) :is(#public-countdown,#btn-start-game) {background:var(--night-navy);color:var(--night-ink);border-color:var(--night-line);box-shadow:0 3px #05053a;}
-body.dark-theme #lobby-page:has(.room-table) #btn-start-game:enabled:hover {background:#1b1b9b;}
-body.dark-theme #lobby-page:has(.room-table) #btn-start-game:disabled {background:#302639;color:#bfafa9;box-shadow:none;}
-body.dark-theme #lobby-page:has(.room-table) .lobby-emoji-btn[aria-pressed=true] {background:var(--night-burgundy);border-color:#ffc6c6;}
+body.dark-theme #lobby-page:has(.room-table) :is(#public-countdown,#btn-start-game) {background:var(--night-action);color:var(--night-base);border-color:var(--night-line);box-shadow:0 3px #0a232b;}
+body.dark-theme #lobby-page:has(.room-table) #btn-start-game:enabled:hover {background:#ffc2b4;}
+body.dark-theme #lobby-page:has(.room-table) #btn-start-game:disabled {background:#143844;color:#9dbeb8;box-shadow:none;}
+body.dark-theme #lobby-page:has(.room-table) .lobby-emoji-btn[aria-pressed=true] {background:var(--night-selection);border-color:#ffc2b4;}
 body.dark-theme.game-active .game-board-area .board-center {
   background-color:var(--night-base);
-  background-image:linear-gradient(180deg,#131125 4%,#131125e8 63%,#13112575 100%),url('/skyline.svg#still');
+  background-image:linear-gradient(180deg,#102e38 4%,#102e38e8 63%,#102e3875 100%),url('/skyline.svg#still');
 }
-body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property]:has(.tile-flag-background) :is(.tile-name,.tile-price) {background:#161221ed;color:#fff8f0;}
-body.dark-theme.game-active .game-layout .player-card.is-turn {background:#512c3b;border-color:#e9a1aa;}
-body.dark-theme.game-active .game-layout .player-card.is-self:not(.is-turn) {background:#302239;}
+body.dark-theme.game-active .game-layout .player-card.is-turn {background:#214b55;border-color:#ff8882;}
+body.dark-theme.game-active .game-layout .player-card.is-self:not(.is-turn) {background:#214c58;}
 body.dark-theme.game-active .game-layout :is(.pc-name,.pc-money) {color:var(--night-ink);}
 body.dark-theme.game-active .game-layout .pc-money.flash-gain {color:#9ce3af;}
 body.dark-theme.game-active .game-layout .pc-money.flash-loss {color:#ffb7ba;}
 body.dark-theme.game-active .game-layout :is(.player-panel-header,.pc-property-count,.pc-prop-label,.portfolio-empty-state,.share-game-title,.room-details) {color:var(--night-muted);}
-body.dark-theme.game-active .game-layout .turn-badge {background:var(--night-burgundy);color:var(--night-ink);}
-body.dark-theme.game-active .game-layout .sidebar-tab-btn.active {background:#552b3b;color:var(--night-ink);box-shadow:inset 0 -2px #ffc6c6;}
-body.dark-theme.game-active .game-layout .chat-send-btn {color:#ffc6c6;background:transparent;border-color:var(--night-line);}
-body.dark-theme.game-active .game-layout .chat-send-btn:enabled:hover {background:var(--night-burgundy);color:var(--night-ink);}
-body.dark-theme.game-active .game-board-area .board-center-status .your-turn {color:#ffc6c6;border-color:var(--night-line);}
-body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):enabled {background:var(--night-navy)!important;color:var(--night-ink)!important;border:1px solid #a281aa!important;box-shadow:0 3px #05052c!important;}
-body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):enabled:hover {background:#1b1b9b!important;}
+body.dark-theme.game-active .game-layout .turn-badge {background:var(--night-selection);color:var(--night-ink);}
+body.dark-theme.game-active .game-layout .sidebar-tab-btn.active {background:#285663;color:var(--night-ink);box-shadow:inset 0 -2px #ffc2b4;}
+body.dark-theme.game-active .game-layout .chat-send-btn {color:#ffc2b4;background:transparent;border-color:var(--night-line);}
+body.dark-theme.game-active .game-layout .chat-send-btn:enabled:hover {background:var(--night-selection);color:var(--night-ink);}
+body.dark-theme.game-active .game-board-area .board-center-status .your-turn {color:#ffc2b4;border-color:var(--night-line);}
+body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):enabled {background:var(--night-action)!important;color:var(--night-base)!important;border:1px solid #ffc2b4!important;box-shadow:0 3px #0a232b!important;}
+body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):enabled:hover {background:#ffc2b4!important;}
 body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):focus-visible {outline-color:var(--night-focus);}
 body.dark-theme.game-active .game-board-area .board-center-event > div {color:var(--night-muted);}
 body.dark-theme.game-active .game-page > .sidebar-tab-header {background:var(--night-panel);border-color:var(--night-line);}
-body.dark-theme.game-active .game-page > .sidebar-tab-header .sidebar-tab-btn.active {background:var(--night-burgundy);color:var(--night-ink);}
+body.dark-theme.game-active .game-page > .sidebar-tab-header .sidebar-tab-btn.active {background:var(--night-selection);color:var(--night-ink);}
 body.dark-theme.game-active .game-page :is(.game-back-btn,.game-inspect-btn) {background:var(--night-well);border-color:var(--night-line);color:var(--night-ink);}
 body.dark-theme.game-active .game-center-area > .mobile-table-activity {background:var(--night-panel);border-color:var(--night-line);color:var(--night-ink);}
-body.dark-theme.game-active .mobile-table-activity .mobile-history-btn {background:var(--night-well);border-color:var(--night-line);color:#ffc6c6;}
+body.dark-theme.game-active .mobile-table-activity .mobile-history-btn {background:var(--night-well);border-color:var(--night-line);color:#ffc2b4;}
 body.dark-theme.game-active .mobile-table-activity li {border-color:var(--night-line);}
 body.dark-theme.game-active .mobile-table-activity li strong {color:var(--night-muted);}
 body.dark-theme.game-active .activity-history-dialog .info-modal-card {background:var(--night-panel);border-color:var(--night-line);color:var(--night-ink);}
 body.dark-theme.game-active .activity-history-dialog #activity-history-list li {background:var(--night-well);border-color:var(--night-line);color:var(--night-ink);}
+
+
+/* Match secondary controls, dropdowns and mobile drawer to the same palette. */
+body.dark-theme.game-active .game-page > .sidebar-tab-header,
+body.dark-theme.game-active .game-layout .game-sidebar {--mobile-panel:var(--night-panel);}
+body.dark-theme.game-active .game-layout :is(.game-command-btn,.tool-btn,.share-game-copy,.sidebar-tab-btn,.share-game-url,.chat-recipient-select,.chat-input-field),
+body.dark-theme #lobby-page:has(.room-table) :is(.lobby-tools button,.lobby-back-btn,.lobby-emoji-btn,.chat-recipient-select,.chat-input-field) {
+  background-color:var(--night-well);border-color:var(--night-line);color:var(--night-ink);
+}
+body.dark-theme #lobby-page:has(.room-table) .lobby-emoji-btn[aria-pressed=true] {
+  background:#285663;border-color:#ff8882;color:#fff8f0;
+}
+body.dark-theme.game-active .game-layout :is(.game-command-btn,.tool-btn,.share-game-copy,.sidebar-tab-btn):enabled:hover,
+body.dark-theme #lobby-page:has(.room-table) :is(.room-invite button,.lobby-tools button,.lobby-back-btn):enabled:hover {
+  background:#285663;border-color:#9dbeb8;color:#fff8f0;
+}
+body.dark-theme.game-active .game-layout .turn-badge {background:#ff8882;color:#102e38;}
+body.dark-theme #lobby-page:has(.room-table) #public-countdown {background:#9dbeb8;color:#102e38;box-shadow:none;}
+body.dark-theme #lobby-page:has(.room-table) .chat-input-row .chat-send-btn {background:transparent;color:#ffc2b4;border-color:var(--night-line);}
+body.dark-theme :is(.room-fields select,.chat-recipient-select,.game-command-btn,.tool-btn,.sidebar-tab-btn,.lobby-emoji-btn):focus-visible,
+body.dark-theme.game-active :focus-visible {outline-color:#ffc2b4;}
+body.dark-theme.game-active .board-inspector,
+body.dark-theme.game-active .board-inspector header {background:#194350;color:#fff8f0;border-color:#527780;}
+body.dark-theme.game-active .board-inspector :is(.board-inspector-card,header button) {background:#12343f;color:#fff8f0;border-color:#527780;}
+body.dark-theme.game-active .board-inspector :is(p,.board-inspector-card small) {color:#9dbeb8;}
 
 /* Compact navigation must never cover playable board spaces. Reserve one
    control row on short narrow screens, and place both buttons in the

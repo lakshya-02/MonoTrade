@@ -30,7 +30,7 @@ test('trade ticket explains both sides, restores focus and accepts a real cash e
     await host.locator('.trade-player-card').click();
     await host.locator('#trade-offer-money').fill('75');
     await host.locator('#trade-request-money').fill('25');
-    await expect(host.locator('#trade-send-btn')).toHaveCSS('background-color','rgb(0, 0, 128)');
+    await expect(host.locator('#trade-send-btn')).toHaveCSS('background-color','rgb(255, 136, 130)');
     await expect(host.locator('.trade-ticket-give')).toContainText('$75');
     await expect(host.locator('.trade-ticket-get')).toContainText('$25');
     await expect(host.locator('.trade-ticket-balance')).toContainText('$1,450');
@@ -44,7 +44,7 @@ test('trade ticket explains both sides, restores focus and accepts a real cash e
       return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth+1;
     });
     expect(fits).toBe(true);
-    await expect(guest.locator('#trade-accept-btn')).toHaveCSS('background-color','rgb(0, 0, 128)');
+    await expect(guest.locator('#trade-accept-btn')).toHaveCSS('background-color','rgb(255, 136, 130)');
     await host.getByLabel('Minimize trade').click();
     await expect(host.locator('.trade-body')).toBeHidden();
     await host.getByLabel('Restore trade').click();

@@ -1,31 +1,39 @@
-// Country flags use the same frame on the board and deeds.
-const ink = '#24334b';
-const path = (fill, d) => `<path fill="${fill}" d="${d}"/>`;
-const dot = (fill, x, y, r) => `<circle fill="${fill}" cx="${x}" cy="${y}" r="${r}"/>`;
-// Flag artwork has a common 3:2 frame for legibility at board scale.
+// Original vector drawings of national flags, with their native proportions.
+// Keep emblems circular and stripes undistorted wherever these flags appear.
+const rect = (fill,x,y,width,height) => `<rect fill="${fill}" x="${x}" y="${y}" width="${width}" height="${height}"/>`;
+const path = (fill,d) => `<path fill="${fill}" d="${d}"/>`;
+const dot = (fill,x,y,r) => `<circle fill="${fill}" cx="${x}" cy="${y}" r="${r}"/>`;
+const tricolor = (a,b,c,w=30,h=20) => rect(a,0,0,w/3,h)+rect(b,w/3,0,w/3,h)+rect(c,2*w/3,0,w/3,h);
+const bands = (a,b,c,w=30,h=20) => rect(a,0,0,w,h/3)+rect(b,0,h/3,w,h/3)+rect(c,0,2*h/3,w,h/3);
+function star(x,y,r) {
+  const points=Array.from({length:10},(_,i)=>{
+    const a=-Math.PI/2+i*Math.PI/5, rr=i%2?r*.42:r;
+    return [x+Math.cos(a)*rr,y+Math.sin(a)*rr].join(',');
+  }).join(' ');
+  return `<polygon fill="#fff" points="${points}"/>`;
+}
+const spokes=Array.from({length:24},(_,i)=>{
+  const a=i*Math.PI/12;
+  return `<path d="M15 10L${15+2.55*Math.cos(a)} ${10+2.55*Math.sin(a)}" stroke="#000080" stroke-width=".23"/>`;
+}).join('');
 const flags = {
-  Peru: path('#d91023', 'M1 3H11V23H1ZM21 3H31V23H21Z'),
-  India: path('#ff9933','M1 3H31V10H1Z') + path('#138808','M1 16H31V23H1Z')
-    + dot('#000080',16,13,3) + dot('white',16,13,2)
-    + '<path stroke="#000080" stroke-width=".55" d="M13 13H19M16 10V16M14 11L18 15M18 11L14 15"/>',
-  Brazil: path('#009c3b','M1 3H31V23H1Z') + path('#ffdf00','M3 13L16 5L29 13L16 21Z')
-    + dot('#002776',16,13,4.6) + path('white','M12 11Q17 11 20 15L19 16Q16 12 12 12Z'),
-  Italy: path('#009246','M1 3H11V23H1Z') + path('#ce2b37','M21 3H31V23H21Z'),
-  Germany: path('#161616','M1 3H31V10H1Z') + path('#dd0000','M1 10H31V17H1Z') + path('#ffce00','M1 17H31V23H1Z'),
-  Sweden: path('#006aa7','M1 3H31V23H1Z') + path('#fecc02','M10 3H14V11H31V15H14V23H10V15H1V11H10Z'),
-  'United States': Array.from({ length: 7 }, (_, i) =>
-    `<rect x="1" y="${3 + i * 40 / 13}" width="30" height="${20 / 13}" fill="#b22234"/>`).join('')
-    + path('#3c3b6e','M1 3H14V13.77H1Z')
-    + Array.from({ length: 9 }, (_, row) => Array.from({ length: row % 2 ? 5 : 6 }, (_, col) =>
-      dot('white', 2.1 + col * 2 + (row % 2 ? 1 : 0), 3.9 + row * 1.14, 0.29)).join('')).join(''),
-  France: path('#002395','M1 3H11V23H1Z') + path('#ed2939','M21 3H31V23H21Z'),
-  Japan: dot('#bc002d',16,13,6),
+  Peru:{w:30,h:20,art:tricolor('#d91023','#fff','#d91023')},
+  India:{w:30,h:20,art:bands('#ff9933','#fff','#138808')+
+    `<circle cx="15" cy="10" r="2.75" fill="none" stroke="#000080" stroke-width=".4"/>`+spokes+dot('#000080',15,10,.4)},
+  Brazil:{w:70,h:49,art:rect('#009c3b',0,0,70,49)+path('#ffdf00','M6 24.5L35 5.5L64 24.5L35 43.5Z')+
+    dot('#002776',35,24.5,12.25)+path('#fff','M23.3 21.1Q36 19.1 46.9 28.1L46.1 30.1Q35.6 21.6 23.1 23.3Z')+
+    [[28,28],[31,31],[35,28],[39,32],[42,29],[35,35],[38,25],[32,25],[40,19],[43,32]].map(([x,y])=>star(x,y,.58)).join('')},
+  Italy:{w:30,h:20,art:tricolor('#009246','#fff','#ce2b37')},
+  Germany:{w:100,h:60,art:bands('#161616','#dd0000','#ffce00',100,60)},
+  Sweden:{w:32,h:20,art:rect('#006aa7',0,0,32,20)+rect('#fecc02',10,0,4,20)+rect('#fecc02',0,8,32,4)},
+  'United States':{w:38,h:20,art:rect('#fff',0,0,38,20)+Array.from({length:7},(_,i)=>
+    rect('#b22234',0,i*40/13,38,20/13)).join('')+rect('#3c3b6e',0,0,15.2,140/13)+
+    Array.from({length:9},(_,row)=>Array.from({length:row%2?5:6},(_,col)=>
+      star(1.25+col*2.52+(row%2?1.26:0),.68+row*1.17,.59)).join('')).join('')},
+  France:{w:30,h:20,art:tricolor('#002395','#fff','#ed2939')},
+  Japan:{w:30,h:20,art:rect('#fff',0,0,30,20)+dot('#bc002d',15,10,6)}
 };
 
-// Broad color planes stay readable at tile size. Fine glints show on deeds.
-const paint = (fill, d) => `<path stroke="none" fill="${fill}" d="${d}"/>`;
-const shine = d => paint('#fff9', d);
-const shade = d => paint('#15254d55', d);
 const painted = {
   go: 'go', jail: 'jail', 'go-to-jail': 'police', 'free-parking': 'park',
   'community-chest': 'chest', railroad: 'train', chance: 'chance',
@@ -58,24 +66,12 @@ function taxCharacter(luxury) {
   return `<svg class="board-svg-icon tile-art tax-character" viewBox="0 0 32 32" aria-hidden="true">${coins}${body}${face}</svg>`;
 }
 
-/** Full-tile artwork uses the same original flag geometry as the deed icon.
- * The 3:2 design stretches into the rectangular board card, without cropping
- * flag symbols; all city and price text stays in the normal DOM layer. */
-export function getTileIcon(space, { fullFlag = false } = {}) {
-  if (fullFlag && space.type === 'property' && Object.hasOwn(flags, space.country)) {
-    return `<svg class="tile-flag-background" data-country="${space.country}" viewBox="1 3 30 20"
-      preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <rect x="1" y="3" width="30" height="20" fill="white"/>
-      ${flags[space.country]}
-    </svg>`;
-  }
-  if (space.type === 'property' && flags[space.country]) {
-    return `<svg class="board-svg-icon tile-art city-flag" viewBox="0 0 32 26" aria-hidden="true">
-      <rect x="1" y="3" width="30" height="20" fill="white"/>
-      ${flags[space.country]}
-      ${shine('M1 3H31L1 12Z')}
-      ${shade('M1 23Q22 22 31 17V23Z')}
-      <rect x="1" y="3" width="30" height="20" rx="1" fill="none" stroke="${ink}" stroke-width="1.15"/>
+export function getTileIcon(space) {
+  if (space.type === 'property' && Object.hasOwn(flags, space.country)) {
+    const {w,h,art} = flags[space.country];
+    return `<svg class="board-svg-icon tile-art city-flag" data-country="${space.country}"
+      viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+      ${art}
     </svg>`;
   }
   if (space.type === 'tax') return taxCharacter(space.name === 'Luxury Tax');

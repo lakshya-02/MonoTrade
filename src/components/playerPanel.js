@@ -116,15 +116,16 @@ function renderPropertyDots(container, properties, board) {
     if (p.type === 'railroad') { railroads++; return; }
     if (p.type === 'utility') { utilities++; return; }
     const g = getPortfolioGroup(p);
-    groups[g] = (groups[g] || 0) + 1;
+    const group = groups[g] ||= { count: 0, label: getPortfolioGroupLabel(g, p.country) };
+    group.count++;
   });
 
-  Object.entries(groups).forEach(([group, count]) => {
+  Object.entries(groups).forEach(([group, { count, label }]) => {
     for (let i = 0; i < count; i++) {
       const dot = document.createElement('span');
       dot.className = 'pc-prop-dot';
       dot.style.background = GROUP_COLORS[group] || '#888';
-      dot.title = `${getPortfolioGroupLabel(group)} property`;
+      dot.title = `${label} property`;
       dot.setAttribute('aria-hidden', 'true');
       container.appendChild(dot);
     }

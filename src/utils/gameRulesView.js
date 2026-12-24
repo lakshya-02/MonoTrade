@@ -1,22 +1,24 @@
+// Presentation colors for the fixed country sets; the existing group IDs
+// are retained for room data, trading, rent calculations and rule compatibility.
 export const GROUP_COLORS = {
-  brown: '#a1624b',
-  lightblue: '#67c7e8',
-  'light-blue': '#67c7e8',
-  pink: '#e85cae',
-  orange: '#d98b32',
-  red: '#d95858',
-  yellow: '#d6b83f',
-  green: '#35a56b',
-  blue: '#4267d8',
-  'dark-blue': '#4267d8',
+  brown: '#b78370',
+  lightblue: '#83a8c5',
+  'light-blue': '#83a8c5',
+  pink: '#76a17f',
+  orange: '#bf9a67',
+  red: '#ba7777',
+  yellow: '#adab74',
+  green: '#6ba3a1',
+  blue: '#9295be',
+  'dark-blue': '#9295be',
   railroad: '#758294',
-  utility: '#4aa3a3'
+  utility: '#75a5a4'
 };
 
 const PROPERTY_GROUPS = [
-  ['brown', 'Brown'], ['lightblue', 'Light blue'], ['pink', 'Pink'],
-  ['orange', 'Orange'], ['red', 'Red'], ['yellow', 'Yellow'],
-  ['green', 'Green'], ['blue', 'Dark blue'], ['railroad', 'Railroads'], ['utility', 'Utilities']
+  ['brown', 'Peru'], ['lightblue', 'India'], ['pink', 'Brazil'],
+  ['orange', 'Italy'], ['red', 'Germany'], ['yellow', 'United States'],
+  ['green', 'France'], ['blue', 'Japan'], ['railroad', 'Railroads'], ['utility', 'Utilities']
 ];
 
 export function getPortfolioGroup(tile) {
@@ -26,7 +28,11 @@ export function getPortfolioGroup(tile) {
   if (tile.group === 'dark-blue' || tile.group === 'darkblue') return 'blue';
   return PROPERTY_GROUPS.some(([id]) => id === tile.group) ? tile.group : 'other';
 }
-export function getPortfolioGroupLabel(group) {
+export function getPortfolioGroupLabel(group, country) {
+  // Historical room snapshots can retain an earlier country for the same
+  // group ID. Prefer the authoritative tile's country for display only.
+  if (group !== 'railroad' && group !== 'utility' && group !== 'other' &&
+      typeof country === 'string' && country.trim()) return country;
   return PROPERTY_GROUPS.find(([id]) => id === group)?.[1] || 'Other';
 }
 export function sortPortfolioPositions(positions, board) {

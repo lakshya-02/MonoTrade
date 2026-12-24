@@ -5,6 +5,7 @@ const path = require('node:path');
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
 const evidenceDir = path.join(process.cwd(), 'output', 'playwright');
 const targetSizes = [
+  [1917, 962],
   [1920, 1080],
   [1600, 900],
   [1440, 900],
@@ -72,7 +73,7 @@ test.describe('Monotrade gameplay UI', () => {
     const images = page.locator('.board-tile image, .player-token image');
     await expect(images).toHaveCount(17);
     await expect(page.locator('.board-tile svg.tax-character')).toHaveCount(2);
-    await expect(page.locator('.board-tile svg.tile-flag-background')).toHaveCount(22);
+    await expect(page.locator('.board-tile svg.city-flag')).toHaveCount(22);
     await images.evaluateAll(nodes => Promise.all(nodes.map(node => {
       const image = new Image();
       image.src = node.getAttribute('href');

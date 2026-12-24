@@ -85,8 +85,8 @@ test('ownership shows the same selected pawn, dark badge and color cue; transfer
   await expect(page.getByRole('dialog',{name:'Inspect spaces'}).locator('.board-inspector-card')).toHaveCount(40);
 });
 
-for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
-  test(`full-bleed national flags and all priced spaces share an edge baseline at ${viewport.width}px`,async({page})=>{
+for (const viewport of [{width:1917,height:962},{width:1440,height:900},{width:390,height:844}]) {
+  test(`native-proportion national flags and all priced spaces share an edge baseline at ${viewport.width}px`,async({page})=>{
     await practice(page,viewport);
     const board=page.locator('.monopoly-board');
     const prices=await board.locator('.board-tile:has(.tile-price)').evaluateAll(tiles=>tiles.map(tile=>{
@@ -103,22 +103,27 @@ for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
       expect(Math.max(...row.map(p=>p.inset))-Math.min(...row.map(p=>p.inset))).toBeLessThan(1.5);
     }
     const art=await board.locator('.board-tile[data-type=property]').evaluateAll(tiles=>tiles.map(tile=>{
-      const svg=tile.querySelector('.tile-flag-background');
+      const svg=tile.querySelector('.city-flag');
       const rect=svg?.getBoundingClientRect(), box=tile.getBoundingClientRect();
-      const cssName=getComputedStyle(tile.querySelector('.tile-name'));
-      const cssPrice=getComputedStyle(tile.querySelector('.tile-price'));
+      const label=tile.querySelector('.tile-name');
+      const cssName=getComputedStyle(label),cssPrice=getComputedStyle(tile.querySelector('.tile-price'));
+      const matrix=svg?.getScreenCTM();
+      const sx=matrix&&Math.hypot(matrix.a,matrix.b),sy=matrix&&Math.hypot(matrix.c,matrix.d);
       return {group:tile.dataset.group,country:svg?.getAttribute('data-country'),
-        fullBleed:rect&&Math.abs(rect.width-box.width)<1&&Math.abs(rect.height-box.height)<1,
+        ratio:svg?svg.viewBox.baseVal.width/svg.viewBox.baseVal.height:null,
+        proportional:!!matrix&&Math.abs(sx-sy)<.01,
+        inset:rect&&rect.width<box.width&&rect.height<box.height,
         flagFills:svg?.querySelectorAll('[fill]').length,
-        silhouette:!!tile.querySelector('.country-map'),miniIcon:!!tile.querySelector('.tile-icon'),
+        silhouette:!!tile.querySelector('.country-map'),fullBleed:!!tile.querySelector('.tile-flag-background'),
         nameSize:parseFloat(cssName.fontSize),priceSize:parseFloat(cssPrice.fontSize),
-        nameBackground:cssName.backgroundColor,priceBackground:cssPrice.backgroundColor};
+        nameFits:label.scrollWidth<=label.clientWidth+1&&label.scrollHeight<=label.clientHeight+1};
     }));
     expect(art).toHaveLength(22);
     expect(new Set(art.map(a=>a.country)).size).toBe(8);
-    expect(art.every(a=>a.country&&a.fullBleed&&a.flagFills>=2&&!a.silhouette&&!a.miniIcon)).toBe(true);
+    const ratios={'Peru':1.5,'India':1.5,'Brazil':10/7,'Italy':1.5,'Germany':5/3,'United States':1.9,'France':1.5,'Japan':1.5};
+    expect(art.every(a=>a.country&&a.proportional&&a.inset&&a.flagFills>=2&&!a.silhouette&&!a.fullBleed&&Math.abs(a.ratio-ratios[a.country])<.001)).toBe(true);
     expect(new Set(art.filter(a=>a.group==='green').map(a=>a.country)).size).toBe(1);
-    expect(art.every(a=>a.nameSize>=a.priceSize&&a.nameBackground!=='rgba(0, 0, 0, 0)'&&a.priceBackground!=='rgba(0, 0, 0, 0)')).toBe(true);
+    expect(art.every(a=>a.nameSize>=a.priceSize&&a.nameFits)).toBe(true);
     await expect(tile(page,12).locator('image')).toHaveAttribute('href','/pieces/power.webp');
     await expect(tile(page,28).locator('image')).toHaveAttribute('href','/pieces/water.webp');
     await expect(tile(page,5).locator('image')).toHaveAttribute('href','/pieces/train.webp');
@@ -147,4 +152,23 @@ test('new rooms display the server tax range in waiting, game and deed views', a
   await expect(deed).toContainText('game server');
   await page.keyboard.press('Escape');
   await expect(deed).toHaveCount(0);
+});
+test('wide private waiting table presents every city and undistorted flag',async({page})=>{
+  await page.setViewportSize({width:1917,height:962});
+  await page.goto(baseURL);
+  await page.locator('#username-input').fill('Wide flag QA');
+  await page.locator('#btn-create-private').click();
+  await expect(page.locator('.room-table .board-tile svg.city-flag')).toHaveCount(22);
+  const failures=await page.locator('.room-table .board-tile[data-type=property]').evaluateAll(tiles=>tiles.filter(tile=>{
+    const name=tile.querySelector('.tile-name'),flag=tile.querySelector('.city-flag'),m=flag.getScreenCTM(),r=tile.getBoundingClientRect();
+    return name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1||!m||
+      Math.abs(Math.hypot(m.a,m.b)-Math.hypot(m.c,m.d))>.01||r.bottom>innerHeight+1;
+  }).map(tile=>tile.dataset.pos));
+  expect(failures).toEqual([]);
+  // Waiting previews lack mortgage state; resizing must not toggle badges.
+  for (const [width,height] of [[1440,900],[1280,720],[1917,962]]) {
+    await page.setViewportSize({width,height});
+    await page.waitForTimeout(150);
+    await expect(page.locator('.room-table .board-tile.mortgaged')).toHaveCount(0);
+  }
 });
