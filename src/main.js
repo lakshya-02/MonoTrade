@@ -130,6 +130,9 @@ function initSocket() {
           emit('confirm-reconnect-token', { roomCode: data.roomCode, token: data.reconnectToken });
         }
       }
+      // Start fetching the board while an authenticated waiting lobby is visible.
+      if (event !== 'game-started' && currentPage === 'lobby') warmGameModule();
+
       // Rejoining is an authoritative resync; don't retain previous-socket drafts.
       if (event === 'room-joined') {
         for (const [id, entry] of pendingById) if (entry.roomCode === data.roomCode) forgetMutation(id);
@@ -228,6 +231,50 @@ function initSocket() {
 let currentPage = null;
 let routeGeneration = 0;
 
+let gameModulePromise = null;
+function loadGameModule() {
+  if (!gameModulePromise) {
+    gameModulePromise = import('./pages/game.js').catch(error => {
+      gameModulePromise = null;
+      throw error;
+    });
+  }
+  return gameModulePromise;
+}
+
+function warmGameModule() {
+  // A failed speculative request is not a failed navigation. The route can
+  // still try once more or offer an explicit reload of the saved seat.
+  void loadGameModule().catch(() => {});
+}
+
+function showGameRouteLoading(roomCode) {
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <section id="game-route-loading" style="display:grid;place-content:center;gap:20px;min-height:100dvh;padding:24px;text-align:center;background:var(--night-base,#102e38);color:var(--night-ink,#f4f7f2)">
+      <div role="status" aria-live="polite" aria-atomic="true" style="display:grid;gap:12px;max-width:420px;margin:auto">
+        <h1 style="font-size:clamp(1.5rem,4vw,2.25rem);color:var(--night-action,#ff8882)">Opening your game</h1>
+        <p id="game-route-message" style="line-height:1.5">Loading the board and reconnecting your seat. This may take a moment.</p>
+      </div>
+      <p style="font:600 0.8rem Inter,sans-serif;letter-spacing:0.12em;opacity:.75">Room ${String(roomCode || '').replace(/[^a-z0-9]/gi, '')}</p>
+      <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px">
+        <button type="button" class="btn-primary" id="game-route-reload" hidden style="display:none">Reload and reconnect</button>
+        <button type="button" class="btn-secondary" id="game-route-back">Back to Lobby</button>
+      </div>
+    </section>`;
+  const title = app.querySelector('#game-route-loading h1');
+  const message = app.querySelector('#game-route-message');
+  const reload = app.querySelector('#game-route-reload');
+  reload.addEventListener('click', () => location.reload());
+  app.querySelector('#game-route-back').addEventListener('click', () => returnToLobby({ skipLeaveConfirm: true }));
+  return (heading, explanation) => {
+    title.textContent = heading;
+    message.textContent = explanation;
+    reload.hidden = false;
+    reload.style.removeProperty('display');
+  };
+}
+
 const routes = {
   lobby: {
     render: renderLobby,
@@ -236,34 +283,40 @@ const routes = {
   game: {
     render: async (roomCode) => {
       state.gameStarted = true;
+      state.roomCode = roomCode;
       const generation = routeGeneration;
+      let showRecovery = showGameRouteLoading(roomCode);
+      let cleanupGame = null;
+      const stillHere = () => generation === routeGeneration && currentPage === 'game';
+      const timer = setTimeout(() => {
+        if (stillHere()) showRecovery('The board is taking a little longer', 'You can keep waiting or reload to reclaim your saved seat.');
+      }, 8000);
+      routes.game.destroy = () => clearTimeout(timer);
       try {
-        const { renderGame, destroyGame } = await import('./pages/game.js');
-        if (generation !== routeGeneration || currentPage !== 'game') return;
+        const { renderGame, destroyGame } = await loadGameModule();
+        if (!stillHere()) return;
+        cleanupGame = destroyGame;
         routes.game.destroy = destroyGame;
         renderGame(roomCode);
-      } catch (e) {
-        if (generation !== routeGeneration || currentPage !== 'game') return;
-        console.error('[router] game module failed to load:', e);
-        console.warn('[router] game module not found — showing placeholder');
-        const app = document.getElementById('app');
-        app.innerHTML = `
-          <div style="display:flex;align-items:center;justify-content:center;height:100%;flex-direction:column;gap:16px;">
-            <h1 style="font-family:var(--font-heading);font-size:2rem;color:var(--accent-primary);">
-              🎲 Game Loading…
-            </h1>
-            <p style="color:var(--text-secondary);">Room: ${String(roomCode || 'unknown').replace(/[^a-z0-9]/gi, '')}</p>
-            <button onclick="location.hash='#lobby'"
-              style="padding:10px 28px;border-radius:12px;background:var(--accent-primary);color:#0d0b14;font-weight:600;border:none;cursor:pointer;">
-              Back to Lobby
-            </button>
-          </div>`;
+      } catch (error) {
+        if (!stillHere()) return;
+        console.error('[router] game module failed to load:', error);
+        if (cleanupGame) {
+          // Rendering may have already replaced the loading panel before failing.
+          try { cleanupGame(); } catch (cleanupError) {
+            console.warn('[router] partial game cleanup failed:', cleanupError);
+          }
+          routes.game.destroy = () => {};
+          showRecovery = showGameRouteLoading(roomCode);
+        }
+        showRecovery('The board could not open', 'Reload to try reconnecting to the same room. If the error persists, use a hard refresh in your browser. Your saved seat has not been removed.');
+      } finally {
+        clearTimeout(timer);
       }
     },
     destroy: () => {}
   }
 };
-
 function parseHash() {
   const hash = location.hash.replace(/^#\/?/, '') || 'lobby';
   const parts = hash.split('/');
@@ -289,7 +342,8 @@ function routeTo({ page, param, skipLeaveConfirm = false, forgetRoom = false, ex
   }
   const leavingGame = currentPage === 'game' && page !== 'game';
   if (leavingGame) {
-    const live = window.gameState;
+    // A preloaded or not-yet-rendered module may still expose a previous game.
+    const live = window.gameState?.roomCode === state.roomCode ? window.gameState : null;
     const self = live?.players?.find(player => player.id === live.myPlayerId);
     if (!skipLeaveConfirm && state.gameStarted && !document.querySelector('.game-recovery-dialog[open]') && self && !self.isBankrupt && live.phase !== 'ended' &&
         !window.confirm('Leave this match and return to the lobby? You can reconnect for a limited time. This is not surrender.')) {
@@ -403,6 +457,13 @@ function boot() {
 
   // Initial route
   routeTo(parseHash());
+  // Keep the initial menu interactive; fetch the lazy board during idle time.
+  // The explicit room admission also warms it if the player acts immediately.
+  if (currentPage === 'lobby' && !navigator.connection?.saveData) {
+    const warm = () => { if (currentPage === 'lobby') warmGameModule(); };
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 1500 });
+    else setTimeout(warm, 500);
+  }
 }
 
 /* ── Theme Manager ────────────────────────────────────────────────── */

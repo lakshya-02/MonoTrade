@@ -825,7 +825,7 @@ body.dark-theme.game-active .board-inspector :is(p,.board-inspector-card small) 
 /* At generous rail widths, keep the navigation and brand on one row;
    the second line holds the three tools close together. No invisible columns. */
 @media (min-width:1700px) and (min-height:590px) {
-  body.game-active .game-left-sidebar {position:relative}
+  body.game-active .game-left-sidebar {position:relative!important}
   body.dark-theme.game-active .game-left-sidebar .game-back-btn {position:absolute;left:auto;right:2px;top:2px;width:auto;margin:0;z-index:2;min-height:38px}
   body.game-active .game-left-sidebar .left-sidebar-brand-row {padding-top:0;display:grid;grid-template-columns:1fr;gap:5px}
   body.game-active .game-left-sidebar .game-brand-lockup {max-width:calc(100% - 94px);min-height:38px}
@@ -844,7 +844,7 @@ body.dark-theme.game-active .game-layout .chat-empty::before {
   body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property]:has(.city-flag):is([data-edge=left],[data-edge=right]) .tile-price {font-size:clamp(7px,1.25cqmin,12px)}
 }
 @media (min-width:1101px) and (max-width:1699px) and (min-height:590px) {
-  body.game-active .game-left-sidebar {position:relative}
+  body.game-active .game-left-sidebar {position:relative!important}
   body.dark-theme.game-active .game-left-sidebar .game-back-btn {position:absolute;left:auto;right:2px;top:2px;width:auto;margin:0;z-index:2;min-height:36px;padding-inline:8px;font-size:12px}
   body.game-active .game-left-sidebar .left-sidebar-brand-row {display:grid;grid-template-columns:1fr;gap:5px}
   body.game-active .game-left-sidebar .game-brand-lockup {max-width:calc(100% - 70px);min-height:36px;gap:3px}
