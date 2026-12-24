@@ -7,7 +7,7 @@ body.game-active .game-board-area .board-tile[data-type] .tile-icon .painted-pie
   filter: drop-shadow(0 1px 1px #15234133);
 }
 body.dark-theme.game-active .game-board-area .board-tile[data-type] .tile-icon .tile-art:not(.city-flag) {
-  filter: drop-shadow(0 0 1px #e1f4ff8c);
+  filter: drop-shadow(0 1px 1px #102e3860);
 }
 body.game-active .game-board-area .player-token.in-jail {
   outline: 2px dashed #ff842b;
@@ -502,7 +502,7 @@ body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-ty
   font-size:clamp(6px,1.25cqi,11px);letter-spacing:-.035em;padding-inline:.24cqi;
 }
 /* Special spaces share the deep-teal table palette. Transport and utility
-   use gently lighter, distinct slate/teal materials; original art is unchanged. */
+   use gently lighter, distinct slate/teal materials and enamel token art. */
 body.dark-theme.game-active .game-board-area .monopoly-board {
   --surface:#214957;--label:#fff8f0;--badge:#12313b;
   .board-tile[data-type]:not([data-type=property]) {

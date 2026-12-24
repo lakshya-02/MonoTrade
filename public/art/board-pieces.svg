@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="216" viewBox="0 0 288 216">
+  <!-- MonoTrade original enamel-token illustrations. Editable source for the transparent WebP pieces. Render each named symbol individually at 192 x 192, crop to its alpha bounds with a 2 px margin, downsample to max 160 px and encode WebP at quality 88. -->
+  <defs>
+    <linearGradient id="jade" x2="0.8" y2="1">
+      <stop stop-color="#c2dcd2"/><stop offset="1" stop-color="#79a69d"/>
+    </linearGradient>
+    <linearGradient id="peach" x2=".85" y2="1">
+      <stop stop-color="#ffe5cf"/><stop offset="1" stop-color="#ffc2b4"/>
+    </linearGradient>
+    <linearGradient id="coral" x2=".65" y2="1">
+      <stop stop-color="#ffa397"/><stop offset="1" stop-color="#e87370"/>
+    </linearGradient>
+    <linearGradient id="slate" x2="1" y2="1">
+      <stop stop-color="#708c9b"/><stop offset="1" stop-color="#315865"/>
+    </linearGradient>
+    <symbol id="go" viewBox="0 0 64 64">
+      <ellipse cx="31" cy="48" rx="26" ry="4" fill="#0c2530" opacity=".42"/>
+      <g stroke="#102e38" stroke-width="2.4" stroke-linejoin="round">
+        <path d="M5 24h34V12l21 20-21 21V42H5Z" fill="#527e7b" transform="translate(0 3)"/>
+        <path d="M5 24h34V12l21 20-21 21V42H5Z" fill="url(#jade)"/>
+        <path d="M12 29h25m-25 7h17" fill="none" stroke="#fff8f0" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+        <path d="m42 20 13 12-13 12" fill="none" stroke="#194350" stroke-width="2.3" stroke-linecap="round"/>
+      </g>
+    </symbol>
+    <symbol id="jail" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="57" rx="25" ry="4" fill="#0c2530" opacity=".4"/>
+      <g stroke="#102e38" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M9 56V29a23 23 0 0 1 46 0v27Z" fill="url(#slate)"/>
+        <path d="M15 56V29a17 17 0 0 1 34 0v27Z" fill="#152f39"/>
+        <path d="M12 43h4m33 0h4M12 34h3m34 0h4M19 16l4 6m22-6-4 6M32 7v10" fill="none" stroke="#9dbeb8" stroke-width="2"/>
+        <path d="M23 18v36m9-38v38m9-36v36" stroke="#e4e7d8" stroke-width="4"/>
+        <path d="M17 36h30" stroke="#e4e7d8" stroke-width="3"/>
+        <rect x="23" y="31" width="18" height="16" rx="4" fill="url(#peach)"/>
+        <path d="M28 31v-4a4 4 0 0 1 8 0v4" fill="none" stroke="#ffc2b4" stroke-width="3"/>
+        <circle cx="32" cy="37" r="2" fill="#194350" stroke="none"/>
+        <path d="M32 37v5" stroke="#194350" stroke-width="2.2"/>
+        <path d="M7 56h50" fill="none" stroke="#c2dcd2" stroke-width="2"/>
+      </g>
+    </symbol>
+    <symbol id="police" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="51" rx="25" ry="5" fill="#0c2530" opacity=".36"/>
+      <g stroke="#102e38" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M7 29q1-13 25-18 24 5 25 18l-10 14H17Z" fill="url(#slate)"/>
+        <path d="M12 29q10-9 20-12 10 3 20 12" fill="none" stroke="#9dbeb8" stroke-width="2.4" opacity=".85"/>
+        <path d="M17 34h30v11H17Z" fill="#163944"/>
+        <path d="M17 45q15-5 30 0l7 7q-22 10-44 0Z" fill="#244b58"/>
+        <path d="M16 51q16 5 32 0" fill="none" stroke="#6f9598" stroke-width="2"/>
+        <path d="m32 20 3.5 6 7 .9-5 4.7 1 7.1-6.5-3.4-6.5 3.4 1-7.1-5-4.7 7-.9Z" fill="url(#peach)" stroke="#f6ad93" stroke-width="1.2"/>
+      </g>
+    </symbol>
+    <symbol id="park" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="53" rx="26" ry="4.5" fill="#0c2530" opacity=".42"/>
+      <g stroke="#102e38" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 42h9v11h-7q-2 0-2-3zm29 0h9v8q0 3-3 3h-6Z" fill="#102e38"/>
+        <path d="M16 25 21 14q1-3 5-3h12q4 0 5 3l5 11 7 7v13q0 5-6 5H15q-6 0-6-5V32Z" fill="url(#coral)"/>
+        <path d="M24 16h16l5 11H19Z" fill="url(#jade)"/>
+        <path d="m24 18-2 6h15" fill="none" stroke="#eff7e9" stroke-width="1.8"/>
+        <path d="M9 32 5 28h8m42 4 4-4h-8" stroke="#ffc2b4"/>
+        <rect x="13" y="33" width="9" height="7" rx="2.5" fill="#fff3ce"/>
+        <rect x="42" y="33" width="9" height="7" rx="2.5" fill="#fff3ce"/>
+        <path d="M26 36h12m-12 4h12" stroke="#194350"/>
+        <path d="M24 46h16" stroke="#ffc2b4" stroke-width="3"/>
+      </g>
+    </symbol>
+    <symbol id="chest" viewBox="0 0 64 64">
+      <ellipse cx="33" cy="53" rx="25" ry="4" fill="#0c2530" opacity=".4"/>
+      <g stroke="#102e38" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M7 30 14 11l33-4 10 18-6 10Z" fill="url(#jade)"/>
+        <path d="m12 29 6-14 26-3 8 14-4 3Z" fill="#315865"/>
+        <path d="m17 12 3 8m21-11 3 8" stroke="#ffe5cf"/>
+        <path d="M8 31 32 23l24 9-1 17-24 8-23-8Z" fill="url(#coral)"/>
+        <path d="M8 31 31 41l25-9-1 17-24 8-23-8Z" fill="url(#coral)"/>
+        <path d="M8 31 32 23l24 9-25 9Z" fill="#594e43"/>
+        <path d="m13 43 18 7 19-6" fill="none" stroke="#ffc2b4" stroke-width="2"/>
+        <path d="M31 41v16" stroke="#aa5756" stroke-width="2"/>
+        <g stroke="#bb8057" stroke-width="1.2" fill="#ffe4a5">
+          <ellipse cx="21" cy="32" rx="7" ry="3.8"/><ellipse cx="37" cy="29" rx="7" ry="3.8"/>
+          <ellipse cx="34" cy="34" rx="7" ry="3.8"/><ellipse cx="44" cy="34" rx="5" ry="3"/>
+        </g>
+        <rect x="27" y="43" width="9" height="9" rx="2" fill="#ffe5cf" stroke="#102e38" stroke-width="1.4"/>
+        <circle cx="31.5" cy="47" r="1.2" fill="#194350" stroke="none"/>
+      </g>
+    </symbol>
+    <symbol id="train" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="57" rx="22" ry="4" fill="#0c2530" opacity=".38"/>
+      <g stroke="#102e38" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+        <path d="m11 59 12-14h18l12 14" stroke="#b4c9c4" stroke-width="3" fill="none"/>
+        <path d="M18 53h28m-32 5h36" stroke="#557d85" stroke-width="3"/>
+        <rect x="14" y="8" width="36" height="45" rx="10" fill="url(#jade)"/>
+        <path d="M18 21h28v14H18Z" fill="#194350"/>
+        <path d="M32 22v12m-11-9h7m7 0h7" stroke="#9dbeb8" stroke-width="1.8"/>
+        <path d="M14 38h36v7H14Z" fill="#ff8882"/>
+        <path d="M23 8h18l-2-4H25Z" fill="url(#slate)"/>
+        <path d="M24 14h16" stroke="#fff8f0" stroke-width="2"/>
+        <circle cx="22" cy="46" r="3" fill="#fff5cf" stroke-width="1.2"/>
+        <circle cx="42" cy="46" r="3" fill="#fff5cf" stroke-width="1.2"/>
+        <path d="M28 49h8" stroke="#194350" stroke-width="2.4"/>
+      </g>
+    </symbol>
+    <symbol id="chance" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="56" rx="20" ry="4" fill="#0c2530" opacity=".37"/>
+      <g stroke="#102e38" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <g transform="rotate(10 31 32)"><rect x="14" y="9" width="38" height="47" rx="5" fill="#79a69d"/><path d="M20 15h26v35H20Z" fill="none" stroke="#dce7d6" stroke-width="1.5"/></g>
+        <g transform="rotate(-7 31 32)"><rect x="11" y="7" width="38" height="48" rx="5" fill="url(#peach)"/><rect x="15" y="11" width="30" height="40" rx="3" fill="none" stroke="#e38b82" stroke-width="1.8"/>
+          <path d="M23 24q.2-7 8-7a7 7 0 0 1 7 7c0 5-7 7-7 11" fill="none" stroke="#194350" stroke-width="5.2"/>
+          <circle cx="31" cy="43" r="2.9" fill="#194350" stroke="none"/>
+          <path d="m19 15 2 3m20 26 2 3" stroke="#ff8882" stroke-width="2"/>
+        </g>
+      </g>
+    </symbol>
+    <symbol id="power" viewBox="0 0 64 64">
+      <ellipse cx="32" cy="57" rx="24" ry="4" fill="#0c2530" opacity=".38"/>
+      <g stroke="#102e38" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+        <rect x="13" y="8" width="40" height="48" rx="8" fill="url(#slate)" transform="translate(1 1)"/>
+        <rect x="11" y="7" width="40" height="48" rx="8" fill="url(#jade)"/>
+        <circle cx="31" cy="26" r="13" fill="#194350"/>
+        <path d="m32 15-10 13h8l-1 9 11-15h-8Z" fill="#fff1c8" stroke="#ffc2b4" stroke-width="1"/>
+        <path d="M20 47h22" stroke="#194350" stroke-width="3"/>
+        <circle cx="11" cy="24" r="3" fill="#ffc2b4" stroke-width="1"/>
+        <circle cx="11" cy="35" r="3" fill="#ffc2b4" stroke-width="1"/>
+        <path d="M5 24H1m4 11H1" stroke="#9dbeb8" stroke-width="2"/>
+      </g>
+    </symbol>
+    <symbol id="water" viewBox="0 0 64 64">
+      <ellipse cx="35" cy="57" rx="25" ry="3.5" fill="#0c2530" opacity=".35"/>
+      <g stroke="#102e38" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 27h25q10 0 10 12v4h-10v-5H8Z" fill="url(#jade)"/>
+        <path d="M6 24h9v18H6Z" fill="url(#slate)"/>
+        <path d="M23 22V12h8v10Z" fill="url(#slate)"/>
+        <rect x="16" y="8" width="22" height="8" rx="4" fill="url(#coral)"/>
+        <path d="M17 30h16q6 0 6 7" fill="none" stroke="#edf8e8" stroke-width="2.6"/>
+        <path d="M38 44c-4 5-7 9-7 13a7 7 0 0 0 14 0c0-4-3-8-7-13Z" fill="#99d4dc" transform="translate(0 -2)"/>
+        <path d="M35 52q-2 4 1 6" fill="none" stroke="#eefff6" stroke-width="1.8"/>
+      </g>
+    </symbol>
+  </defs>
+  <g>
+    <use href="#go" x="4" y="4" width="64" height="64"/><use href="#jail" x="76" y="4" width="64" height="64"/><use href="#police" x="148" y="4" width="64" height="64"/><use href="#park" x="220" y="4" width="64" height="64"/>
+    <use href="#chest" x="4" y="76" width="64" height="64"/><use href="#train" x="76" y="76" width="64" height="64"/><use href="#chance" x="148" y="76" width="64" height="64"/><use href="#power" x="220" y="76" width="64" height="64"/><use href="#water" x="4" y="148" width="64" height="64"/>
+  </g>
+</svg>
