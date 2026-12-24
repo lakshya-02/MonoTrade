@@ -1,60 +1,207 @@
 // ─── Sound Manager ──────────────────────────────────────────────────────────
-// One Web Audio master gain mixes the instrumental loop and synthesized effects.
+// One Web Audio master mixes the existing instrumental loop and effect bus.
 // AudioContext is lazily initialised on first user interaction.
 // ─────────────────────────────────────────────────────────────────────────────
 
 let audioCtx = null;
 let masterGain = null;
+let effectsGain = null;
+let musicGain = null;
 let muted = typeof localStorage !== 'undefined' && localStorage.getItem('monotrade_muted') === 'true';
 let noiseBuffer = null;
-let music;
 let musicEnabled = globalThis.localStorage?.getItem('monotrade_music') !== 'false';
-
 let volume = Math.min(100, Math.max(1, Number(globalThis.localStorage?.getItem('monotrade_volume')) || 80));
-const level = () => muted ? 0 : 0.85 * (volume / 100);
 
-/* ── helpers ───────────────────────────────────────────────────────────────── */
+const TRACK_URL = new URL('./evening-market.mp3', import.meta.url).href;
+// Existing 64s track decays to near silence at 63.4s. Skip only its inaudible
+// tail; the decoded buffer repeats without an MP3 element seek/codec gap.
+const TRACK_LOOP_END = 63.4;
+const MUSIC_LEVEL = 0.82;
+const EFFECT_LEVEL = 0.62;
+const level = () => muted || document.hidden ? 0 : 0.85 * (volume / 100);
 
-function syncMusic() {
-  if (muted || !musicEnabled || document.hidden) {
-    music?.pause();
+let activated = false;
+let lastGestureAt = -Infinity;
+let gestureVersion = 0;
+let resumeGesture = -1;
+let resumePromise = null;
+let musicBuffer = null;
+let musicLoad = null;
+let musicSource = null;
+let musicOffset = 0;
+let musicStartedAt = 0;
+let fallbackOnly = false;
+let fallbackTrack = null;
+let fallbackPlay = null;
+
+function updateMaster() {
+  if (masterGain) {
+    const gain = masterGain.gain;
+    const now = audioCtx.currentTime;
+    gain.cancelScheduledValues(now);
+    if (!level()) gain.setValueAtTime(0, now);
+    else gain.setTargetAtTime(level(), now, .015);
+  }
+  if (fallbackTrack) {
+    fallbackTrack.muted = muted || document.hidden;
+    // iOS ignores element volume in some builds; Web Audio is preferred there.
+    try { fallbackTrack.volume = level() * MUSIC_LEVEL; } catch (_) {}
+  }
+}
+
+function loopEnd() {
+  return Math.min(TRACK_LOOP_END, musicBuffer.duration);
+}
+
+function stopMusicSource() {
+  if (!musicSource) return;
+  musicOffset = (musicOffset + Math.max(0, audioCtx.currentTime - musicStartedAt)) % loopEnd();
+  const source = musicSource;
+  musicSource = null;
+  try { source.stop(); } catch (_) {}
+  source.disconnect();
+}
+
+function musicAllowed() {
+  return activated && !muted && musicEnabled && !document.hidden;
+}
+
+// Fallback for browser builds without Web Audio or MP3 buffer decoding. The
+// exact same local file is retained; no substitute asset or synthesized cue.
+function syncFallback() {
+  if (!musicAllowed()) {
+    fallbackTrack?.pause();
     return;
   }
-  if (!music) {
-    music = new Audio(new URL('./evening-market.mp3', import.meta.url).href);
-    music.loop = true;
-    const musicGain = audioCtx.createGain();
-    // Keep the existing instrumental under the dice, cards and trade cues.
-    musicGain.gain.value = 0.82;
-    audioCtx.createMediaElementSource(music).connect(musicGain).connect(masterGain);
+  if (!fallbackTrack) {
+    fallbackTrack = new Audio(TRACK_URL);
+    fallbackTrack.loop = true;
+    fallbackTrack.preload = 'auto';
   }
-  // Browsers can require a fresh gesture after switching tabs.
-  if (music.paused) music.play().catch(() => {});
+  updateMaster();
+  if (!fallbackTrack.paused || fallbackPlay) return;
+  try {
+    fallbackPlay = Promise.resolve(fallbackTrack.play()).catch(() => {}).finally(() => {
+      fallbackPlay = null;
+      if (!musicAllowed()) fallbackTrack.pause();
+    });
+  } catch (_) {}
+}
+
+function syncMusic() {
+  if (!musicAllowed()) {
+    stopMusicSource();
+    fallbackTrack?.pause();
+    return;
+  }
+  if (fallbackOnly) {
+    syncFallback();
+    return;
+  }
+  if (audioCtx?.state !== 'running') {
+    stopMusicSource();
+    return;
+  }
+  if (musicSource) return;
+  if (!musicBuffer) {
+    if (!musicLoad) {
+      const context = audioCtx;
+      musicLoad = fetch(TRACK_URL)
+        .then(response => {
+          if (!response.ok) throw Error('Track unavailable');
+          return response.arrayBuffer();
+        })
+        .then(data => new Promise((resolve, reject) => context.decodeAudioData(data, resolve, reject)))
+        .then(buffer => { musicBuffer = buffer; })
+        .catch(() => { fallbackOnly = true; })
+        .finally(() => { musicLoad = null; syncMusic(); });
+    }
+    return;
+  }
+  const source = audioCtx.createBufferSource();
+  source.buffer = musicBuffer;
+  source.loop = true;
+  source.loopEnd = loopEnd();
+  source.connect(musicGain);
+  musicStartedAt = audioCtx.currentTime;
+  const gain = musicGain.gain;
+  gain.cancelScheduledValues(musicStartedAt);
+  gain.setValueAtTime(0, musicStartedAt);
+  gain.linearRampToValueAtTime(MUSIC_LEVEL, musicStartedAt + .18);
+  source.start(musicStartedAt, musicOffset % source.loopEnd);
+  musicSource = source;
 }
 
 function init() {
-  if (audioCtx) return true;
-  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return false;
+  if (audioCtx || fallbackOnly) return !!audioCtx;
+  if (!activated) return false;
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) { fallbackOnly = true; return false; }
   try {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    masterGain = audioCtx.createGain();
-    masterGain.gain.value = level();
-    masterGain.connect(audioCtx.destination);
-    document.addEventListener('visibilitychange', syncMusic);
+    const context = new Context();
+    const master = context.createGain();
+    const effects = context.createGain();
+    const music = context.createGain();
+    master.gain.value = level();
+    effects.gain.value = EFFECT_LEVEL;
+    music.gain.value = MUSIC_LEVEL;
+    effects.connect(master);
+    music.connect(master);
+    master.connect(context.destination);
+    audioCtx = context;
+    masterGain = master;
+    effectsGain = effects;
+    musicGain = music;
+    audioCtx.addEventListener('statechange', syncMusic);
     return true;
   } catch (_) {
+    fallbackOnly = true;
     return false;
   }
 }
 
-function ensureCtx() {
-  if (document.hidden || !init()) return false;
-  if (audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
+function ensureCtx(fromGesture = false) {
+  if (!activated || document.hidden || muted) return false;
+  const ready = init();
+  // Safari can use "interrupted" and leave resume pending until a fresh
+  // gesture. A gesture may retry once, even while an old attempt hangs.
+  const retry = fromGesture && resumeGesture !== gestureVersion;
+  if (ready && audioCtx.state !== 'running' && audioCtx.state !== 'closed' && (!resumePromise || retry)) {
+    try {
+      const attempt = Promise.resolve(audioCtx.resume()).catch(() => {});
+      resumePromise = attempt;
+      resumeGesture = fromGesture ? gestureVersion : -1;
+      attempt.then(() => {
+        if (resumePromise === attempt) resumePromise = null;
+        syncMusic();
+      });
+    } catch (_) {}
   }
   syncMusic();
-  return true;
+  return ready && audioCtx.state === 'running';
 }
+
+function activate(event) {
+  if (!event.isTrusted || event.repeat) return;
+  activated = true;
+  const now = performance.now();
+  // A click immediately following pointerup/keydown is the same gesture.
+  if (event.type !== 'click' || now - lastGestureAt > 100) gestureVersion++;
+  lastGestureAt = now;
+  // A first tap on the mute action must not briefly start music; the actual
+  // setting handlers unlock synchronously when the user turns audio on.
+  if (event.target.closest?.('#btn-sound,.btn-mute,[name="game-volume"],[name="background-music"]')) return;
+  ensureCtx(true);
+}
+document.addEventListener('pointerup', activate, { capture: true, passive: true });
+document.addEventListener('keydown', activate, { capture: true });
+document.addEventListener('click', activate, { capture: true, passive: true });
+if (!window.PointerEvent) document.addEventListener('touchend', activate, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => {
+  updateMaster();
+  if (document.hidden) syncMusic();
+  else ensureCtx();
+});
 
 function createNoiseBuffer(duration = 1) {
   if (noiseBuffer && noiseBuffer.duration >= duration) return noiseBuffer;
@@ -106,7 +253,7 @@ function playTone({
   env.gain.linearRampToValueAtTime(0.0001, now + duration);
 
   osc.connect(env);
-  env.connect(masterGain);
+  env.connect(effectsGain);
   osc.start(now);
   osc.stop(now + duration + 0.05);
 
@@ -145,7 +292,7 @@ function playNoise({
 
   src.connect(filter);
   filter.connect(env);
-  env.connect(masterGain);
+  env.connect(effectsGain);
   src.start(now);
   src.stop(now + duration + 0.05);
 }
@@ -213,10 +360,24 @@ function chime(notes, spacing) {
   });
 }
 
+function playEffect(play) {
+  if (muted || document.hidden) return;
+  if (ensureCtx(performance.now() - lastGestureAt < 200)) {
+    play();
+    return;
+  }
+  // Keep a first-click cue if resume completes promptly, but never queue
+  // stale roll, trade or turn sounds across an OS audio interruption.
+  const requestedAt = performance.now();
+  if (resumePromise && requestedAt - lastGestureAt < 200) {
+    resumePromise.then(() => {
+      if (!muted && !document.hidden && audioCtx?.state === 'running' && performance.now() - requestedAt < 250) play();
+    });
+  }
+}
+
 function effect(play) {
-  return () => {
-    if (!muted && ensureCtx()) play();
-  };
+  return () => playEffect(play);
 }
 
 export const SoundManager = {
@@ -236,7 +397,8 @@ export const SoundManager = {
     const button = event.target.closest('button:enabled');
     if (!button || button.matches('#btn-sound,.btn-mute')) return;
     if (button.matches('.lobby-emoji-btn')) {
-      if (!muted && ensureCtx()) knock(420 + 75 * [...button.parentElement.children].indexOf(button), 0, .28);
+      const frequency = 420 + 75 * [...button.parentElement.children].indexOf(button);
+      playEffect(() => knock(frequency, 0, .28));
     } else {
       SoundManager.playButtonClick();
     }
@@ -249,7 +411,8 @@ export const SoundManager = {
   setMusicEnabled(enabled) {
     musicEnabled = enabled;
     localStorage.setItem('monotrade_music', String(enabled));
-    if (masterGain) syncMusic();
+    if (enabled) ensureCtx(performance.now() - lastGestureAt < 200);
+    else syncMusic();
   },
 
   setVolume(value) {
@@ -259,17 +422,18 @@ export const SoundManager = {
       localStorage.setItem('monotrade_volume', String(volume));
     }
     if (muted !== (value === 0)) this.toggleMute();
-    else if (masterGain) masterGain.gain.setTargetAtTime(level(), audioCtx.currentTime, .01);
+    else {
+      updateMaster();
+      if (!muted) ensureCtx(performance.now() - lastGestureAt < 200);
+    }
   },
 
   toggleMute() {
     muted = !muted;
     localStorage.setItem('monotrade_muted', String(muted));
-    if (masterGain) {
-      masterGain.gain.setTargetAtTime(level(), audioCtx.currentTime, .005);
-    }
-    if (muted) music?.pause();
-    else ensureCtx();
+    updateMaster();
+    if (muted) syncMusic();
+    else ensureCtx(performance.now() - lastGestureAt < 200);
     return muted;
   },
 

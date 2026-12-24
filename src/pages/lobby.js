@@ -188,9 +188,7 @@ export function destroyLobby() {
 
 function buildLobbyHTML() {
   return `<main class="lobby-page" id="lobby-page">
-    <video class="lobby-scene" muted loop playsinline aria-hidden="true" preload="none">
-      <source src="/lobby.mp4" type="video/mp4">
-    </video>
+    <video class="lobby-scene" muted loop playsinline disablepictureinpicture aria-hidden="true" preload="none"></video>
     <header class="lobby-tools">
       <button id="btn-how"><b>?</b> How to play</button>
       <button id="btn-sound" aria-label="Sound" aria-pressed="${!SoundManager.isMuted()}"></button>
@@ -200,7 +198,7 @@ function buildLobbyHTML() {
         <h1 class="lobby-title"><img src="/monotrade.svg" alt="" width="64" height="64">Mono<span>Trade</span></h1>
         <div class="lobby-home-intro">
           <p class="lobby-headline">Own the board.</p>
-          <p class="lobby-tagline">A property-trading game for 2–5 players.</p>
+          <p class="lobby-tagline"><span class="lobby-night-kicker">Game night</span><span>A property-trading game for 2–5 players.</span></p>
           <p class="lobby-intro-detail">Buy cities, collect rent and make deals with your friends.</p>
           <img class="lobby-intro-art" src="/islands.svg#still" alt="" width="1440" height="820">
         </div>
@@ -231,25 +229,44 @@ function setupPage() {
   howButton.onclick = () => howDialog.showModal();
   howDialog.addEventListener('close', () => howButton.focus({ preventScroll: true }));
   const video = document.querySelector('.lobby-scene');
-  const motion = matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 960px)');
+  // Mobile and desktop use different, aspect-correct silent edits. Assign a
+  // source only when motion is wanted and the home scene is actually visible.
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  const portraitScene = matchMedia('(max-width: 760px) and (orientation: portrait)');
+  const connection = navigator.connection;
+  const canPlayScene = () => motion.matches && lobbyState === 'initial'
+    && !document.hidden && !connection?.saveData;
+  video.muted = video.defaultMuted = true;
   const syncScene = () => {
-    if (!motion.matches || lobbyState === 'waiting' || document.hidden) {
+    if (!canPlayScene()) {
       video.pause();
       video.classList.remove('ready');
-    } else {
-      video.play().catch(() => {});
+      return;
     }
+    const path = portraitScene.matches ? '/lobby-portrait.mp4?v=2' : '/lobby.mp4?v=2';
+    if (video.getAttribute('src') !== path) {
+      video.classList.remove('ready');
+      video.src = path;
+    }
+    video.play().catch(() => { if (video.paused) video.classList.remove('ready'); });
   };
-  video.onplaying = () => video.classList.add('ready');
+  video.onplaying = () => { if (canPlayScene() && !video.paused) video.classList.add('ready'); };
+  video.onerror = () => video.classList.remove('ready');
+  // Low-power and some Safari configurations can deny muted autoplay.
+  // Keep the matching still until a trusted interaction lets us retry.
+  const retryScene = event => { if (event.isTrusted && video.paused && canPlayScene()) syncScene(); };
+  const lobbyPage = document.querySelector('.lobby-page');
+  lobbyPage.addEventListener('click', retryScene, true);
   document.addEventListener('visibilitychange', syncScene);
   sceneSync = syncScene;
-  motion.onchange = syncScene;
+  motion.onchange = portraitScene.onchange = syncScene;
+  connection?.addEventListener?.('change', syncScene);
   desktopTable.onchange = () => { if (lobbyState === 'waiting') refreshCard(); };
   wideRoom.onchange = () => {
     const settings = document.getElementById('room-settings');
     if (settings && !settings.contains(document.activeElement)) settings.open = wideRoom.matches;
   };
-  sceneCleanup = () => { motion.onchange = wideRoom.onchange = desktopTable.onchange = null; document.removeEventListener('visibilitychange', syncScene); sceneSync = null; video.pause(); };
+  sceneCleanup = () => { motion.onchange = portraitScene.onchange = wideRoom.onchange = desktopTable.onchange = null; document.removeEventListener('visibilitychange', syncScene); lobbyPage.removeEventListener('click', retryScene, true); connection?.removeEventListener?.('change', syncScene); sceneSync = null; video.onplaying = video.onerror = null; video.pause(); video.removeAttribute('src'); video.load(); };
   syncScene();
   const sound = document.getElementById('btn-sound');
   const updateSound = () => {

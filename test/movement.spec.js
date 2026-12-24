@@ -22,6 +22,31 @@ async function startSolo(page) {
   });
 }
 
+// A two-step roll exposes the real movement marker for only ~172ms.
+// Observe in the browser before clicking instead of polling a transient DOM
+// locator from the test process (whose polling can miss a whole short roll).
+async function interruptDuringMotion(page, mode) {
+  await page.evaluate(mode => {
+    window.motionInterruption = { position: null, snapshot: null };
+    const token = document.querySelector('.player-token');
+    const observer = new MutationObserver(() => {
+      const position = token.getAttribute('data-moving-position');
+      if (position === null) return;
+      observer.disconnect();
+      window.motionInterruption.position = Number(position);
+      const socket = window.state.socket;
+      if (mode === 'disconnect') socket.disconnect();
+      else {
+        socket.once('game-state-update', data => {
+          window.motionInterruption.snapshot = data.gameState || data;
+        });
+        socket.emit('get-game-state');
+      }
+    });
+    observer.observe(token, { attributes: true, attributeFilter: ['data-moving-position'] });
+  }, mode);
+}
+
 test('each authoritative roll traverses tiles and settles to the snapshot', async ({ page }) => {
   await startSolo(page);
   await page.locator('.dice-roll-btn').click();
@@ -38,9 +63,10 @@ test('each authoritative roll traverses tiles and settles to the snapshot', asyn
 
 test('disconnect during pawn playback cancels old motion; reconnect applies current snapshot', async ({ page }) => {
   await startSolo(page);
+  await interruptDuringMotion(page, 'disconnect');
   await page.locator('.dice-roll-btn').click();
-  await expect(page.locator('.player-token[data-moving-position]')).toHaveCount(1, { timeout: 6000 });
-  await page.evaluate(() => window.state.socket.disconnect());
+  await page.waitForFunction(() => window.motionInterruption.position !== null && !window.state.socket.connected, null, { timeout: 6000 });
+  expect(await page.evaluate(() => window.motionInterruption.position)).toBeGreaterThan(0);
   await expect(page.locator('.player-token[data-moving-position]')).toHaveCount(0);
   await page.evaluate(() => window.state.socket.connect());
   await page.waitForFunction(() => window.state.socket.connected);
@@ -63,12 +89,12 @@ test('reduced motion snaps without an outstanding pawn or die animation', async 
 
 test('a fresh authoritative snapshot supersedes in-flight pawn playback without leaving a stale marker', async ({ page }) => {
   await startSolo(page);
+  await interruptDuringMotion(page, 'snapshot');
   await page.locator('.dice-roll-btn').click();
-  await expect(page.locator('.player-token[data-moving-position]')).toHaveCount(1, { timeout: 6000 });
-  const latest = await page.evaluate(() => new Promise(resolve => {
-    window.state.socket.once('game-state-update', data => resolve(data.gameState || data));
-    window.state.socket.emit('get-game-state');
-  }));
+  await page.waitForFunction(() => window.motionInterruption.snapshot !== null, null, { timeout: 6000 });
+  const interruption = await page.evaluate(() => window.motionInterruption);
+  expect(interruption.position).toBeGreaterThan(0);
+  const latest = interruption.snapshot;
   await expect(page.locator('.player-token[data-moving-position]')).toHaveCount(0);
   const localPlayer = Object.values(latest.players).find(player => player.id === latest.currentPlayerId);
   await expect(page.locator('.player-token')).toHaveAccessibleName(new RegExp('token on ' + latest.board[localPlayer.position].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
