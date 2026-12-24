@@ -70,7 +70,7 @@ test('ownership shows the same selected pawn, dark badge and color cue; transfer
       };
       return [hit('.tile-owner-badge','.tile-icon'),hit('.tile-owner-badge','.tile-name'),hit('.tile-houses','.tile-price')];
     });
-    expect(overlap.every(area=>area<1)).toBe(true);
+    expect(overlap.every(area=>area<1), 'Overlap at tile '+pos+': '+JSON.stringify(overlap)).toBe(true);
   }
   const recipient=await applyOwnerFixture(page,1,true);
   await expect(badge.locator('image')).toHaveAttribute('href',recipient.token);
@@ -84,3 +84,38 @@ test('ownership shows the same selected pawn, dark badge and color cue; transfer
   await page.getByRole('button',{name:'Inspect spaces'}).click();
   await expect(page.getByRole('dialog',{name:'Inspect spaces'}).locator('.board-inspector-card')).toHaveCount(40);
 });
+
+for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
+  test(`country silhouettes and all priced spaces share an edge baseline at ${viewport.width}px`,async({page})=>{
+    await practice(page,viewport);
+    const board=page.locator('.monopoly-board');
+    const prices=await board.locator('.board-tile:has(.tile-price)').evaluateAll(tiles=>tiles.map(tile=>{
+      const p=tile.querySelector('.tile-price').getBoundingClientRect();
+      const t=tile.getBoundingClientRect();
+      const edge=tile.dataset.edge;
+      const inset={top:p.top-t.top,bottom:t.bottom-p.bottom,left:p.left-t.left,right:t.right-p.right}[edge];
+      return {edge,type:tile.dataset.type,inset,inside:p.left>=t.left-.5&&p.right<=t.right+.5&&p.top>=t.top-.5&&p.bottom<=t.bottom+.5};
+    }));
+    expect(prices.every(p=>p.inside)).toBe(true);
+    for(const edge of ['top','bottom','left','right']){
+      const row=prices.filter(p=>p.edge===edge);
+      expect(row.some(p=>p.type==='railroad')).toBe(true);
+      expect(Math.max(...row.map(p=>p.inset))-Math.min(...row.map(p=>p.inset))).toBeLessThan(1.5);
+    }
+    const art=await board.locator('.board-tile[data-type=property]').evaluateAll(tiles=>tiles.map(tile=>{
+      const svg=tile.querySelector('.country-map');
+      const shape=svg?.querySelector('path');
+      const rect=svg?.getBoundingClientRect();
+      return {group:tile.dataset.group,path:shape?.getAttribute('d'),width:rect?.width,height:rect?.height};
+    }));
+    expect(art).toHaveLength(22);
+    expect(art.every(a=>a.path?.startsWith('M')&&a.width>7&&a.height>7)).toBe(true);
+    expect(new Set(art.map(a=>a.path)).size).toBe(8);
+    expect(new Set(art.filter(a=>a.group==='green').map(a=>a.path)).size).toBe(1);
+    await expect(tile(page,12).locator('image')).toHaveAttribute('href','/pieces/power.webp');
+    await expect(tile(page,28).locator('image')).toHaveAttribute('href','/pieces/water.webp');
+    await expect(tile(page,5).locator('image')).toHaveAttribute('href','/pieces/train.webp');
+    await expect(tile(page,7).locator('.tile-price')).toHaveCount(0);
+    await expect(tile(page,32).locator('.tile-name')).toBeVisible();
+  });
+}

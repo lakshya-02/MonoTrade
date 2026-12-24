@@ -22,3 +22,6 @@
 ## Table craft pass (2026-12-24)
 
 Unslop (Damir Sokolovsky, CC BY 4.0), No UI Slop, Game UI Frontend, Game Feel, Modern Web Guidance, Ponytail and Playwright informed a restrained visual pass: quiet matte jade, one cream lobby action, consistent outlined utility icons, improved control focus/press feedback, upright ivory settled dice, and clearer event text. Preserve original art, maps, room rules and emoji picker. Existing instrumental and existing gameplay effects are mixed separately without new media or dependencies. Pac-Man was not found as an installed skill. No physical-device testing.
+## Full-width table and geographic tiles (2026-12-24)
+
+Use the entire available desktop width; keep the board square, with 12px outer gutters and responsive left/right panels. Wide room settings use two columns. Rounded homepage hero, six selectable pawn colors (legacy players retain existing pawn identities), native selects with clear affordances. Replace Sweden's yellow group with Austin, Boston, Chicago from the prior USA variant; position, price, group, rents and ownership stay unchanged. Natural Earth public-domain geographic outlines identify the property groups, with a uniform outside-facing price baseline across city, rail, utility and tax tiles. Increase existing audio mix loudness and retain mute/volume preferences; no media generated.

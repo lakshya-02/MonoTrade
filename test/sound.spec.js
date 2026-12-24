@@ -62,6 +62,10 @@ test('music follows master mute, visibility and the saved room setting', async (
   await page.getByRole('button', { name: 'Room settings', exact: true }).click();
   expect(await page.evaluate(() => window.tracks.map(track => track.loop))).toEqual([true]);
   const toggle = page.getByRole('checkbox', { name: 'Background music' });
+  const volume = page.locator('[name=game-volume]');
+  await expect(volume).toHaveValue('80');
+  await volume.fill('65');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('monotrade_volume'))).toBe('65');
   await toggle.uncheck();
   expect(await paused()).toBe(true);
   await page.reload();

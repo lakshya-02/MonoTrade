@@ -58,7 +58,10 @@ function renderTokenButtons({ compact = false } = {}) {
       .map(player => player.avatar || player.emoji),
   );
 
-  return AVATARS.map((avatar, index) => {
+  // Six selectable pieces; legacy identities remain valid for active rooms.
+  const choices = AVATARS.slice(0, 6);
+  if (!compact && !choices.includes(state.currentPlayer.emoji)) state.currentPlayer.emoji = choices[0];
+  return choices.map((avatar, index) => {
     const selected = state.currentPlayer.emoji === avatar;
     const unavailable = taken.has(avatar);
     const tokenName = getTokenType(avatar);
@@ -193,7 +196,15 @@ function buildLobbyHTML() {
       <button id="btn-sound" aria-label="Sound" aria-pressed="${!SoundManager.isMuted()}"></button>
     </header>
     <div class="lobby-stage">
-      <h1 class="lobby-title"><img src="/monotrade.svg" alt="" width="64" height="64">Mono<span>Trade</span></h1>
+      <div class="lobby-intro">
+        <h1 class="lobby-title"><img src="/monotrade.svg" alt="" width="64" height="64">Mono<span>Trade</span></h1>
+        <div class="lobby-home-intro">
+          <p class="lobby-headline">Own the board.</p>
+          <p class="lobby-tagline">A property-trading game for 2–5 players.</p>
+          <p class="lobby-intro-detail">Buy cities, collect rent and make deals with your friends.</p>
+          <img class="lobby-intro-art" src="/islands.svg#still" alt="" width="1440" height="820">
+        </div>
+      </div>
       <section id="lobby-card" class="lobby-card"></section>
     </div>
     <dialog id="how" class="rules-guide" aria-labelledby="how-title">
@@ -257,7 +268,7 @@ function buildStateContent() {
   if (lobbyState === 'waiting') return status + buildWaitingState();
   const home = lobbyState === 'initial';
   const browse = lobbyState === 'public';
-  return `${home ? '' : `<div class="lobby-row"><button id="btn-back" aria-label="Back">←</button>
+  return `${home ? `<h2 class="lobby-home-heading">Take a seat</h2>` : `<div class="lobby-row"><button id="btn-back" aria-label="Back">←</button>
     <h2>${browse ? 'Public rooms' : 'Join with code'}</h2></div>`}
     <label for="username-input">Your name</label>
     <input id="username-input" maxlength="15" placeholder="Enter a nickname" name="nickname" autocomplete="off" value="${escapeHTML(state.currentPlayer.name)}">

@@ -6,6 +6,7 @@ test('home presents distinct compact mode cards and separate rules guide',async(
   await page.goto(baseURL);
   const modes=page.locator('.lobby-mode-card');
   await expect(modes).toHaveCount(5);
+  await expect(page.locator('.lobby-emoji-btn')).toHaveCount(6);
   await expect(page.locator('#btn-quick-play')).toHaveAccessibleName('Quick Play');
   await expect(page.locator('#btn-quick-play')).toContainText('Auto-start');
   await page.locator('#btn-how').click();
@@ -31,7 +32,11 @@ test('quick play left panel stays compact with visible roster and back',async({p
   await expect(left).toBeVisible();
   await expect(page.getByRole('button',{name:'Back to lobby'})).toBeVisible();
   await expect(page.locator('.room-roster h3')).toContainText('Players');
-  expect((await left.boundingBox()).width).toBeLessThanOrEqual(310);
+  const leftBox = await left.boundingBox();
+  const rightBox = await page.locator('.lobby-card:has(.waiting-grid)').boundingBox();
+  expect(leftBox.x).toBeLessThanOrEqual(16);
+  expect(1536 - (rightBox.x + rightBox.width)).toBeLessThanOrEqual(16);
+  expect(leftBox.width).toBeGreaterThanOrEqual(218);
   const board=await page.locator('.monopoly-board-wrapper').boundingBox();
   expect(board.width).toBeGreaterThan(600);
   expect(Math.abs(board.width-board.height)).toBeLessThan(3);

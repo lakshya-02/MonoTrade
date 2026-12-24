@@ -10,8 +10,8 @@ let noiseBuffer = null;
 let music;
 let musicEnabled = globalThis.localStorage?.getItem('monotrade_music') !== 'false';
 
-let volume = Math.min(100, Math.max(1, Number(globalThis.localStorage?.getItem('monotrade_volume')) || 60));
-const level = () => muted ? 0 : 0.65 * (volume / 100) ** 2;
+let volume = Math.min(100, Math.max(1, Number(globalThis.localStorage?.getItem('monotrade_volume')) || 80));
+const level = () => muted ? 0 : 0.85 * (volume / 100);
 
 /* ── helpers ───────────────────────────────────────────────────────────────── */
 
@@ -25,7 +25,7 @@ function syncMusic() {
     music.loop = true;
     const musicGain = audioCtx.createGain();
     // Keep the existing instrumental under the dice, cards and trade cues.
-    musicGain.gain.value = 0.72;
+    musicGain.gain.value = 0.82;
     audioCtx.createMediaElementSource(music).connect(musicGain).connect(masterGain);
   }
   // Browsers can require a fresh gesture after switching tabs.

@@ -82,10 +82,10 @@ test('mobile inspector offers full-sized spaces and opens the existing deed', as
   await expect(sheet.locator('.board-inspector-card')).toHaveCount(40);
   const dimensions=await sheet.locator('.board-inspector-card').evaluateAll(cards=>cards.map(card=>({w:card.offsetWidth,h:card.offsetHeight})));
   expect(dimensions.every(({w,h})=>w>=100&&h>=64)).toBe(true);
-  await sheet.getByRole('button',{name:/Stockholm/}).click();
+  await sheet.getByRole('button',{name:/Chicago/}).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.locator('.prop-card')).toBeVisible();
-  await expect(page.locator('.prop-card')).toContainText('Stockholm');
+  await expect(page.locator('.prop-card')).toContainText('Chicago');
   await page.keyboard.press('Escape');
   await expect(page.locator('.prop-card')).toHaveCount(0);
   await page.setViewportSize({width:844,height:390});

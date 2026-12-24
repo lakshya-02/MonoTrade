@@ -14,7 +14,7 @@ const { BOARD: board, COLOR_GROUPS } = require('../server/boardData.js');
 const { CHANCE_CARDS } = require('../server/cardData.js');
 
 test('each city set uses one distinct country flag and all card destinations match the map', () => {
-  assert.equal(board[27].name, 'Malmö');
+  assert.equal(board[27].name, 'Boston');
   const flags = new Set();
   for (const [group, positions] of Object.entries(COLOR_GROUPS)) {
     const first = board[positions[0]];

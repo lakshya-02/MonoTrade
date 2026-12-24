@@ -311,16 +311,17 @@ body.dark-theme .game-inspect-btn {display:none}
 /* Compact desktop tabletop; cap both side panels instead of stretching them into empty space. */
 @media(min-width:1101px) and (min-height:590px) {
   body.game-active .game-page, #lobby-page:has(.room-table) {
-    --table-left:clamp(218px,17.8vw,280px);
-    --table-right:clamp(245px,19.8vw,310px);
     --table-gap:12px;
-    --table-center:min(calc(100dvh - 42px),calc(100vw - var(--table-left) - var(--table-right) - 48px));
-    --table-width:calc(var(--table-left) + var(--table-center) + var(--table-right) + 48px);
+    --table-center:min(calc(100dvh - 24px),calc(100vw - 218px - 245px - 48px));
+    --table-side:calc(100vw - var(--table-center) - 48px);
+    --table-left:max(218px,calc(var(--table-side) * .46));
+    --table-right:calc(var(--table-side) - var(--table-left));
+    --table-width:100vw;
   }
   body.game-active .game-page .game-layout,
   #lobby-page:has(.room-table) .lobby-stage {
     grid-template-columns:var(--table-left) var(--table-center) var(--table-right)!important;
-    width:min(100%,var(--table-width));margin-inline:auto;
+    width:100%;max-width:none;margin-inline:0;
     gap:var(--table-gap);padding:12px;
   }
   #lobby-page:has(.room-table) .lobby-title {left:max(12px,calc((100vw - var(--table-width))/2 + 12px));top:20px;font-size:20px;}
@@ -449,4 +450,34 @@ body.dark-theme.game-active .game-board-area .die-cube[data-settled-face] .die-d
 @container (max-width:530px) {
   body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:has(.die-cube[data-settled-face]) {transform:rotate(-5deg) scale(.66)}
   body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:nth-child(2):has(.die-cube[data-settled-face]) {transform:rotate(5deg) scale(.66)}
+}
+/* Full-width room settings, with native selects and a consistent visual affordance. */
+body.dark-theme #lobby-page:has(.room-table) :is(.room-invite button,.room-controls select,.room-roster .lobby-emoji-btn,.waiting-actions button,.lobby-back-btn,.chat-recipient-select,.chat-input-field,.chat-send-btn),
+body.dark-theme.game-active .game-layout :is(.game-command-btn,.tool-btn,.chat-recipient-select,.chat-input-field,.chat-send-btn,.share-game-copy) {
+  border-radius:12px;
+}
+body.dark-theme #lobby-page:has(.room-table) .room-fields label {font:500 13px/1.45 Inter,sans-serif;color:#d3dfd5;}
+body.dark-theme #lobby-page:has(.room-table) .room-fields select,
+body.dark-theme #lobby-page:has(.room-table) .chat-recipient-select,
+body.dark-theme.game-active .game-layout .chat-recipient-select {
+  appearance:none;
+  background:#132a26 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23b8cec3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;
+  border:1px solid #55756a;color:#f4f5e9;min-height:44px;padding:9px 36px 9px 12px;
+  font:500 14px/1.4 Inter,sans-serif;cursor:pointer;
+}
+body.dark-theme #lobby-page:has(.room-table) .room-fields select:focus-visible,
+body.dark-theme #lobby-page:has(.room-table) .chat-recipient-select:focus-visible,
+body.dark-theme.game-active .game-layout .chat-recipient-select:focus-visible {outline:2px solid #eac477;outline-offset:2px;}
+body.dark-theme #lobby-page:has(.room-table) .room-fields select:disabled {opacity:.65;cursor:not-allowed;}
+body.dark-theme #lobby-page:has(.room-table) .room-fields select option,
+body.dark-theme :is(.chat-recipient-select) option {color:#f4f5e9;background:#142d2a;}
+body.dark-theme #lobby-page:has(.room-table) .room-invite button {font:600 13px/1.2 Inter,sans-serif;min-height:44px;}
+body.dark-theme #lobby-page:has(.room-table) #btn-start-game {font:650 18px/1.2 Inter,sans-serif;background:#eac477;color:#242216;border:1px solid #f4d99a;border-radius:14px;box-shadow:0 3px #80693d;}
+body.dark-theme #lobby-page:has(.room-table) #btn-start-game:enabled:hover {background:#f4d99a;}
+@media(min-width:1101px) and (min-height:590px) {
+  #lobby-page:has(.room-table) .lobby-card {container-type:inline-size;}
+  @container (min-width:350px) {
+    #lobby-page:has(.room-table) .room-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+    #lobby-page:has(.room-table) .room-fields .room-privacy {grid-column:1/-1;}
+  }
 }

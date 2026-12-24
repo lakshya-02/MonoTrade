@@ -294,7 +294,7 @@ body.dark-theme.game-active .game-board-area .monopoly-board {
     border-radius: clamp(2px,.48cqi,5px);
     .tile-name {font-family:Inter,system-ui,sans-serif;font-weight:650;letter-spacing:-.015em;scale:1;}
     .tile-price {
-      font:750 clamp(7px,1.66cqi,14px)/1.22 Inter,system-ui,sans-serif;
+      font-family:Inter,system-ui,sans-serif;font-weight:750;font-size:clamp(7px,1.66cqi,14px);line-height:1.22;
       font-variant-numeric:tabular-nums;
       letter-spacing:-.025em;
       color:var(--label);
@@ -395,3 +395,79 @@ body.dark-theme .board-inspector header {background:#1a3b39;color:#f4f7f2;border
 body.dark-theme .board-inspector :is(.board-inspector-card,header button) {background:#102b2a;color:#f4f7f2;border-color:#4b716b}
 body.dark-theme .board-inspector .board-inspector-card {border-left-color:var(--space-color)}
 body.dark-theme .board-inspector :is(p,.board-inspector-card small) {color:#b9cec8}
+
+/* Geographic property cards: a larger, genuine country silhouette, a separate
+   city caption, and one aligned value row for every priced space on an edge.
+   Rotation occurs at the content wrapper, so rails, utilities and tax tiles
+   share the same outside-facing price baseline as properties. */
+body.dark-theme.game-active .game-board-area .monopoly-board {
+  .board-tile[data-type]:has(.tile-price) {
+    .tile-price {
+      position:absolute;top:.95cqi;bottom:auto;left:50%;right:auto;
+      translate:-50% 0;margin:0;white-space:nowrap;
+      font-family:Inter,system-ui,sans-serif;font-weight:750;font-size:clamp(7px,1.66cqi,14px);line-height:1.22;
+      font-variant-numeric:tabular-nums;letter-spacing:-.025em;
+      padding:.24cqi .62cqi;
+    }
+    .tile-name {
+      display:block;position:absolute;left:50%;top:69%;bottom:auto;
+      translate:-50% -50%;scale:1;width:94%;max-width:94%;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+      font:750 clamp(7px,1.52cqi,13px)/1.18 Inter,system-ui,sans-serif;
+      letter-spacing:-.025em;color:#fffaf0;
+      text-shadow:0 1px 2px #102b2a;
+    }
+    .tile-icon {
+      position:absolute;left:50%;right:auto;top:45%;bottom:auto;
+      translate:-50% -50%;width:55%;height:35%;max-height:none;
+      border-radius:0;overflow:visible;
+    }
+    &[data-edge=bottom] {
+      .tile-price {top:auto;bottom:.95cqi}
+      .tile-name {top:31%;translate:-50% -50%}
+      .tile-icon {top:55%;bottom:auto}
+    }
+    &[data-type=property] {
+      .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {
+        visibility:visible;left:50%;right:auto;align-self:auto;
+        width:76%;height:36%;
+      }
+      .country-map {
+        color:color-mix(in srgb,var(--group-color) 24%,#eaf6e7);
+        filter:drop-shadow(0 1px 1px #0b201e99);
+        overflow:visible;display:block;
+      }
+    }
+  }
+}
+@container (max-width:530px) {
+  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type]:has(.tile-price) {
+    .tile-price {top:.95cqi;font-size:clamp(7px,1.92cqi,10px);padding:0 .35cqi}
+    .tile-name {font-size:clamp(6px,1.9cqi,10px);letter-spacing:-.02em}
+    &[data-edge=bottom] .tile-price {top:auto;bottom:.95cqi}
+  }
+}
+@container (max-width:320px) {
+  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type]:has(.tile-price) .tile-name {display:none}
+}
+/* Keep owned-map and city legibility on narrow boards: reserve the inside
+   edge for the owner marker rather than allowing it to cover the caption. */
+@container (max-width:530px) {
+  body.dark-theme.game-active .game-board-area .monopoly-board {
+    .board-tile[data-type]:has(.tile-price) {
+      .tile-name {top:62%}
+      .tile-icon {top:39%}
+      &[data-type=property] {
+        .tile-icon, &:has(.tile-owner-glow.owned) .tile-icon {height:30%}
+      }
+      &[data-edge=bottom] {
+        .tile-name {top:38%}
+        .tile-icon {top:61%}
+      }
+    }
+    .board-tile[data-edge=top] .tile-owner-badge {bottom:-1.8cqi}
+    .board-tile[data-edge=bottom] .tile-owner-badge {top:-1.8cqi}
+    .board-tile[data-edge=left] .tile-owner-badge {right:-1.8cqi}
+    .board-tile[data-edge=right] .tile-owner-badge {left:-1.8cqi}
+  }
+}

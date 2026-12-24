@@ -187,7 +187,7 @@ function buildTile(space, edge) {
 
   const icon = document.createElement('div');
   icon.className = 'tile-icon';
-  icon.append(artwork(getTileIcon(space)));
+  icon.append(artwork(getTileIcon(space, { countryMap: true })));
   content.appendChild(icon);
 
   // Name
@@ -486,7 +486,7 @@ export function updateBoard(gameState) {
             content.insertBefore(iconEl, content.firstChild);
           }
           if (typeChanged || nameChanged) {
-            iconEl.replaceChildren(artwork(getTileIcon(spaceData)));
+            iconEl.replaceChildren(artwork(getTileIcon(spaceData, { countryMap: true })));
           }
 
           const nameEl = content.querySelector('.tile-name');
