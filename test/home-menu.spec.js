@@ -46,6 +46,16 @@ test('ambient skyline respects reduced motion and recent events use italic typog
   await expect.poll(()=>center.evaluate(e=>getComputedStyle(e).backgroundImage)).toContain('/skyline.svg');
   expect(await center.evaluate(e=>getComputedStyle(e).backgroundImage)).not.toContain('#still');
   await expect(page.locator('.board-center-event > div').first()).toHaveCSS('font-style','italic');
+  // Capture only the bottom river/boat area, not the changing game timer or text.
+  const box=await center.boundingBox();
+  const clip={x:Math.ceil(box.x+2),y:Math.ceil(box.y+box.height*.85),width:Math.floor(box.width-4),height:Math.floor(box.height*.15-3)};
+  await page.waitForTimeout(800);
+  const moving=await page.screenshot({clip});
+  await expect.poll(async()=>!(await page.screenshot({clip})).equals(moving),{timeout:8000,intervals:[700,1200,1800]}).toBe(true);
   await page.emulateMedia({reducedMotion:'reduce'});
   await expect.poll(()=>center.evaluate(e=>getComputedStyle(e).backgroundImage)).toContain('skyline.svg#still');
+  await page.waitForTimeout(500);
+  const still=await page.screenshot({clip});
+  await page.waitForTimeout(1400);
+  expect((await page.screenshot({clip})).equals(still)).toBe(true);
 });

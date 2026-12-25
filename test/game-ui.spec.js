@@ -371,8 +371,10 @@ test.describe('Monotrade gameplay UI', () => {
     );
     expect(new Set(markerColors).size).toBe(2);
     expect(markerColors).toContain('#a981ff');
-    await expect(host.locator('#right-votekick-btn')).toBeHidden();
-    await expect(guest.locator('.host-controls-btn')).toBeHidden();
+    for (const page of [host, guest]) {
+      await expect(page.locator('#right-votekick-btn')).toBeHidden();
+      await expect(page.locator('.host-controls-btn')).toHaveCount(0);
+    }
 
     await host.screenshot({ path: path.join(evidenceDir, 'e2e-two-player-game.png') });
     await guest.reload({ waitUntil: 'networkidle' });
@@ -407,6 +409,56 @@ test.describe('Monotrade gameplay UI', () => {
 
     await hostContext.close();
     await guestContext.close();
+  });
+
+  test('three-to-two transition hides voting and closes an open kick dialog', async ({ browser }) => {
+    const contexts = [];
+    try {
+      for (const width of [1440, 390, 1440]) {
+        contexts.push(await browser.newContext({ viewport: { width, height: 900 } }));
+      }
+      const [host, guest, third] = await Promise.all(contexts.map(context => context.newPage()));
+      await host.goto(baseURL);
+      await host.locator('#username-input').fill('PairHost');
+      await host.locator('#btn-private-rooms').click();
+      await host.locator('#btn-create-private').click();
+      const roomCode = (await host.locator('.lobby-room-code').textContent()).trim();
+      for (const [page, name] of [[guest, 'PairGuest'], [third, 'PairThird']]) {
+        await page.goto(`${baseURL}/#lobby/${roomCode}`);
+        await page.locator('#username-input').fill(name);
+        await page.locator('#btn-join-submit').click();
+        await expect(page.locator('.lobby-room-code')).toHaveText(roomCode);
+      }
+      await expect(host.locator('.lobby-player-card-3d:not(.is-empty)')).toHaveCount(3);
+      await host.locator('#btn-start-game').click();
+      for (const page of [host, guest, third]) {
+        await page.waitForURL(/#game\//);
+        await expect(page.locator('.player-token')).toHaveCount(3);
+        if (page === guest) await page.locator('.game-page > .sidebar-tab-header [data-tab=\"players\"]').click();
+        await expect(page.locator('#right-votekick-btn')).toBeVisible();
+        await expect(page.locator('#right-votekick-btn')).toBeEnabled();
+        await expect(page.locator('.host-controls-btn')).toHaveCount(0);
+      }
+      await host.locator('#right-votekick-btn').click();
+      await expect(host.locator('.vote-kick-overlay[open] .vote-kick-player')).toHaveCount(2);
+
+      third.once('dialog', dialog => dialog.accept());
+      await third.locator('#topbar-quit-btn').click();
+      for (const page of [host, guest]) {
+        await expect.poll(() => page.evaluate(() => window.gameState.players.filter(p => !p.isBankrupt).length)).toBe(2);
+        await expect(page.locator('#right-votekick-btn')).toBeHidden();
+        await expect(page.locator('#right-votekick-btn')).toBeDisabled();
+        await expect(page.locator('.host-controls-btn')).toHaveCount(0);
+        await expect(page.locator('.vote-kick-overlay[open]')).toHaveCount(0);
+        await expect(page.locator('.victory-overlay')).toHaveCount(0);
+      }
+
+      guest.once('dialog', dialog => dialog.accept());
+      await guest.locator('#topbar-quit-btn').click();
+      await expect(host.locator('.victory-overlay')).toBeVisible();
+    } finally {
+      await Promise.all(contexts.map(context => context.close()));
+    }
   });
 
   test('reduced motion settles dice without a long animation', async ({ page }) => {

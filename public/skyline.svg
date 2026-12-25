@@ -9,11 +9,15 @@
     :target *{animation:none!important}
     @media(prefers-reduced-motion:no-preference){
       .glow{animation:glow 7s ease-in-out infinite alternate}.late{animation-delay:-3s}
-      .ferry{animation:drift 24s ease-in-out infinite alternate}
-      .cloud{animation:air 18s ease-in-out infinite alternate}
-      @keyframes glow{from{opacity:.25}to{opacity:.75}}
-      @keyframes drift{from{transform:translateX(-45px)}to{transform:translateX(45px)}}
+      .ferry{animation:drift 22s ease-in-out infinite alternate}
+      .cloud{animation:air 28s ease-in-out infinite alternate}
+      .ripples{animation:shimmer 11s ease-in-out infinite alternate}
+      .bridge-light{animation:bridge-light 13s ease-in-out infinite alternate}
+      @keyframes glow{from{opacity:.28}to{opacity:.82}}
+      @keyframes drift{from{transform:translateX(-54px)}to{transform:translateX(54px)}}
       @keyframes air{from{transform:translateX(-8px)}to{transform:translateX(16px)}}
+      @keyframes shimmer{from{opacity:.1;transform:translateX(-5px)}to{opacity:.34;transform:translateX(5px)}}
+      @keyframes bridge-light{from{opacity:.18}to{opacity:.44}}
     }
   </style>
   <!-- The central sky is deliberately open for dice and turn messages. -->
@@ -29,12 +33,12 @@
   </g>
   <g fill="url(#windows)"><path d="M5 428h39v83H5ZM66 398h43v113H66ZM136 414h40v97h-40ZM660 431h36v80h-36ZM797 425h38v86h-38ZM858 396h42v115h-42Z"/></g>
   <path fill="url(#office)" d="M720 380h54v131h-54Z"/>
-  <g class="glow" fill="#ffc2b4" opacity=".45"><rect x="16" y="448" width="4" height="7" rx="1"/><rect x="84" y="414" width="4" height="7" rx="1"/><rect x="151" y="459" width="4" height="7" rx="1"/><rect x="674" y="453" width="4" height="7" rx="1"/><rect x="735" y="398" width="8" height="3" rx="1"/><rect x="870" y="421" width="4" height="7" rx="1"/></g>
-  <g class="glow late" fill="#9dbeb8" opacity=".45"><rect x="30" y="483" width="4" height="7" rx="1"/><rect x="98" y="468" width="4" height="7" rx="1"/><rect x="165" y="434" width="4" height="7" rx="1"/><rect x="750" y="463" width="8" height="3" rx="1"/><rect x="817" y="448" width="4" height="7" rx="1"/></g>
+  <g class="glow" fill="#f2c778" opacity=".45"><rect x="16" y="448" width="4" height="7" rx="1"/><rect x="84" y="414" width="4" height="7" rx="1"/><rect x="151" y="459" width="4" height="7" rx="1"/><rect x="674" y="453" width="4" height="7" rx="1"/><rect x="735" y="398" width="8" height="3" rx="1"/><rect x="870" y="421" width="4" height="7" rx="1"/></g>
+  <g class="glow late" fill="#b8c8d9" opacity=".45"><rect x="30" y="483" width="4" height="7" rx="1"/><rect x="98" y="468" width="4" height="7" rx="1"/><rect x="165" y="434" width="4" height="7" rx="1"/><rect x="750" y="463" width="8" height="3" rx="1"/><rect x="817" y="448" width="4" height="7" rx="1"/></g>
   <!-- River and a quiet suspension bridge connect the two sides of town. -->
   <path d="M0 515H900V600H0Z" fill="url(#water)" opacity=".8"/>
   <g opacity=".54" stroke="#9dbeb8" fill="none" stroke-width="2"><path d="M180 548H720M285 548v-58m330 58v-58M180 548q105-110 105-58 165 106 330 0 0-52 105 58"/><path d="M331 515v33m47-14v14m48-5v5m48-5v5m48-14v14m47-33v33" stroke-width="1"/></g>
-  <path d="M280 548v19h10v-19m320 0v19h10v-19" fill="#194350"/>
-  <g class="ferry" opacity=".65"><path d="M448 575h62l-10 8h-40Z" fill="#9dbeb8"/><rect x="465" y="565" width="27" height="10" rx="2" fill="#ffc2b4"/><path d="M452 587h55m-44 4h31" stroke="#9dbeb8" stroke-linecap="round" opacity=".4"/></g>
-  <g stroke="#9dbeb8" stroke-linecap="round" opacity=".14"><path d="M45 568h86m48 19h43m424-11h65m45 16h108M37 592h92M745 560h65"/></g>
+  <path d="M280 548v19h10v-19m320 0v19h10v-19" fill="#194350"/><path class="bridge-light" d="M182 548H718" stroke="#f2c778" stroke-width="1.4" opacity=".28" stroke-linecap="round"/>
+  <g class="ferry" opacity=".72"><path d="M448 575h62l-10 8h-40Z" fill="#b8c8d9"/><rect x="465" y="565" width="27" height="10" rx="2" fill="#f2c778"/><path d="M468 569h21" stroke="#192a3f" stroke-width="2" stroke-linecap="round"/><path d="M452 587h55m-44 4h31" stroke="#9dbeb8" stroke-linecap="round" opacity=".4"/></g>
+  <g class="ripples" stroke="#b8c8d9" stroke-linecap="round" opacity=".18"><path d="M45 568h86m48 19h43m424-11h65m45 16h108M37 592h92M745 560h65"/></g>
 </svg>

@@ -14,6 +14,7 @@ import './styles/visual-theme.css';
 import './styles/refine-lobby.css';
 import './styles/refine-board.css';
 import './styles/refine-chat.css';
+import './styles/refine-settings.css';
 import { io } from 'socket.io-client';
 import { renderLobby, destroyLobby } from './pages/lobby.js';
 

@@ -576,12 +576,7 @@ function updateActions() {
     els.voteKickBtn.classList.toggle('hidden', !canVoteKick);
     els.voteKickBtn.disabled = !canVoteKick;
     els.voteKickBtn.title = 'Start a vote kick';
-  }
-
-  if (els.hostControlsBtn) {
-    const amHost = !!globalState.currentPlayer?.isHost || !!getMyPlayer()?.isHost;
-    const hasOpponents = gameState.players.some(p => p.id !== gameState.myPlayerId && !p.isBankrupt && !p.isBot);
-    els.hostControlsBtn.classList.toggle('hidden', !(amHost && hasOpponents));
+    if (!canVoteKick) document.querySelector('.vote-kick-overlay[open]')?.close();
   }
 
   // Quit / Leave button state update
@@ -770,7 +765,7 @@ function voteTargets() {
 function showVoteKickModal() {
   const opponents = voteTargets();
   if (opponents.length === 0) {
-    showToast('A vote needs at least two eligible voters.');
+    showToast('Vote kick requires at least three connected, solvent human players.');
     return;
   }
 
@@ -782,7 +777,7 @@ function showVoteKickModal() {
   overlay.innerHTML = `
     <div class="vote-kick-card">
       <div class="vote-kick-title" id="vote-kick-title">Vote kick</div>
-      <div class="vote-kick-subtitle">Choose a player. A majority of active non-target players must vote yes.</div>
+      <div class="vote-kick-subtitle">Choose a player. At least three connected, solvent human players are required and a strict majority of the other eligible players must vote yes. The final two cannot kick each other.</div>
       <div class="vote-kick-list"></div>
       <form method="dialog" class="vote-kick-footer">
         <button class="vote-kick-close" autofocus>Cancel</button>
@@ -801,7 +796,11 @@ function showVoteKickModal() {
     `;
     item.querySelector('.vote-kick-player-name').textContent = player.name || 'Player';
     item.addEventListener('click', () => {
-      transport.emit('vote-kick', { targetPlayerId: player.id });
+      if (voteTargets().some(target => target.id === player.id)) {
+        transport.emit('vote-kick', { targetPlayerId: player.id });
+      } else {
+        showToast('This player is no longer eligible for a vote kick.');
+      }
       overlay.close();
     });
     list.appendChild(item);
@@ -857,13 +856,13 @@ function showHelpModal() {
         </div>
         <div class="info-section">
           <h3>Turn Phases</h3>
-          <p><strong>1. Roll Dice:</strong> Roll to move your token forward around the board.</p>
-          <p><strong>2. Take Action:</strong> Buy unowned properties, bid in auctions, build houses/hotels on complete color groups, or pay rent if landing on another player's property.</p>
-          <p><strong>3. End Turn:</strong> Pass the turn to the next player.</p>
+          <p><strong>1. Roll Dice:</strong> Roll to move your token forward around the board. Doubles earn an extra roll after resolving the space. Three consecutive doubles send you to jail; doubles to leave jail move you once, with no bonus roll.</p>
+          <p><strong>2. Take Action:</strong> Buy unowned properties or pass to auction. Valid bids reset the bid timer but cannot extend the 15-second auction limit. Build evenly on complete color groups, or pay rent when landing on another player's unmortgaged property.</p>
+          <p><strong>3. End Turn:</strong> Pass the turn after all required decisions and extra rolls are resolved. In new rooms, ready turns automatically advance after 15 seconds without a missed-turn penalty.</p>
         </div>
         <div class="info-section">
           <h3>Insolvency & Bankruptcy</h3>
-          <p>If you owe more rent or tax than you can afford, you will enter insolvency. Click on your properties to mortgage them or sell buildings to raise cash. If you cannot raise enough cash, you must surrender and declare bankruptcy.</p>
+          <p>If you owe more rent or tax than you can afford, you will enter insolvency. Click on your properties to mortgage them or sell buildings to raise cash. If you cannot raise enough cash, declare bankruptcy. Remaining deeds go to an eligible creditor if you owe another player; otherwise they return to the bank. Vote kick requires three or more connected, solvent humans and a strict majority of the other eligible players. The final two cannot kick each other.</p>
         </div>
       </div>
       <form method="dialog" class="info-modal-footer">
@@ -934,13 +933,14 @@ export function render(container, roomCode) {
       returnToLobby();
       return;
     }
-    if (confirm('Are you sure you want to surrender? All your properties will be returned to the bank, and you will be eliminated from the game.')) {
+    if (confirm('Surrender this match? You will be eliminated. If you owe another active player, remaining deeds transfer to that creditor; otherwise they return to the bank.')) {
       transport.emit('declare-bankruptcy');
     }
   });
 
   const voteKickBtn = document.createElement('button');
-  voteKickBtn.className = 'game-command-btn vote-kick-btn';
+  voteKickBtn.className = 'game-command-btn vote-kick-btn hidden';
+  voteKickBtn.disabled = true;
   voteKickBtn.id = 'right-votekick-btn';
   voteKickBtn.textContent = 'Vote kick';
   voteKickBtn.addEventListener('click', showVoteKickModal);
@@ -1017,18 +1017,9 @@ export function render(container, roomCode) {
     SoundManager.playButtonClick();
   });
 
-  const hostControlsBtn = document.createElement('button');
-  hostControlsBtn.className = 'game-command-btn host-controls-btn hidden';
-  hostControlsBtn.type = 'button';
-  hostControlsBtn.textContent = 'Host';
-  hostControlsBtn.title = 'Host controls';
-  hostControlsBtn.addEventListener('click', showVoteKickModal);
-  els.hostControlsBtn = hostControlsBtn;
-
   // === Room controls ===
   const rightControlsRow = document.createElement('div');
   rightControlsRow.className = 'right-sidebar-controls';
-  rightControlsRow.appendChild(hostControlsBtn);
   rightControlsRow.appendChild(voteKickBtn);
   rightControlsRow.appendChild(quitBtn);
   rightControlsRow.appendChild(els.timerWrapper);
@@ -1045,33 +1036,69 @@ export function render(container, roomCode) {
     </div>
   `;
   const settingsButton = document.createElement('button');
-  settingsButton.className = 'room-details';
+  settingsButton.type = 'button';
+  settingsButton.className = 'room-details room-settings-btn';
   settingsButton.textContent = 'Room settings';
   sharePanel.append(settingsButton);
-  const historyButton = document.createElement('button');
-  historyButton.type = 'button';
-  historyButton.className = 'room-details activity-history-btn';
-  historyButton.textContent = 'Game history';
-  historyButton.onclick = () => showActivityHistory(latestSnapshot, openGameDialog, historyButton);
-  sharePanel.append(historyButton);
   settingsButton.onclick = () => {
+    if (document.querySelector('.room-settings-dialog[open]')) return;
     const rules = gameState.settings || globalState.lobbySettings || {};
+    const volume = SoundManager.volume();
     const dialog = document.createElement('dialog');
-    dialog.className = 'game-dialog info-modal-overlay';
-    dialog.innerHTML = `<section class="info-modal-card"><h2 id="room-settings-title">Room settings</h2>
-      <p>Player limit · ${Number(rules.maxPlayers || 5)}</p>
-      <p>Starting cash · $${Number(rules.startingMoney || 1500).toLocaleString()}</p>
-      <p>Turn timer · ${rules.turnTimer >= 3600 ? 'Unlimited' : Number(rules.turnTimer || 90) + ' seconds'}</p>
-      <p>Auction · ${Number(rules.auctionSeconds ?? 5)} seconds per bid</p>
-        ${rules.endTurnRuleVersion === 1 ? '<p>End turn · automatic after 15 seconds</p>' : ''}
-      <label>Game volume <input type="range" name="game-volume" min="0" max="100" value="${SoundManager.volume()}" /></label>
-      <p><label><input type="checkbox" name="background-music" ${SoundManager.musicEnabled() ? 'checked' : ''}> Background music</label></p>
-      <form method="dialog"><button class="info-modal-close">Close</button></form></section>`;
+    dialog.className = 'game-dialog info-modal-overlay room-settings-dialog';
+    dialog.innerHTML = `<section class="info-modal-card room-settings-card">
+      <header class="room-settings-heading">
+        <h2 id="room-settings-title">Room settings</h2>
+        <p class="room-settings-intro">Your match rules and local sound preferences.</p>
+      </header>
+      <section class="room-settings-section" aria-labelledby="room-rules-title">
+        <h3 id="room-rules-title">Match rules</h3>
+        <dl class="room-settings-rules">
+          <div class="room-rule-row"><dt>Player limit</dt><dd>${Number(rules.maxPlayers || 5)} players</dd></div>
+          <div class="room-rule-row"><dt>Starting cash</dt><dd>$${Number(rules.startingMoney || 1500).toLocaleString()}</dd></div>
+          <div class="room-rule-row"><dt>Turn timer</dt><dd>${rules.turnTimer >= 3600 ? 'Unlimited' : Number(rules.turnTimer || 90) + ' seconds'}</dd></div>
+          <div class="room-rule-row"><dt>Auction</dt><dd>${Number(rules.auctionSeconds ?? 5)}s per bid</dd></div>
+          ${rules.endTurnRuleVersion === 1 ? '<div class="room-rule-row"><dt>End turn</dt><dd>Auto after 15s when ready</dd></div>' : ''}
+        </dl>
+      </section>
+      <section class="room-settings-section" aria-labelledby="room-audio-title">
+        <h3 id="room-audio-title">Audio</h3>
+        <p class="room-settings-help" id="room-audio-help">Sound preferences apply only to you.</p>
+        <div class="room-audio-card">
+          <div class="room-volume-label">
+            <label for="room-game-volume">Game volume</label>
+            <output class="room-volume-output" aria-hidden="true">${volume}%</output>
+          </div>
+          <input id="room-game-volume" type="range" name="game-volume" min="0" max="100" value="${volume}" aria-valuetext="${volume}%" aria-describedby="room-audio-help" />
+          <label class="room-music-row"><input type="checkbox" name="background-music" ${SoundManager.musicEnabled() ? 'checked' : ''}> Background music</label>
+        </div>
+      </section>
+      <form method="dialog" class="room-settings-footer">
+        <button type="button" class="room-history-action">Game history</button>
+        <button type="submit" class="info-modal-close" autofocus>Close</button>
+      </form>
+    </section>`;
     dialog.querySelector('[name="background-music"]').onchange = e => SoundManager.setMusicEnabled(e.target.checked);
     dialog.querySelector('[name="game-volume"]').oninput = e => {
       SoundManager.setVolume(Number(e.target.value));
+      const value = SoundManager.volume() + '%';
+      dialog.querySelector('.room-volume-output').textContent = value;
+      e.target.setAttribute('aria-valuetext', value);
       updateMuteButton(SoundManager.isMuted());
     };
+    let openHistory = false;
+    dialog.querySelector('.room-history-action').onclick = () => {
+      openHistory = true;
+      dialog.close();
+    };
+    dialog.addEventListener('close', () => {
+      if (!settingsButton.isConnected || panelMediaController?.signal.aborted) return;
+      if (openHistory) {
+        showActivityHistory(latestSnapshot, openGameDialog, settingsButton);
+      } else {
+        settingsButton.focus({ preventScroll: true });
+      }
+    }, { once: true });
     openGameDialog(dialog, 'room-settings-title');
   };
   sharePanel.querySelector('.share-game-copy').addEventListener('click', async () => {
@@ -1092,9 +1119,7 @@ export function render(container, roomCode) {
   const mobileActivity = document.createElement('section');
   mobileActivity.className = 'mobile-table-activity';
   mobileActivity.setAttribute('aria-label', 'Recent game activity');
-  mobileActivity.innerHTML = '<header><h2>Recent moves</h2><button type="button" class="mobile-history-btn">View history</button></header><ol id="mobile-activity-list"><li>No game activity yet.</li></ol>';
-  const mobileHistoryButton = mobileActivity.querySelector('button');
-  mobileHistoryButton.onclick = () => showActivityHistory(latestSnapshot, openGameDialog, mobileHistoryButton);
+  mobileActivity.innerHTML = '<header><h2>Recent moves</h2></header><ol id="mobile-activity-list"><li>No game activity yet.</li></ol>';
 
   // === BOARD AREA ===
   const boardArea = document.createElement('div');
@@ -1266,6 +1291,9 @@ export function render(container, roomCode) {
   }
   panelMediaController?.abort();
   panelMediaController = new AbortController();
+  const syncScenePause = () => document.body.toggleAttribute('data-scene-paused', document.hidden);
+  document.addEventListener('visibilitychange', syncScenePause, { signal: panelMediaController.signal });
+  syncScenePause();
   compact.addEventListener('change', layoutPanel, { signal: panelMediaController.signal });
   portrait.addEventListener('change', layoutPanel, { signal: panelMediaController.signal });
   layoutPanel();
@@ -1844,6 +1872,7 @@ export function destroyGame() {
   cancelRollPresentation();
   document.documentElement.classList.remove('game-active-root');
   document.body.classList.remove('game-active');
+  document.body.removeAttribute('data-scene-paused');
   document.body.classList.remove('game-sidebar-open');
   clearInterval(timerInterval);
   hideLiquidationModal();

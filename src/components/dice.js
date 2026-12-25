@@ -317,9 +317,11 @@ function renderResult(v1, v2) {
 
 // A lightweight 2.5D toss. Safari can flatten/intersect CSS 3D faces, so
 // only one rounded, shaded face is painted throughout the roll. The compositor
-// moves the same visible die using transforms only; five discrete face changes
+// moves the same visible die using transforms only; four discrete face changes
 // suggest turnover without any per-frame JS or fake authoritative result.
-const ROLL_DURATION = 720;
+const ROLL_DURATION = 500; // Presentation only; the server owns outcomes and roll readiness.
+const SECOND_DIE_DELAY = 24;
+const FACE_PHASES = [.15, .32, .49, .68]; // Reveal the result just before first contact.
 function rollTransform(x, lift, angle, sx = 1, sy = sx) {
   return `translate3d(${x}px, ${-lift}px, 0px) rotateZ(${angle}deg) scale(${sx}, ${sy})`;
 }
@@ -352,7 +354,7 @@ function animateDie(element, value, delay, reverse = false, generation) {
 
   const stepValues = [1, 3, 5, 2, 4, 6].filter(v => v !== previous);
   if (reverse) stepValues.reverse();
-  const offsets = [105, 200, 315, 435, 555];
+  const offsets = FACE_PHASES.map(phase => Math.round(phase * ROLL_DURATION));
   const faceTimers = offsets.map((offset, index) => setTimeout(() => {
     if (generation !== rollGeneration || !element.dataset.pendingFace) return;
     const face = index === offsets.length - 1 ? value : stepValues[index];
@@ -363,7 +365,7 @@ function animateDie(element, value, delay, reverse = false, generation) {
   let timeout;
   return Promise.race([
     animation.finished.catch(() => undefined),
-    new Promise((resolve) => { timeout = setTimeout(resolve, ROLL_DURATION + delay + 100); }),
+    new Promise((resolve) => { timeout = setTimeout(resolve, ROLL_DURATION + delay + 80); }),
   ]).finally(() => {
     clearTimeout(timeout);
     faceTimers.forEach(clearTimeout);
@@ -393,7 +395,7 @@ export async function rollDice(v1, v2) {
 
   await Promise.all([
     animateDie(die1El, first, 0, false, generation),
-    animateDie(die2El, second, 40, true, generation),
+    animateDie(die2El, second, SECOND_DIE_DELAY, true, generation),
   ]);
   if (generation === rollGeneration) renderResult(first, second);
   return result;

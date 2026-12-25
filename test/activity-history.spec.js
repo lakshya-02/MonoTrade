@@ -22,8 +22,15 @@ test('game history exposes saved server activity and remains accessible after re
     if(await buy.isVisible()) { await buy.click(); await expect(page.locator('.prop-overlay[open]')).toHaveCount(0); }
   };
   await clearDecision();
-  const open=page.getByRole('button',{name:'Game history',exact:true});
-  await open.click();
+  const open=page.getByRole('button',{name:'Room settings',exact:true});
+  const openHistory=async()=>{
+    await expect(page.getByRole('button',{name:'Game history',exact:true})).toHaveCount(0);
+    await open.click();
+    const settings=page.getByRole('dialog',{name:'Room settings'});
+    await expect(settings).toBeVisible();
+    await settings.getByRole('button',{name:'Game history',exact:true}).click();
+  };
+  await openHistory();
   const dialog=page.getByRole('dialog',{name:'Game history'});
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('#activity-history-list')).toContainText(await page.evaluate(()=>window.historyQALog.at(-1).message));
@@ -33,7 +40,7 @@ test('game history exposes saved server activity and remains accessible after re
   await page.reload();
   await expect(page.locator('.player-token')).toHaveCount(2);
   await clearDecision();
-  await open.click();
+  await openHistory();
   await expect(dialog.locator('#activity-history-list li').first()).toBeVisible();
   await expect(dialog.locator('#activity-history-list')).not.toContainText('No game activity yet.');
 });
@@ -61,11 +68,15 @@ test('tall phone shows live seat ledger and server history without obscuring the
   if(await card.isVisible()) await card.click();
   const buy=page.getByRole('button',{name:/^Buy \$/});
   if(await buy.isVisible()) {await buy.click();await expect(page.locator('.prop-overlay[open]')).toHaveCount(0);}
-  const open=preview.getByRole('button',{name:'View history'});
+  await expect(preview.getByRole('button',{name:'View history'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Players',exact:true}).click();
+  const open=page.getByRole('button',{name:'Room settings',exact:true});
   await open.click();
+  await page.getByRole('dialog',{name:'Room settings'}).getByRole('button',{name:'Game history',exact:true}).click();
   await expect(page.getByRole('dialog',{name:'Game history'})).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(open).toBeFocused();
+  await page.keyboard.press('Escape');
   await page.setViewportSize({width:360,height:640});
   await expect(preview).toBeHidden();
   await expect(page.locator('.monopoly-board')).toBeInViewport();

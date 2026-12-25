@@ -59,7 +59,19 @@ function renderTokenButtons({ compact = false } = {}) {
       .map(player => player.avatar || player.emoji),
   );
 
-  return AVATARS.map((avatar, index) => {
+  // The picker shows eight curated pawns; existing rooms and saved choices
+  // continue to use all twelve original, server-authoritative token IDs.
+  const visibleNames = ['Blue', 'Orange', 'Mint', 'Pink', 'Gold', 'Violet', 'Coral', 'Lime'];
+  const choices = AVATARS.filter(avatar => visibleNames.includes(getTokenType(avatar)));
+  const current = state.currentPlayer.emoji;
+  if (AVATARS.includes(current) && !choices.includes(current)) {
+    // Keep Lime and any occupied visible pieces in view. At most five other
+    // seats are occupied, so there is always an unused default to replace.
+    const swap = choices.findLastIndex(avatar => !taken.has(avatar) && getTokenType(avatar) !== 'Lime');
+    if (swap !== -1) choices[swap] = current;
+  }
+  return choices.map(avatar => {
+    const index = AVATARS.indexOf(avatar);
     const selected = state.currentPlayer.emoji === avatar;
     const unavailable = taken.has(avatar);
     const tokenName = getTokenType(avatar);
@@ -215,12 +227,12 @@ function buildLobbyHTML() {
       <header class="rules-guide-header"><span>Player guide</span><h2 id="how-title">Rules &amp; instructions</h2><p>Buy properties, collect rent and be the last player standing.</p></header>
       <div class="rules-guide-facts"><span><strong>$1,500</strong> default cash</span><span><strong>2–6</strong> players</span><span><strong>5 sec</strong> default bid</span></div>
       <ol class="rules-steps">
-        <li class="rules-step"><span aria-hidden="true">01</span><div><strong>Roll &amp; move</strong><p>Roll the dice, follow the board and collect $200 when passing GO. Doubles give you another roll unless you go to jail. New rooms draw a tax bill on tax tiles and automatically end a ready turn after 15 seconds.</p></div></li>
-        <li class="rules-step"><span aria-hidden="true">02</span><div><strong>Buy or auction</strong><p>Buy available properties or pass to auction. A valid bid resets the timer within the hard auction limit.</p></div></li>
+        <li class="rules-step"><span aria-hidden="true">01</span><div><strong>Roll &amp; move</strong><p>Roll the dice, follow the board and collect $200 when passing GO. Doubles earn another roll after resolving the space. Three consecutive doubles send you to jail; doubles used to leave jail move you once, with no bonus roll. New rooms draw a tax bill on tax tiles and end a ready turn automatically after 15 seconds.</p></div></li>
+        <li class="rules-step"><span aria-hidden="true">02</span><div><strong>Buy or auction</strong><p>Buy available properties or pass to auction. A valid bid resets the bid timer, never beyond 15 seconds from auction start.</p></div></li>
         <li class="rules-step"><span aria-hidden="true">03</span><div><strong>Collect rent</strong><p>Earn rent when other players land on your properties. Select any board tile to inspect its deed and rent ladder.</p></div></li>
         <li class="rules-step"><span aria-hidden="true">04</span><div><strong>Trade &amp; build</strong><p>Use the trade panel to offer cash and properties. Complete a color group, then build evenly for higher rent.</p></div></li>
         <li class="rules-step"><span aria-hidden="true">05</span><div><strong>Jail &amp; cards</strong><p>Chance and Chest can change your turn. Leave jail by rolling doubles, paying the fee, or using a Get Out of Jail Free card.</p></div></li>
-        <li class="rules-step"><span aria-hidden="true">06</span><div><strong>Stay solvent</strong><p>Sell buildings or mortgage eligible properties to raise cash. Mortgaged properties do not earn rent. The last player standing wins.</p></div></li>
+        <li class="rules-step"><span aria-hidden="true">06</span><div><strong>Stay solvent</strong><p>Sell buildings or mortgage eligible properties to raise cash. Mortgaged properties do not earn rent. If you declare bankruptcy owing another active player, your remaining deeds transfer to that creditor; otherwise they return to the bank. The last player standing wins. Vote-kick requires at least three connected, solvent human players and a strict majority of the other eligible players. The final two cannot kick each other.</p></div></li>
       </ol>
       <form method="dialog"><button class="primary">Got it</button></form>
     </dialog>

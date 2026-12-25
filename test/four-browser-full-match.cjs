@@ -43,6 +43,9 @@ async function trade(from,to,offer,request={}){
   for(let i=0;i<4;i++){
    const ctx=await browser.newContext({viewport:{width:sizes[i][0],height:sizes[i][1]},reducedMotion:'reduce'});
    contexts.push(ctx);const p=await ctx.newPage();pages.push(p);p.on('pageerror',e=>pageErrors.push(e.message));names.push('QA'+tag+'P'+i);
+   // A Chance/Chest card can move a player onto an unowned property. A real player must acknowledge the card before clicking Auction.
+   const card=p.locator('.card-modal-overlay[open]');
+   await p.addLocatorHandler(card,async()=>{await card.getByRole('button',{name:'Continue',exact:true}).click();console.log('Acknowledged a drawn card in the game UI.');});
    if(i===0){
     await p.goto(base);await p.locator('#username-input').fill(names[i]);await p.locator('#btn-private-rooms').click();await p.locator('#btn-create-private').click();
     await expect(p.locator('.lobby-room-code')).toBeVisible();if(await p.locator('#setting-auction [data-value="4"]').isVisible())await p.locator('#setting-auction [data-value="4"]').click();

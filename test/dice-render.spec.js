@@ -157,7 +157,9 @@ test('roll keeps the same camera, moves only cube transforms, and settles within
   expect(motion).toHaveLength(2);
   for(const die of motion){
     expect(die.keys).toEqual(['transform']);
-    expect(die.duration+die.delay).toBeLessThanOrEqual(800);
+    // Preserve a readable toss without holding the board for the old 760 ms.
+    expect(die.duration).toBeGreaterThanOrEqual(350);
+    expect(die.duration+die.delay).toBeLessThanOrEqual(550);
   }
   await expect(page.locator('.die-cube[data-pending-face]')).toHaveCount(2);
   expect(await camera()).toEqual(initial);
