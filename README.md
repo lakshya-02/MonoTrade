@@ -2,15 +2,15 @@
 
 [Play MonoTrade](https://monotrade-pink.vercel.app) · [Vercel deployments](https://vercel.com/lakshya-02s-projects/monotrade/deployments) · [Git connection](https://vercel.com/lakshya-02s-projects/monotrade/settings/git)
 
-Play a property trading game with up to five people or practice against Pip. Start in the upper left, move clockwise, collect city sets and bid on properties. Negotiate trades, build houses and keep enough cash to pay rent.
+Play a property trading game with up to six players or practice against Pip. Start in the upper left, move clockwise, collect city sets and bid on properties. Negotiate trades, build houses and keep enough cash to pay rent.
 
 <img src="docs/board.webp" width="600" alt="MonoTrade at dusk with hand-painted pieces, a city skyline and a central dice tray">
 
 ## Play
 
-- **Quick Play** finds an open public room. The countdown starts when two players are connected.
-- **Private rooms** have an invite code and host controls for capacity, starting cash, turn length and auctions.
-- **Practice** starts a match against the bot. For solo play, create a private room and select Solo practice in Room settings.
+- **Public Room** automatically finds an eligible public room or creates one. The 60-second countdown starts when two players are connected and cancels if quorum is lost.
+- **Private Room** opens a separate create/join flow. Private lobbies have an invite code, visible roster and host controls for capacity, starting cash, turn length and auctions.
+- **Practice vs Pip** starts a match against the bot. For solo play, create a private room and select Solo practice in Room settings.
 - **Controls** include Space to roll or end a turn, T for trades, C for chat and Escape to close the mobile drawer. Select a tile to inspect it.
 - **Sound** starts after interaction. The speaker mutes all audio. In Room settings, turn off Background music to keep the sound effects. The instrumental loop *Evening Market* pauses when the tab is hidden.
 

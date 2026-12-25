@@ -2398,6 +2398,7 @@ body.game-active dialog.victory-overlay[open] { width: min(480px,100%) }
 .victory-stat-lbl { font-size: 12px }
 .victory-rank-row { display: flex; gap: 10px; margin-bottom: 6px }
 .victory-rank-name { flex: 1; overflow-wrap: anywhere }
+.victory-rank-row.victory-rank-self { box-shadow: inset 0 0 0 2px #9dbeb8 }
 .victory-action-btns { margin-top: 20px }
 
 body.game-active .game-dialog :is(.info-modal-title,.vote-kick-title) { color: #ffdc81 }

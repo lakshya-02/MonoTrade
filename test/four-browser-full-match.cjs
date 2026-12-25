@@ -120,6 +120,18 @@ async function trade(from,to,offer,request={}){
   assert.equal(debts,3);assert.ok(state.gameOver);assert.equal(state.winner,ids[0]);assert.equal(state.rankings.length,4);
   assert.deepEqual(Object.values(state.players).filter(p=>!p.isBankrupt).map(p=>p.id),[ids[0]]);
   await Promise.all(pages.map(p=>expect(p.locator('.victory-overlay')).toBeVisible()));
+  // All browsers share authoritative standings, but each sees their own stats.
+  for (let i=0;i<pages.length;i++) {
+    const own = state.rankings.find(r=>r.id===ids[i]);
+    const result = pages[i].locator('.victory-overlay');
+    await expect(result.getByText('Your Match Statistics')).toBeVisible();
+    await expect(result.locator('.victory-rank-self .victory-rank-name')).toHaveText(own.name+' (You)');
+    const metrics = await result.locator('.victory-stat-item .victory-stat-val').allTextContents();
+    assert.equal(Number(metrics[1]), own.stats.propertiesBought);
+    assert.equal(Number(metrics[2].replace(/[^0-9-]/g,'')), own.stats.rentCollected);
+    assert.equal(Number(metrics[3].replace(/[^0-9-]/g,'')), own.stats.moneySpent);
+  }
+  console.log('Each result screen agrees with that seat’s authoritative personal stats.');
   console.log('COMPLETE FOUR-BROWSER MATCH TO DEBT WINNER',JSON.stringify({rolls,auctions,debts,trades,reconnects,rankings:state.rankings.length,pageErrors:pageErrors.length}));
   assert.deepEqual(pageErrors,[]);
  }finally{await browser.close()}

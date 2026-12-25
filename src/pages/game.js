@@ -1751,14 +1751,17 @@ function showGameOver(data) {
     const rankings = data.gameState.rankings || [];
     const matchDuration = data.gameState.matchDuration || 0;
     
-    // Extract winner stats
-    const winnerStats = rankings.find(r => r.id === data.winner)?.stats || {
+    // The result dialog is personal to the authenticated local seat. The
+    // winner's stats must not be presented as the viewer's own performance.
+    const ownRanking = rankings.find(r => r.id === gameState.myPlayerId);
+    const statsRanking = ownRanking || rankings.find(r => r.id === data.winner);
+    const resultStats = {
       rentCollected: 0,
-      rentPaid: 0,
       propertiesBought: 0,
-      jailVisits: 0,
-      moneySpent: 0
+      moneySpent: 0,
+      ...statsRanking?.stats
     };
+    const statsTitle = ownRanking ? 'Your Match Statistics' : statsRanking ? "Winner's Match Statistics" : 'Match Statistics';
 
     cover.innerHTML = `
       <div class="victory-header">
@@ -1770,22 +1773,22 @@ function showGameOver(data) {
       <div class="victory-container">
         <!-- Match Statistics Panel -->
         <div class="victory-card-panel">
-          <div class="victory-panel-title">🏆 Match Statistics</div>
+          <div class="victory-panel-title">${statsTitle}</div>
           <div class="victory-stats-grid">
             <div class="victory-stat-item">
               <span class="victory-stat-val">${formatDuration(matchDuration)}</span>
               <span class="victory-stat-lbl">Duration</span>
             </div>
             <div class="victory-stat-item">
-              <span class="victory-stat-val">${winnerStats.propertiesBought}</span>
+              <span class="victory-stat-val">${resultStats.propertiesBought}</span>
               <span class="victory-stat-lbl">Properties Bought</span>
             </div>
             <div class="victory-stat-item">
-              <span class="victory-stat-val">$${winnerStats.rentCollected.toLocaleString()}</span>
+              <span class="victory-stat-val">$${resultStats.rentCollected.toLocaleString()}</span>
               <span class="victory-stat-lbl">Rent Collected</span>
             </div>
             <div class="victory-stat-item">
-              <span class="victory-stat-val">$${winnerStats.moneySpent.toLocaleString()}</span>
+              <span class="victory-stat-val">$${resultStats.moneySpent.toLocaleString()}</span>
               <span class="victory-stat-lbl">Cash Spent</span>
             </div>
           </div>
@@ -1796,7 +1799,7 @@ function showGameOver(data) {
           <div class="victory-panel-title">👥 Final Standings</div>
           <div class="victory-rankings-list">
             ${rankings.map(r => `
-              <div class="victory-rank-row rank-${r.rank} ${r.isBankrupt ? 'eliminated' : ''}">
+              <div class="victory-rank-row rank-${r.rank} ${r.isBankrupt ? 'eliminated' : ''}${r.id === gameState.myPlayerId ? ' victory-rank-self' : ''}">
                 <span class="victory-rank-badge">${r.rank}</span>
                 <span class="victory-rank-name"></span>
                 <span class="victory-rank-networth">$${r.finalNetWorth.toLocaleString()}</span>
@@ -1814,7 +1817,8 @@ function showGameOver(data) {
 
     cover.querySelector('.victory-subtitle').textContent = winnerPlayer ? winnerName + ' wins!' : 'The match has ended.';
     cover.querySelectorAll('.victory-rank-name').forEach((el, index) => {
-      el.textContent = rankings[index].name;
+      const ranking = rankings[index];
+      el.textContent = ranking.name + (ranking.id === gameState.myPlayerId ? ' (You)' : '');
     });
     openGameDialog(cover);
     
