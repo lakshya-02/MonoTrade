@@ -31,8 +31,8 @@ test('desktop active table fills the available center width without wasting side
   }
   await page.locator('#btn-practice-bot').click();
   await expect(page.locator('.player-token')).toHaveCount(2);
-  await expect(page.locator('.game-layout .player-card.is-turn')).toHaveCSS('background-color','rgb(33, 75, 85)');
-  await expect(page.locator('.dice-roll-btn')).toHaveCSS('background-color','rgb(255, 136, 130)');
-  await expect(page.locator('.dice-roll-btn')).toHaveCSS('color','rgb(16, 46, 56)');
+  await expect(page.locator('.game-layout .player-card.is-turn')).toHaveCSS('background-color','rgb(38, 59, 83)');
+  await expect(page.locator('.dice-roll-btn')).toHaveCSS('background-color','rgb(242, 199, 120)');
+  await expect(page.locator('.dice-roll-btn')).toHaveCSS('color','rgb(16, 28, 45)');
   await check('.game-left-sidebar','.game-center-area','.game-sidebar');
 });

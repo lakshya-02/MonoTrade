@@ -7,6 +7,13 @@
  */
 
 import './styles/index.css';
+// Load table and theme styles before the initial paint, not when the game module warms.
+import './styles/tiles.css';
+import './styles/table-layout.css';
+import './styles/visual-theme.css';
+import './styles/refine-lobby.css';
+import './styles/refine-board.css';
+import './styles/refine-chat.css';
 import { io } from 'socket.io-client';
 import { renderLobby, destroyLobby } from './pages/lobby.js';
 

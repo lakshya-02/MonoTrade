@@ -1,0 +1,150 @@
+/* Unified MonoTrade night palette.
+   Reference: Color Hunt, navy/beige/teal collection
+   https://colorhunt.co/palettes/navy-beige-teal
+   Adapted to the game's existing artwork and WCAG contrast. */
+@font-face {
+  font-family: Outfit;
+  src: url('/fonts/outfit.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --mt-bg: #101c2d;
+  --mt-panel: #192a3f;
+  --mt-well: #132235;
+  --mt-control: #263b53;
+  --mt-ink: #f5ecdd;
+  --mt-muted: #b8c8d9;
+  --mt-line: #547792;
+  --mt-gold: #f2c778;
+  --mt-teal: #78c2c3;
+  --mt-danger: #ff9b88;
+  --mt-gold-hover: #ffdd9b;
+}
+body.dark-theme {
+  --font-body: Inter, sans-serif;
+  --font-heading: Outfit, Inter, sans-serif;
+  --bg-base: var(--mt-bg);
+  --bg-gradient: linear-gradient(145deg, var(--mt-bg), var(--mt-well));
+  --panel: var(--mt-panel);
+  --surface: var(--mt-control);
+  --bg-primary: var(--mt-bg);
+  --bg-secondary: var(--mt-panel);
+  --bg-tertiary: var(--mt-well);
+  --bg-card: var(--mt-well);
+  --bg-card-hover: var(--mt-control);
+  --text-primary: var(--mt-ink);
+  --text-secondary: var(--mt-muted);
+  --text-muted: var(--mt-muted);
+  --accent: var(--mt-gold);
+  --accent-primary: var(--mt-gold);
+  --accent-secondary: var(--mt-teal);
+  --teal: var(--mt-teal);
+  --gold: var(--mt-gold);
+  --danger: var(--mt-danger);
+  --glass-border: var(--mt-line);
+  --glass-bg: var(--mt-panel);
+  --shadow-glow: 0 0 0 transparent;
+  --shadow-card: 0 12px 40px rgba(5, 12, 24, .28);
+  --night-base: var(--mt-bg);
+  --night-panel: var(--mt-panel);
+  --night-well: var(--mt-well);
+  --night-ink: var(--mt-ink);
+  --night-muted: var(--mt-muted);
+  --night-line: var(--mt-line);
+  --night-action: var(--mt-gold);
+  --night-selection: var(--mt-control);
+  --night-focus: var(--mt-gold);
+}
+body.dark-theme .brand-wordmark { font-family: Fredoka, Outfit, sans-serif; }
+body.dark-theme .brand-wordmark span { color: var(--mt-ink); }
+body.dark-theme .brand-wordmark strong { color: var(--mt-gold); }
+body.dark-theme :is(button,input,select,textarea):focus-visible {
+  outline: 2px solid var(--mt-gold);
+  outline-offset: 2px;
+}
+body.dark-theme :is(.toast,.game-toast) {
+  background: var(--mt-panel);
+  color: var(--mt-ink);
+}
+body.dark-theme ::selection {
+  background: var(--mt-gold);
+  color: var(--mt-bg);
+}
+
+/* The main menu and finish dialog carry the same material system, so changing
+   routes does not switch the visual identity. The original video stays intact. */
+body.dark-theme #lobby-page:has(.lobby-mode-grid) {
+  --paper: var(--mt-panel);
+  --ink: var(--mt-ink);
+  --lobby-muted: var(--mt-muted);
+  --lobby-line: var(--mt-line);
+  --lobby-well: var(--mt-well);
+  --lobby-accent: var(--mt-gold);
+  background: var(--mt-bg);
+}
+body.dark-theme #lobby-page:has(.lobby-mode-grid) #lobby-card {
+  background: color-mix(in srgb, var(--mt-panel) 90%, transparent);
+  border-color: var(--mt-line);
+  box-shadow: 0 14px 44px #040b1a66;
+}
+body.dark-theme #lobby-page:has(.lobby-mode-grid) #lobby-card :is(input,.lobby-mode-card,.lobby-emoji-btn) {
+  color: var(--mt-ink);
+  background: var(--mt-well);
+  border-color: var(--mt-line);
+}
+body.dark-theme #lobby-page:has(.lobby-mode-grid) #lobby-card .lobby-mode-card strong {
+  font-family: Outfit, Inter, sans-serif;
+  font-weight: 650;
+}
+body.dark-theme #lobby-page:has(.lobby-mode-grid) #lobby-card .lobby-mode-card small {
+  color: var(--mt-muted);
+  font-style: italic;
+}
+body.dark-theme #lobby-page:has(.lobby-mode-grid) #lobby-card #btn-public-rooms.mode-public {
+  background: var(--mt-gold);
+  color: var(--mt-bg);
+  border-color: var(--mt-gold);
+}
+body.dark-theme #lobby-page:has(.lobby-mode-grid) #lobby-card #btn-public-rooms.mode-public small { color: var(--mt-bg); }
+body.dark-theme #lobby-page:has(.lobby-mode-grid) #lobby-card #btn-public-rooms.mode-public:enabled:hover { background: var(--mt-gold-hover); }
+body.dark-theme #lobby-page:has(.lobby-mode-grid) #lobby-card .lobby-mode-card:not(#btn-public-rooms):enabled:hover { background: var(--mt-control); }
+body.dark-theme #lobby-page:has(.lobby-mode-grid) .lobby-tools button { background: var(--mt-panel); color: var(--mt-ink); border-color: var(--mt-line); }
+body.dark-theme #lobby-page:has(.lobby-mode-grid) #lobby-card .lobby-emoji-btn[aria-pressed=true] { background: var(--mt-control); border-color: var(--mt-gold); }
+body.dark-theme #lobby-page:has(.lobby-mode-grid) #lobby-card :is(input,button):focus-visible { outline-color: var(--mt-gold); }
+body.dark-theme #lobby-page .rules-guide {
+  --paper: var(--mt-panel); --ink: var(--mt-ink); --lobby-muted: var(--mt-muted);
+  --lobby-line: var(--mt-line); --lobby-accent: var(--mt-gold);
+}
+body.dark-theme #lobby-page .rules-guide .rules-guide-facts { background: var(--mt-well); border-color: var(--mt-line); }
+body.dark-theme #lobby-page .rules-guide .rules-guide-facts strong { color: var(--mt-gold); }
+body.dark-theme.game-active dialog.victory-overlay {
+  background: var(--mt-panel);
+  color: var(--mt-ink);
+  border-color: var(--mt-line);
+}
+body.dark-theme.game-active .victory-overlay :is(.victory-stat-item,.victory-rank-row) {
+  background: var(--mt-well);
+  color: var(--mt-ink);
+}
+body.dark-theme.game-active .victory-overlay :is(.victory-subtitle,.victory-stat-val,.victory-rank-badge) { color: var(--mt-gold); }
+body.dark-theme.game-active .victory-overlay .victory-rank-row.victory-rank-self { box-shadow: inset 0 0 0 2px var(--mt-teal); }
+body.dark-theme.game-active .victory-overlay .victory-stat-lbl { color: var(--mt-muted); }
+body.dark-theme.game-active .victory-overlay #btn-victory-lobby { background: var(--mt-gold); color: var(--mt-bg); border-color: var(--mt-gold); }
+
+/* Final integration: remove remaining teal/peach panel highlights from the
+   compact gameplay rails, while keeping functional status colors and artwork. */
+body.dark-theme.game-active .game-layout .sidebar-tab-btn.active {
+  background: var(--mt-control);
+  color: var(--mt-ink);
+  box-shadow: inset 0 -2px var(--mt-gold);
+}
+body.dark-theme.game-active .game-layout .portfolio-empty-state {
+  background: var(--mt-well);
+  color: var(--mt-muted);
+  border-color: var(--mt-line);
+}
+body.dark-theme.game-active .game-layout .share-game-url { background: var(--mt-well); color: var(--mt-ink); }
+body.dark-theme.game-active .mobile-table-activity { background: var(--mt-panel); color: var(--mt-ink); border-color: var(--mt-line); }
+body.dark-theme.game-active .mobile-table-activity li { color: var(--mt-muted); }
+body.dark-theme.game-active .mobile-table-activity .mobile-history-btn { color: var(--mt-gold); border-color: var(--mt-line); }

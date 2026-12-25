@@ -1,0 +1,85 @@
+/* In-game editorial finish. The existing responsive grid owns geometry, flags,
+   pawn overlays, group bands and hit areas; this layer only changes materials. */
+body.dark-theme.game-active {
+  --night-base:var(--mt-bg); --night-panel:var(--mt-panel); --night-well:var(--mt-well);
+  --night-ink:var(--mt-ink); --night-muted:var(--mt-muted); --night-line:var(--mt-line);
+  --night-action:var(--mt-gold); --night-selection:var(--mt-control); --night-focus:var(--mt-gold);
+}
+body.dark-theme.game-active .game-layout {
+  --table-brass:var(--mt-gold);
+  font-family:Inter,system-ui,sans-serif;
+}
+body.dark-theme.game-active .game-board-area .monopoly-board {
+  background-color:var(--mt-bg); border-color:var(--mt-line);
+  --surface:var(--mt-control); --label:var(--mt-ink); --badge:var(--mt-bg);
+  .board-tile[data-type]:not([data-type=property]) {
+    color:var(--mt-ink); background:var(--mt-panel); border-color:var(--mt-line);
+  }
+  .board-tile[data-type=railroad] {background:var(--mt-control)}
+  .board-tile[data-type=utility] {background:color-mix(in srgb,var(--mt-teal) 15%,var(--mt-panel))}
+  .board-tile.corner:not([data-type=property]) {background:var(--mt-control)}
+  .board-tile[data-type=property]:has(.city-flag) {
+    background:color-mix(in srgb,var(--group-color) 25%,var(--mt-panel));
+    .tile-color-band {box-shadow:0 0 0 1px var(--mt-bg)}
+    .tile-name {color:var(--mt-ink);text-shadow:0 1px 1px var(--mt-bg);letter-spacing:-.018em;}
+  }
+  .board-tile[data-type]:has(.tile-price) .tile-price,
+  .board-tile[data-type=property]:has(.city-flag) .tile-price {
+    color:var(--mt-ink);background:var(--mt-bg);font-family:Inter,system-ui,sans-serif;
+    font-weight:700;font-variant-numeric:tabular-nums lining-nums;text-shadow:none;
+  }
+}
+body.dark-theme.game-active .game-board-area .board-center {
+  background-color:var(--mt-well);
+  background-image:linear-gradient(175deg,var(--mt-well) 2%,color-mix(in srgb,var(--mt-well) 90%,transparent) 60%,color-mix(in srgb,var(--mt-bg) 48%,transparent)),url('/skyline.svg#still');
+  box-shadow:inset 0 0 0 1px var(--mt-line);
+}
+body.dark-theme.game-active .game-board-area .board-center-title,
+body.dark-theme.game-active .game-layout :is(.player-panel-header,.portfolio-header),
+body.dark-theme.game-active .prop-card .prop-deed-title {
+  font-family:Outfit,Inter,system-ui,sans-serif;font-weight:650;letter-spacing:-.02em;
+}
+body.dark-theme.game-active .game-board-area .monopoly-board .board-center-event > div {
+  font-family:Inter,system-ui,sans-serif;font-style:italic;color:var(--mt-ink);
+}
+body.dark-theme.game-active .game-board-area .monopoly-board .board-center-event > div:not(:first-child) {color:var(--mt-muted)}
+body.dark-theme.game-active .game-layout .player-card.is-turn {
+  background:var(--mt-control);border-color:var(--mt-gold);
+  box-shadow:inset 3px 0 0 var(--mt-gold);
+}
+body.dark-theme.game-active .game-layout .player-card.is-self:not(.is-turn) {background:var(--mt-well)}
+body.dark-theme.game-active .game-layout .turn-badge,
+body.dark-theme.game-active .prop-card .prop-btn-primary {background:var(--mt-gold);color:var(--mt-bg);border-color:var(--mt-gold)}
+body.dark-theme.game-active .game-board-area .board-center-status .your-turn {color:var(--mt-gold);border-color:var(--mt-line)}
+/* Legacy dice buttons set !important on enabled paints. Keep their established
+   disabled progress state, visible focus ring and reduced-motion behavior. */
+body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):enabled {
+  background:var(--mt-gold)!important;color:var(--mt-bg)!important;
+  border-color:var(--mt-gold)!important;box-shadow:0 2px 0 var(--mt-bg)!important;
+}
+body.dark-theme.game-active .game-board-area :is(.dice-roll-btn,.dice-end-turn-btn):enabled:hover {background:color-mix(in srgb,var(--mt-gold) 75%,white)!important}
+body.dark-theme.game-active .game-layout :is(.game-command-btn,.tool-btn):enabled:hover {background:var(--mt-control);border-color:var(--mt-teal);color:var(--mt-ink)}
+body.dark-theme.game-active .game-layout .game-command-btn:disabled {background:var(--mt-well);color:var(--mt-muted);border-color:var(--mt-line)}
+body.dark-theme.game-active .game-layout .game-command-btn--danger:enabled {color:var(--mt-danger);border-color:var(--mt-danger)}
+body.dark-theme.game-active .game-layout .portfolio-empty-state {border-color:var(--mt-line)}
+body.dark-theme.game-active .board-inspector,
+body.dark-theme.game-active .board-inspector header {background:var(--mt-panel);color:var(--mt-ink);border-color:var(--mt-line)}
+body.dark-theme.game-active .board-inspector :is(.board-inspector-card,header button) {background:var(--mt-well);color:var(--mt-ink);border-color:var(--mt-line)}
+body.dark-theme.game-active .board-inspector :is(p,.board-inspector-card small) {color:var(--mt-muted)}
+body.dark-theme.game-active .prop-card {
+  --paper:var(--mt-panel);--ink:var(--mt-ink);--muted:var(--mt-muted);--wash:var(--mt-well);
+  --active:var(--mt-control);--line:var(--mt-line);--warning:var(--mt-gold);
+}
+body.dark-theme.game-active .prop-card .prop-btn:enabled:hover {border-color:var(--mt-gold)}
+body.dark-theme.game-active .prop-card .prop-btn:focus-visible,
+body.dark-theme.game-active .game-page :focus-visible {outline-color:var(--mt-gold)}
+body.dark-theme.game-active :is(.trade-overlay,.auction-overlay) {
+  --paper:var(--mt-panel);--ink:var(--mt-ink);--muted:var(--mt-muted);--wash:var(--mt-well);--line:var(--mt-line);
+  --focus:var(--mt-gold);--give:var(--mt-gold);--get:var(--mt-teal);--selection:var(--mt-gold);
+}
+body.dark-theme.game-active .trade-overlay :is(.trade-btn-send,.trade-btn-accept) {
+  background:var(--mt-gold);color:var(--mt-bg);border-color:var(--mt-gold);
+}
+body.dark-theme.game-active .trade-overlay :is(.trade-btn-send,.trade-btn-accept):enabled:hover {
+  background:color-mix(in srgb,var(--mt-gold) 75%,white);
+}

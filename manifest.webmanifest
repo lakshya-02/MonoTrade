@@ -4,8 +4,8 @@
   "description": "Play real-time MonoTrade online with friends. Trade properties, manage cash, and race around the board.",
   "start_url": "/#lobby",
   "display": "standalone",
-  "background_color": "#102b2a",
-  "theme_color": "#102b2a",
+  "background_color": "#101c2d",
+  "theme_color": "#101c2d",
   "orientation": "any",
   "icons": [
     {

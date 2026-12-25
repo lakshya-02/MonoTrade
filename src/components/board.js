@@ -17,8 +17,6 @@ import {
 } from '../utils/boardPositionMap.js';
 
 import { getTileIcon } from '../utils/tileIcons.js';
-import '../styles/tiles.css';
-import '../styles/table-layout.css';
 
 import DEFAULT_BOARD from '../../server/board.json';
 import TAX_RULES from '../../server/taxRules.json';

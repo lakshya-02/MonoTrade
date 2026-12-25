@@ -32,7 +32,7 @@ test('city rectangles expose a persistent property-group color band, refined pri
     await expect(property).toHaveAttribute('data-group','green');
     await expect(property.locator('.tile-color-band')).toBeVisible();
     await expect(property.locator('.tile-price')).toBeVisible();
-    await expect(property.locator('.tile-price')).toHaveCSS('font-variant-numeric','tabular-nums');
+    await expect(property.locator('.tile-price')).toHaveCSS('font-variant-numeric',/\btabular-nums\b/);
     const geometry=await property.evaluate(el=>{
       const rect=el.getBoundingClientRect(),price=el.querySelector('.tile-price').getBoundingClientRect();
       const band=el.querySelector('.tile-color-band').getBoundingClientRect();

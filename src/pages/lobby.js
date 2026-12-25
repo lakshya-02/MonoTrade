@@ -310,7 +310,7 @@ function buildStateContent() {
         <button id="btn-create-private" class="primary">Create Private Room</button>
         <div class="lobby-divider">Or join a friend</div>
         <label for="room-code-input">Room code</label>
-        <input id="room-code-input" maxlength="6" autocomplete="off" placeholder="ABC123" value="${escapeHTML(joinTargetCode)}">
+        <input id="room-code-input" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABC123" value="${escapeHTML(joinTargetCode)}">
         <button id="btn-join-submit">Join Room</button></div>`}
   `;
 }
@@ -884,7 +884,7 @@ function renderTable(card) {
   if (!waitingChat) {
     waitingChat = document.createElement('section');
     waitingChat.className = 'pregame-chat';
-    waitingChat.innerHTML = '<h3>Room chat</h3>';
+    // The embedded disclosure supplies the room chat heading.
     card.querySelector('.room-chat-slot').append(waitingChat);
     createChat(waitingChat);
     toggleChat(true);

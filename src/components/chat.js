@@ -54,6 +54,11 @@ function injectStyles() {
 
     /* ── Header / Toggle Bar ─────────────────────────────────────── */
     .chat-header-bar {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      font: inherit;
+      text-align: left;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -112,21 +117,6 @@ function injectStyles() {
     }
     .chat-embedded.expanded .chat-chevron {
       transform: rotate(180deg);
-    }
-
-    /* ── Live dot animation ─────────────────────────────────────── */
-    .chat-live-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #9dbeb8;
-      box-shadow: 0 0 6px rgba(157, 190, 184, 0.15);
-      flex-shrink: 0;
-      animation: chatLivePulse 2s ease-in-out infinite;
-    }
-    @keyframes chatLivePulse {
-      0%, 100% { opacity: 1; }
-      50%       { opacity: 0.35; }
     }
 
     /* ── Collapsible Body ────────────────────────────────────────── */
@@ -450,14 +440,8 @@ function syncBadge() {
   if (!badgeEl) return;
   if (unreadCount > 0) {
     let text = unreadCount > 99 ? '99+' : unreadCount;
-    if (hasUnreadPrivate) {
-      text = '🔒 ' + text;
-      badgeEl.style.background = '#ff8882';
-      badgeEl.style.boxShadow = '0 2px 8px rgba(255, 136, 130, 0.15)';
-    } else {
-      badgeEl.style.background = '#9dbeb8';
-      badgeEl.style.boxShadow = '0 2px 8px rgba(157, 190, 184, 0.15)';
-    }
+    if (hasUnreadPrivate) text = '\u{1f512} ' + text;
+    badgeEl.classList.toggle('has-private', hasUnreadPrivate);
     badgeEl.textContent = text;
     badgeEl.classList.add('visible');
   } else {
@@ -637,32 +621,25 @@ export function createChat(container) {
   wrapper.id = 'game-chat';
 
   // ── Header / toggle bar ──
-  headerBtn = document.createElement('div');
+  const inLobby = container.classList.contains('pregame-chat');
+  const chatTitle = inLobby ? 'Room chat' : 'Game chat';
+  headerBtn = document.createElement('button');
+  headerBtn.type = 'button';
   headerBtn.className = 'chat-header-bar';
-  headerBtn.setAttribute('role', 'button');
-  headerBtn.setAttribute('tabindex', '0');
   headerBtn.setAttribute('aria-expanded', 'false');
   headerBtn.setAttribute('aria-controls', 'chat-content');
-  headerBtn.setAttribute('aria-label', 'Toggle chat');
 
   badgeEl = document.createElement('span');
   badgeEl.className = 'chat-unread-badge';
   badgeEl.id = 'chat-unread-badge';
 
   headerBtn.innerHTML = `
-    <span class="chat-header-icon">💬</span>
-    <span class="chat-header-title">Game Chat</span>
+    <svg class="chat-header-icon" aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.5-3.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11.5h7M9 14.5h4"/></svg>
+    <span class="chat-header-title"></span>
   `;
+  headerBtn.querySelector('.chat-header-title').textContent = chatTitle;
   headerBtn.appendChild(badgeEl);
-
-  const liveDot = document.createElement('span');
-  liveDot.className = 'chat-live-dot';
-  headerBtn.appendChild(liveDot);
-
-  const chevron = document.createElement('span');
-  chevron.className = 'chat-chevron';
-  chevron.textContent = '▼';
-  headerBtn.appendChild(chevron);
+  headerBtn.insertAdjacentHTML('beforeend', '<svg class="chat-chevron" aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>');
 
   wrapper.appendChild(headerBtn);
 
@@ -677,7 +654,7 @@ export function createChat(container) {
   messageList.id = 'chat-message-list';
   messageList.setAttribute('role', 'log');
   messageList.setAttribute('aria-live', 'polite');
-  messageList.setAttribute('aria-label', 'Game chat messages');
+  messageList.setAttribute('aria-label', chatTitle + ' messages');
   bodyEl.appendChild(messageList);
 
   // Recipient Select Row
@@ -750,11 +727,12 @@ export function createChat(container) {
   });
 
   const sendBtn = document.createElement('button');
+  sendBtn.type = 'button';
   sendBtn.className = 'chat-send-btn';
   sendBtn.id = 'chat-send-btn';
   sendBtn.title = 'Send message';
   sendBtn.setAttribute('aria-label', 'Send message');
-  sendBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`;
+  sendBtn.innerHTML = `<svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`;
   sendBtn.addEventListener('click', sendMessage);
 
   const emojiToggle = document.createElement('button');
@@ -809,7 +787,7 @@ export function createChat(container) {
   // Empty state placeholder
   updateEmptyState();
 
-  // Toggle on header click / Enter key
+  // A native button keeps Enter and Space behavior consistent.
   const toggle = () => {
     chatExpanded = !chatExpanded;
     wrapper.classList.toggle('expanded', chatExpanded);
@@ -827,9 +805,6 @@ export function createChat(container) {
   };
 
   headerBtn.addEventListener('click', toggle);
-  headerBtn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
-  });
 }
 
 /**

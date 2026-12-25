@@ -1,0 +1,157 @@
+/* Chat uses the shared table palette without adding a second title in the lobby. */
+body.dark-theme #lobby-page .room-chat-slot > .pregame-chat {
+  background: var(--mt-well, #132235);
+  border-color: var(--mt-line, #547792);
+  color: var(--mt-ink, #f5ecdd);
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded {
+  --bg-secondary: var(--mt-panel, #192a3f);
+  --bg-card: var(--mt-well, #132235);
+  --bg-card-hover: var(--mt-control, #263b53);
+  --glass-border: var(--mt-line, #547792);
+  --text-primary: var(--mt-ink, #f5ecdd);
+  --text-secondary: var(--mt-ink, #f5ecdd);
+  --text-muted: var(--mt-muted, #b8c8d9);
+  --accent-primary: var(--mt-teal, #78c2c3);
+  background: transparent;
+  border-color: var(--glass-border);
+  color: var(--text-primary);
+}
+
+body.dark-theme #lobby-page .pregame-chat #game-chat.chat-embedded {
+  border-top: 0;
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-header-bar {
+  min-height: 38px;
+  padding: 6px 8px 8px;
+  gap: 9px;
+  border-bottom: 1px solid var(--glass-border);
+  border-radius: 7px 7px 0 0;
+  color: var(--text-muted);
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-header-bar:hover {
+  background-color: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-header-title {
+  color: var(--text-primary);
+  font: 600 16px/1.2 Outfit, Inter, 'Segoe UI', sans-serif;
+  letter-spacing: .005em;
+  text-transform: none;
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-header-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: var(--mt-teal, #78c2c3);
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-chevron {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  color: inherit;
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-unread-badge:not(.visible) {
+  display: none;
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-unread-badge {
+  color: var(--mt-bg, #101c2d);
+  background: var(--mt-teal, #78c2c3);
+  box-shadow: none;
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-unread-badge.has-private {
+  background: var(--mt-gold, #f2c778);
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded :is(.chat-body, .chat-message-list) {
+  background: transparent;
+  color: var(--text-primary);
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded :is(.chat-empty, .chat-msg-system .chat-msg-text) {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-empty {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded :is(.chat-input-row, .chat-recipient-row) {
+  background-color: transparent;
+  border-color: var(--glass-border);
+  color: var(--text-muted);
+  gap: 6px;
+  min-width: 0;
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded :is(.chat-input-field, .chat-recipient-select, .chat-emoji-toggle, .chat-send-btn) {
+  background-color: transparent;
+  border-color: var(--glass-border);
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-recipient-select option {
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-input-field::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-send-btn {
+  color: var(--mt-gold, #f2c778);
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded :is(.chat-emoji-toggle:hover, .chat-emoji-toggle[aria-expanded="true"], .chat-send-btn:enabled:hover) {
+  background-color: var(--bg-card-hover);
+  border-color: var(--mt-teal, #78c2c3);
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded :is(.chat-header-bar, .chat-input-field, .chat-recipient-select, .chat-emoji-toggle, .chat-send-btn, .chat-emoji-picker button):focus-visible {
+  outline: 2px solid var(--mt-teal, #78c2c3);
+  outline-offset: 1px;
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-msg.chat-msg-private {
+  background: #f2c77814 !important;
+  border-left-color: var(--mt-gold, #f2c778);
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-msg.chat-msg-private:hover {
+  background: #f2c77824 !important;
+}
+
+body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded :is(.chat-msg-private-indicator, .chat-send-status) {
+  color: var(--mt-gold, #f2c778);
+}
+
+@media (pointer: coarse) {
+  body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded .chat-header-bar {
+    min-height: 44px;
+  }
+
+  body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded :is(.chat-input-field, .chat-recipient-select) {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded :is(.chat-header-bar, .chat-chevron, .chat-unread-badge, .chat-body, .chat-msg, .chat-msg-system) {
+    animation: none;
+    transition: none;
+  }
+}

@@ -1,0 +1,143 @@
+/* Night Atlas admission. Keep the room settings/ticket legible at table distance.
+   Layout, interactions and mobile tool dimensions stay owned by lobby.css. */
+body.dark-theme #lobby-page:has(.private-room-actions, .pregame-grid) {
+  --paper: var(--mt-panel);
+  --ink: var(--mt-ink);
+  --lobby-muted: var(--mt-muted);
+  --lobby-line: var(--mt-line);
+  --lobby-well: var(--mt-well);
+  --lobby-accent: var(--mt-gold);
+  background: var(--mt-bg);
+  color: var(--mt-ink);
+  font-family: Inter, system-ui, sans-serif;
+}
+body.dark-theme #lobby-page:has(.private-room-actions)::before {
+  background: linear-gradient(160deg, #101c2dcf, #101c2dab), url('/lobby-poster.jpg') center / cover no-repeat;
+}
+body.dark-theme #lobby-page:has(.pregame-grid)::before {
+  background: radial-gradient(ellipse at 80% 0%, #223b52, transparent 65%), var(--mt-bg);
+}
+@media (min-width:1101px) and (min-height:820px) {
+  body.dark-theme #lobby-page:has(.pregame-grid)::before {
+    background: linear-gradient(180deg, #101c2de8, #101c2dbd), url('/skyline.svg#still') center bottom / cover no-repeat;
+  }
+}
+body.dark-theme #lobby-page #lobby-card:has(.private-room-actions,.pregame-grid) {
+  background: var(--mt-panel);
+  border: 1px solid color-mix(in srgb, var(--mt-line) 72%, var(--mt-panel));
+  color: var(--mt-ink);
+  box-shadow: 0 16px 48px #060e1b55;
+}
+body.dark-theme #lobby-page:has(.private-room-actions,.pregame-grid) :is(.lobby-tools button,#btn-back,.lobby-back-btn) {
+  background: var(--mt-well); border-color: var(--mt-line); color: var(--mt-ink);
+}
+#lobby-page #lobby-card:has(.private-room-actions,.pregame-grid) :is(h2,h3) {
+  font-family: Outfit, Inter, system-ui, sans-serif;
+  font-weight: 700; letter-spacing: -.018em;
+}
+body.dark-theme #lobby-page #lobby-card:has(.private-room-actions,.pregame-grid) :is(h2,h3,label,legend) {color:var(--mt-ink)}
+body.dark-theme #lobby-page #lobby-card:has(.private-room-actions) :is(label,legend) {
+  font: 650 .8125rem/1.4 Inter,system-ui,sans-serif;
+}
+body.dark-theme #lobby-page #lobby-card:has(.private-room-actions) :is(#username-input,#room-code-input) {
+  width: 100%; min-width: 0; min-height: 44px; padding: .62rem .85rem;
+  background: var(--mt-well); border: 1px solid var(--mt-line); border-radius: 10px;
+  color: var(--mt-ink); caret-color: var(--mt-teal);
+  font: 500 1rem/1.35 Inter,system-ui,sans-serif; box-shadow: inset 0 1px 3px #050a121c;
+}
+body.dark-theme #lobby-page #lobby-card .private-room-actions #room-code-input,
+body.dark-theme #lobby-page #lobby-card .room-code-card .lobby-room-code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+  letter-spacing: .12em; font-weight: 700; font-variant-numeric: tabular-nums slashed-zero;
+}
+body.dark-theme #lobby-page #lobby-card:has(.private-room-actions) input::placeholder {
+  color: var(--mt-muted); opacity: .88;
+}
+body.dark-theme #lobby-page #lobby-card .private-room-actions .lobby-divider {
+  color: var(--mt-muted); font: italic 500 .8125rem/1.3 Inter,system-ui,sans-serif;
+}
+body.dark-theme #lobby-page #lobby-card .private-room-actions #btn-create-private,
+body.dark-theme #lobby-page #lobby-card .pregame-grid #btn-start-game:enabled {
+  background: var(--mt-gold); border-color: var(--mt-gold); color: var(--mt-bg);
+  font-family: Outfit,Inter,sans-serif; font-weight: 700; letter-spacing: .005em;
+}
+body.dark-theme #lobby-page #lobby-card .private-room-actions #btn-join-submit,
+body.dark-theme #lobby-page #lobby-card .room-controls #btn-practice-bot,
+body.dark-theme #lobby-page #lobby-card .room-code-card button {
+  background: var(--mt-control); border-color: var(--mt-line); color: var(--mt-ink);
+}
+body.dark-theme #lobby-page #lobby-card:has(.private-room-actions,.pregame-grid) .lobby-emoji-btn {
+  border-color: var(--mt-line); background: var(--mt-well); color: var(--mt-ink);
+}
+body.dark-theme #lobby-page #lobby-card:has(.private-room-actions,.pregame-grid) .lobby-emoji-btn[aria-pressed="true"] {
+  background: var(--mt-control); border-color: var(--mt-teal); color: var(--mt-ink);
+  box-shadow: inset 0 0 0 1px var(--mt-teal);
+}
+body.dark-theme #lobby-page #lobby-card .room-lobby-header {
+  border-color: color-mix(in srgb,var(--mt-line) 58%,var(--mt-panel));
+}
+body.dark-theme #lobby-page #lobby-card .room-lobby-eyebrow {color:var(--mt-teal)}
+body.dark-theme #lobby-page #lobby-card .room-code-card {
+  border-color: var(--mt-line); border-inline-start: 3px solid var(--mt-gold);
+  background: var(--mt-well);
+}
+body.dark-theme #lobby-page #lobby-card .room-code-card > span {color: var(--mt-muted)}
+body.dark-theme #lobby-page #lobby-card .room-code-card .lobby-room-code {
+  color: var(--mt-gold); font-size: clamp(1.25rem, 2vw, 1.625rem);
+  font-style: normal; line-height: 1.15; user-select: all; white-space: nowrap;
+}
+body.dark-theme #lobby-page #lobby-card .pregame-grid :is(.room-controls,.room-roster) {
+  background: var(--mt-well); border-color: color-mix(in srgb,var(--mt-line) 67%,var(--mt-panel));
+}
+body.dark-theme #lobby-page #lobby-card .pregame-grid :is(.empty-seat,.empty-seat>span,.open-seat-count,.empty-seat small,.room-roster small) {
+  color: var(--mt-muted); border-color: var(--mt-line);
+}
+body.dark-theme #lobby-page #lobby-card .pregame-grid .lobby-player-card-3d {
+  border-color: var(--mt-line); background: var(--mt-panel); color:var(--mt-ink);
+}
+body.dark-theme #lobby-page #lobby-card .room-controls .setting-options legend {
+  font-weight: 650; letter-spacing: .005em; color: var(--mt-ink);
+}
+body.dark-theme #lobby-page #lobby-card .setting-buttons button {
+  background: var(--mt-control); border: 1px solid var(--mt-line); color: var(--mt-ink);
+  font-weight: 600; letter-spacing: 0; font-variant-numeric: tabular-nums;
+}
+body.dark-theme #lobby-page #lobby-card .setting-buttons button[aria-pressed="true"] {
+  background: var(--mt-teal); color: var(--mt-bg); border-color: var(--mt-teal);
+  font-weight: 750; text-decoration: underline; text-underline-offset: .18em;
+}
+body.dark-theme #lobby-page #lobby-card .room-controls .solo {
+  accent-color: var(--mt-teal); color: var(--mt-ink);
+}
+body.dark-theme #lobby-page #lobby-card .room-controls :is(.room-rule-note,.waiting-actions small,.rules-summary),
+body.dark-theme #lobby-page #lobby-card .room-lobby-heading p {
+  color: var(--mt-muted); font-style: italic; line-height: 1.35;
+}
+body.dark-theme #lobby-page #lobby-card .pregame-grid #btn-start-game:disabled {
+  background: var(--mt-control); color: var(--mt-muted); border:1px dashed var(--mt-line); opacity: 1;
+}
+body.dark-theme #lobby-page #lobby-card .waiting-actions :is(#public-countdown,#host-status) {
+  background: var(--mt-control); color: var(--mt-ink);
+}
+body.dark-theme #lobby-page #lobby-card .waiting-actions #public-countdown[data-active=true] {
+  background: var(--mt-teal); color: var(--mt-bg);
+}
+body.dark-theme #lobby-page #lobby-card:has(.private-room-actions,.pregame-grid) .lobby-error {
+  color:var(--mt-danger);
+}
+@media(hover:hover) {
+  body.dark-theme #lobby-page #lobby-card :is(.setting-buttons button,.room-code-card button,#btn-join-submit,#btn-practice-bot,.lobby-emoji-btn):enabled:hover {
+    border-color:var(--mt-teal); box-shadow:inset 0 0 0 1px var(--mt-teal);
+  }
+  body.dark-theme #lobby-page #lobby-card :is(#btn-create-private,#btn-start-game):enabled:hover {
+    background:var(--mt-ink);border-color:var(--mt-ink);color:var(--mt-bg);
+  }
+}
+body.dark-theme #lobby-page #lobby-card:has(.private-room-actions,.pregame-grid) :is(button,input):focus-visible {
+  outline: 3px solid var(--mt-teal); outline-offset: 2px;
+}
+@media(max-width:370px) {
+  /* Six characters and two actions must fit on the same tiny phone screen. */
+  body.dark-theme #lobby-page #lobby-card .room-code-card {grid-template-columns:minmax(0,1fr) auto}
+  body.dark-theme #lobby-page #lobby-card .room-code-card button {padding-inline:6px}
+}
