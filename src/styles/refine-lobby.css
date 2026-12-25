@@ -274,3 +274,83 @@ body.dark-theme #lobby-page:has(.lobby-mode-grid) .lobby-night-kicker::before {d
     to {background-position:0 0,0 0}
   }
 }
+
+/* Preserve the same silent cinematic scene in the private menu and waiting
+   room. The existing poster is the fallback when autoplay is unavailable. */
+@media(prefers-reduced-motion:no-preference) {
+  body.dark-theme #lobby-page:has(.private-room-actions,.pregame-grid) .lobby-scene {
+    width:100vw;height:100dvh;object-fit:cover;
+  }
+  body.dark-theme #lobby-page:has(.private-room-actions,.pregame-grid) .lobby-scene.ready {
+    opacity:1;filter:brightness(.70) saturate(.88);transition:opacity 220ms ease;
+  }
+  body.dark-theme #lobby-page:has(.private-room-actions,.pregame-grid):has(.lobby-scene.ready)::before {
+    background-image:none;
+  }
+  body.dark-theme #lobby-page:has(.lobby-scene.ready) #lobby-card:has(.pregame-grid) {
+    background:rgba(16,28,45,.84); border-color:#8296a879;
+    animation:none;
+    backdrop-filter:blur(3px);
+  }
+}
+@media(max-width:760px) and (orientation:portrait) {
+  body.dark-theme #lobby-page:has(.private-room-actions)::before {
+    background:linear-gradient(160deg,#101c2dcf,#101c2dab),url('/lobby-portrait-poster.jpg') center / cover no-repeat;
+  }
+  body.dark-theme #lobby-page:has(.lobby-scene.ready) #lobby-card:has(.private-room-actions,.pregame-grid) {
+    backdrop-filter:none;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  #lobby-page .lobby-scene {display:none;transition:none}
+}
+
+/* Waiting-room settings are readable without offering unauthorized controls.
+   Compact views retain natural vertical scrolling and a direct composer jump. */
+body.dark-theme #lobby-page .room-chat-jump {
+  justify-self:start;min-height:36px;padding:5px 12px;
+  color:var(--mt-gold);background:var(--mt-well);border:1px solid var(--mt-line);
+  border-radius:9px;font:600 13px/1.2 Inter,system-ui,sans-serif;
+}
+body.dark-theme #lobby-page .room-chat-jump:hover,
+body.dark-theme #lobby-page .room-chat-jump:focus-visible {border-color:var(--mt-gold)}
+#lobby-page .room-setting-readonly {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:36px;padding:7px 10px;border:1px solid var(--mt-line);
+  background:var(--mt-panel);border-radius:9px;font:500 13px/1.35 Inter,system-ui,sans-serif;
+  color:var(--mt-muted);grid-column:1/-1;
+}
+#lobby-page .room-setting-readonly strong {
+  color:var(--mt-ink);font-weight:650;white-space:nowrap;text-align:right;
+}
+#lobby-page .room-settings-readonly-note {
+  color:var(--mt-muted);font:500 12px/1.4 Inter,system-ui,sans-serif;grid-column:1/-1;
+}
+body.dark-theme #lobby-page .pregame-chat #game-chat.chat-embedded.expanded .chat-body {
+  max-height:none;transition:none;
+}
+#lobby-page .pregame-chat .chat-message-list {min-height:90px}
+#lobby-page .pregame-chat :is(.chat-input-row,.chat-recipient-row) {flex-shrink:0}
+@media(max-width:1100px), (max-height:619px) {
+  body.dark-theme #lobby-page .lobby-stage:has(.pregame-grid) {justify-content:flex-start;height:auto}
+  body.dark-theme #lobby-page #lobby-card:has(.pregame-grid) {grid-template-columns:minmax(0,1fr);height:auto;max-height:none;overflow:visible}
+  #lobby-page .room-chat-slot {display:block;min-width:0;contain:none}
+  #lobby-page .pregame-chat {min-width:0}
+  #lobby-page .pregame-chat .chat-message-list {flex:auto;min-height:96px;max-height:200px}
+  #lobby-page .pregame-chat .chat-input-field {min-width:0}
+}
+
+@media(min-width:701px) {
+  #lobby-page .room-lobby-heading {grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  #lobby-page .room-lobby-heading .room-chat-jump {grid-column:2;grid-row:1/span 2;justify-self:end}
+  #lobby-page .room-lobby-heading :is(.room-lobby-eyebrow,h2) {grid-column:1}
+  #lobby-page .room-lobby-heading p {grid-column:1/-1}
+}@media(min-width:1101px) and (min-height:620px) {
+  #lobby-page .room-chat-jump {display:none}
+  #lobby-page .room-lobby-heading {grid-template-columns:minmax(0,1fr)}
+  #lobby-page .room-lobby-heading :is(.room-lobby-eyebrow,h2,p) {grid-column:1}
+}
+@media(min-width:1101px) and (min-height:620px) and (max-height:819px) {
+  body.dark-theme #lobby-page .lobby-stage:has(.pregame-grid) {padding-bottom:8px}
+  body.dark-theme #lobby-page #lobby-card:has(.pregame-grid) {padding:14px;gap:10px}
+}

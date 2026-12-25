@@ -40,6 +40,33 @@ test('six concurrent public entrants share one table and full server minute befo
     expect(qa.errors).toEqual([]);
   } finally {await qa.close();}
 });
+test('private join accepts a pasted invite URL and rejects an overlong code', async ({ browser }) => {
+  const qa = await seats(browser, 2);
+  try {
+    const [host, guest] = qa.pages;
+    await enter(host, 'InviteHost');
+    await host.locator('#btn-private-rooms').click();
+    await host.locator('#btn-create-private').click();
+    await expect(host.locator('.lobby-room-code')).toBeVisible();
+    const code = (await host.locator('.lobby-room-code').textContent()).trim();
+    await enter(guest, 'InviteGuest');
+    await guest.locator('#btn-private-rooms').click();
+    const field = guest.locator('#room-code-input');
+    await field.fill(code + 'Z');
+    await guest.locator('#btn-join-submit').click();
+    await expect(guest.locator('.lobby-error')).toContainText('six-character room code');
+    await expect(guest.locator('#room-code-input')).toHaveValue(code + 'Z');
+    await field.fill(new URL('/#lobby/' + code, baseURL).href);
+    await expect(field).toHaveValue(code);
+    await guest.locator('#btn-join-submit').click();
+    await expect(guest.locator('.lobby-room-code')).toHaveText(code);
+    await expect(host.locator('.room-roster-heading')).toContainText('2 /');
+    expect(qa.errors).toEqual([]);
+  } finally {
+    await qa.close();
+  }
+});
+
 test('private lobby exposes code and settings, rejects guest start and opens only on host action',async({browser})=>{
   test.setTimeout(60000);
   const qa=await seats(browser,4);

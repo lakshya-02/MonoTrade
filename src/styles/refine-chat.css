@@ -155,3 +155,23 @@ body.dark-theme :is(#lobby-page, .game-page) #game-chat.chat-embedded :is(.chat-
     transition: none;
   }
 }
+
+/* Moderated typography keeps the sender, private recipient and timestamp
+   distinguishable without shouting or relying on color alone. */
+:is(#lobby-page,.game-page) #game-chat.chat-embedded .chat-msg-header {
+  gap:6px;flex-wrap:wrap;align-items:baseline;
+}
+:is(#lobby-page,.game-page) #game-chat.chat-embedded .chat-msg-name {
+  font:600 12px/1.35 Inter,system-ui,sans-serif;overflow-wrap:anywhere;
+}
+:is(#lobby-page,.game-page) #game-chat.chat-embedded .chat-msg-time {
+  font:400 11px/1.35 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+:is(#lobby-page,.game-page) #game-chat.chat-embedded .chat-msg-private-indicator {
+  font:500 11px/1.35 Inter,system-ui,sans-serif;text-transform:none;letter-spacing:0;
+  margin-left:0;max-width:100%;overflow-wrap:anywhere;
+  border-radius:5px;padding:1px 5px;border:1px solid currentColor;
+}
+:is(#lobby-page,.game-page) #game-chat.chat-embedded .chat-msg-text {
+  font:400 13px/1.45 Inter,system-ui,sans-serif;
+}

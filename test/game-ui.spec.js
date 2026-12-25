@@ -75,6 +75,16 @@ test.describe('Monotrade gameplay UI', () => {
     await expect(images).toHaveCount(17);
     await expect(page.locator('.board-tile svg.tax-character')).toHaveCount(2);
     await expect(page.locator('.board-tile svg.city-flag')).toHaveCount(22);
+    await expect(page.locator('.board-tile svg.city-flag .flag-edge')).toHaveCount(22);
+    const nativeFlagEdges = await page.locator('.board-tile svg.city-flag').evaluateAll(flags => flags.every(flag => {
+      const edge = flag.querySelector('.flag-edge');
+      const view = flag.viewBox.baseVal;
+      return edge.getAttribute('vector-effect') === 'non-scaling-stroke'
+        && Number(edge.getAttribute('width')) === view.width
+        && Number(edge.getAttribute('height')) === view.height
+        && flag.getAttribute('preserveAspectRatio') === 'xMidYMid meet';
+    }));
+    expect(nativeFlagEdges).toBe(true);
     await images.evaluateAll(nodes => Promise.all(nodes.map(node => {
       const image = new Image();
       image.src = node.getAttribute('href');

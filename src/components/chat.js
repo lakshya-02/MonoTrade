@@ -889,11 +889,11 @@ export function addChatMessage(playerName, playerColor, message, isPrivate = fal
       indicator.className = 'chat-msg-private-indicator';
       
       if (fromPlayerId === myId) {
-        const recipient = window.gameState?.players?.find(p => p.id === toPlayerId);
-        const recipientName = recipient ? recipient.name : 'someone';
-        indicator.textContent = `🔒 to ${recipientName}`;
+        const recipient = window.gameState?.players?.find(p => p.id === toPlayerId) || globalState.players?.find(p => p.id === toPlayerId);
+        const recipientName = recipient ? (recipient.name || recipient.username || 'player') : 'player';
+        indicator.textContent = `Private · to ${recipientName}`;
       } else {
-        indicator.textContent = `🔒 (Private)`;
+        indicator.textContent = 'Private';
       }
       hdr.appendChild(indicator);
     }

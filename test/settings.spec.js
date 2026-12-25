@@ -18,7 +18,8 @@ test('room privacy, capacity and game rules stay synchronized', async ({ page, c
   await guest.locator('#username-input').fill('SettingsGuest');
   await guest.locator('#btn-join-submit').click();
   await expect(guest.locator('.lobby-room-code')).toHaveText(code);
-  await expect(page.locator('#setting-privacy')).toHaveCount(0);
+  await expect(page.locator('#setting-privacy button')).toHaveCount(0);
+  await expect(page.locator('#setting-privacy')).toContainText('Private');
   await expect(guest.locator('.room-roster-heading')).toContainText('2 / 2');
   await page.locator('#setting-auction [data-value=\"4\"]').click();
   await expect(guest.locator('.rules-summary')).toContainText('4s per bid');

@@ -12,6 +12,7 @@ import { clearReconnectToken, getReconnectToken, saveReconnectToken, state, navi
 import { PLAYER_COLORS, PLAYER_AVATARS as AVATARS, getTokenSvg, getTokenType } from '../utils/playerIdentity.js';
 import { createChat, addChatMessage, toggleChat, updateChatRecipients } from '../components/chat.js';
 import { SoundManager } from '../audio/soundManager.js';
+import { parseRoomInvite } from '../utils/roomInvite.js';
 
 export function getAvatarSVG(avatar, color) {
   return getTokenSvg(avatar, color, { label: 'Player token' });
@@ -145,7 +146,14 @@ export function renderLobby(roomCodeParam) {
   connectionHint = isSocketReady() ? '' : 'Connecting to server…';
 
   if (roomCodeParam) {
-    const code = String(roomCodeParam).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    const code = parseRoomInvite(roomCodeParam, location.origin);
+    if (!code) {
+      lobbyState = 'join';
+      joinTargetCode = String(roomCodeParam);
+      errorMessage = 'Enter the six-character room code or a MonoTrade invite link.';
+      setupPage();
+      return;
+    }
     joinTargetCode = code;
 
     if (state.roomCode === code && lobbyState === 'waiting' && state.players.length > 0 && !state.gameStarted) {
@@ -248,11 +256,11 @@ function setupPage() {
   howDialog.addEventListener('close', () => howButton.focus({ preventScroll: true }));
   const video = document.querySelector('.lobby-scene');
   // Mobile and desktop use different, aspect-correct silent edits. Assign a
-  // source only when motion is wanted and the home scene is actually visible.
+  // source only when motion is wanted and any lobby screen is visible.
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
   const portraitScene = matchMedia('(max-width: 760px) and (orientation: portrait)');
   const connection = navigator.connection;
-  const canPlayScene = () => motion.matches && lobbyState === 'initial'
+  const canPlayScene = () => motion.matches
     && !document.hidden && !connection?.saveData;
   video.muted = video.defaultMuted = true;
   const syncScene = () => {
@@ -321,8 +329,8 @@ function buildStateContent() {
         `<div class="private-room-actions">
         <button id="btn-create-private" class="primary">Create Private Room</button>
         <div class="lobby-divider">Or join a friend</div>
-        <label for="room-code-input">Room code</label>
-        <input id="room-code-input" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABC123" value="${escapeHTML(joinTargetCode)}">
+        <label for="room-code-input">Room code or invite link</label>
+        <input id="room-code-input" maxlength="2048" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABC123" value="${escapeHTML(joinTargetCode)}">
         <button id="btn-join-submit">Join Room</button></div>`}
   `;
 }
@@ -334,12 +342,13 @@ function buildWaitingState() {
   const capacity = settings.maxPlayers || 6;
   const connected = state.players.filter(p => p.connected).length;
   const openSeats = Math.max(0, capacity - state.players.length);
+  const readOnly = (id, label, value) => `<div class="room-setting-readonly" id="${id}"><span>${label}</span><strong>${escapeHTML(String(value))}</strong></div>`;
   const options = (id, label, values, current, format) => `<fieldset class="setting-options" id="${id}"><legend>${label}</legend><div class="setting-buttons">
     ${values.map(n => `<button type="button" data-setting="${id}" data-value="${n}" aria-pressed="${n === current}">${format(n)}</button>`).join('')}</div></fieldset>`;
   const timerLabel = n => n >= 3600 ? 'Unlimited' : n + 's';
   return `<header class="room-lobby-header">
     <button type="button" id="btn-leave-lobby" class="lobby-back-btn" aria-label="Back to lobby">← Back</button>
-    <div class="room-lobby-heading"><span class="room-lobby-eyebrow">MATCH LOBBY · ${isPublic ? 'PUBLIC' : 'PRIVATE'}</span><h2>${isPublic ? 'Find your table' : 'Invite your friends'}</h2>
+    <div class="room-lobby-heading"><button type="button" class="room-chat-jump" id="btn-room-chat">Room chat</button><span class="room-lobby-eyebrow">MATCH LOBBY · ${isPublic ? 'PUBLIC' : 'PRIVATE'}</span><h2>${isPublic ? 'Find your table' : 'Invite your friends'}</h2>
     <p>${isPublic ? 'The table starts automatically 60 seconds after two players are connected.' : 'Share the room code. Start whenever 2–6 players are connected.'}</p></div>
     <div class="room-code-card"><span>ROOM CODE</span><strong class="lobby-room-code">${escapeHTML(state.roomCode)}</strong><div><button id="btn-copy-code">${copyFeedback === 'code' ? 'Copied!' : 'Copy code'}</button><button id="btn-copy-link">${copyFeedback === 'link' ? 'Copied!' : 'Invite link'}</button></div></div>
     </header>
@@ -355,15 +364,15 @@ function buildWaitingState() {
       <fieldset><legend>Choose your game piece</legend><div class="token-options">${renderTokenButtons({compact:true})}</div></fieldset>
     </section>
     <section class="room-controls">
-      <h3>Room settings</h3>
-      <div class="room-fields" id="room-settings">
-        ${alone ? options('setting-privacy','Room privacy',['private','public'],isPublic?'public':'private',v=>v==='private'?'Private':'Public') : ''}
-        ${host || alone ? options('setting-capacity','Player limit',[2,3,4,5,6].filter(n=>n>=state.players.length),capacity,String) : ''}
-        ${host ? options('setting-starting-money','Starting cash',[1000,1500,2000,2500,5000],settings.startingMoney,n=>'$'+n) : ''}
-        ${host ? options('setting-turn-timer','Turn timer',[30,60,90,120,99999],settings.turnTimer,timerLabel) : ''}
-        ${host ? options('setting-auction','Auction timer',settings.endTurnRuleVersion===1?[4,5]:[5,6,10,15],settings.auctionSeconds,timerLabel) : ''}
+      <h3>Room settings</h3>${host ? '' : '<p class="room-settings-readonly-note">Managed by the host</p>'}
+      <div class="room-fields${host ? '' : ' rules-summary'}" id="room-settings">
+        ${alone ? options('setting-privacy','Room privacy',['private','public'],isPublic?'public':'private',v=>v==='private'?'Private':'Public') : readOnly('setting-privacy','Room privacy',isPublic?'Public':'Private')}
+        ${host || alone ? options('setting-capacity','Player limit',[2,3,4,5,6].filter(n=>n>=state.players.length),capacity,String) : readOnly('setting-capacity','Player limit',capacity)}
+        ${host ? options('setting-starting-money','Starting cash',[1000,1500,2000,2500,5000],settings.startingMoney,n=>'$'+n) : readOnly('setting-starting-money','Starting cash','$'+Number(settings.startingMoney))}
+        ${host ? options('setting-turn-timer','Turn timer',[30,60,90,120,99999],settings.turnTimer,timerLabel) : readOnly('setting-turn-timer','Turn timer',timerLabel(Number(settings.turnTimer)))}
+        ${host ? options('setting-auction','Auction timer',settings.endTurnRuleVersion===1?[4,5]:[5,6,10,15],settings.auctionSeconds,timerLabel) : readOnly('setting-auction','Auction timer',timerLabel(Number(settings.auctionSeconds))+' per bid')}
       </div>
-      ${host ? '<small class="room-rule-note">Valid bids reset the timer within the 15-second auction limit.</small>' : `<div class="rules-summary">Starting cash $${Number(settings.startingMoney)} · ${timerLabel(Number(settings.turnTimer))} per turn · ${settings.auctionSeconds}s per bid</div>`}
+      ${host ? '<small class="room-rule-note">Valid bids reset the timer within the 15-second auction limit.</small>' : readOnly('setting-solo-mode','Solo practice',settings.soloMode ? 'Enabled' : 'Off')}
       ${host && alone ? `<label class="solo" for="setting-solo-mode"><input type="checkbox" id="setting-solo-mode" ${settings.soloMode?'checked':''}> Solo practice</label><button id="btn-practice-bot">Practice vs Pip</button>` : ''}
       <div class="waiting-actions">
       ${host ? '<button class="primary" id="btn-start-game"></button><small>Only the host can start the private match.</small>' : `<strong role="status" id="${isPublic?'public-countdown':'host-status'}">${isPublic?'Waiting for another player…':'Waiting for host…'}</strong>`}
@@ -438,7 +447,9 @@ function bindJoinEvents() {
   if (codeInput) {
 
     const normalizeCode = () => {
-      joinTargetCode = codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const input = codeInput.value;
+      const code = parseRoomInvite(input, location.origin);
+      joinTargetCode = codeInput.value = code ?? (/^[A-Za-z0-9]{0,5}$/.test(input) ? input.toUpperCase() : input);
     };
     codeInput.addEventListener('input', e => { if (!e.isComposing) normalizeCode(); });
     codeInput.addEventListener('compositionend', normalizeCode);
@@ -471,6 +482,12 @@ function bindJoinEvents() {
 }
 
 function bindWaitingEvents() {
+  document.getElementById('btn-room-chat')?.addEventListener('click', () => {
+    toggleChat(true);
+    const input = document.getElementById('chat-input');
+    input?.scrollIntoView({ block: 'center' });
+    input?.focus({ preventScroll: true });
+  });
   const btnCopyCode = document.getElementById('btn-copy-code');
   const btnCopyLink = document.getElementById('btn-copy-link');
   const btnStart = document.getElementById('btn-start-game');
@@ -753,8 +770,12 @@ function handleAvatarChangeRejected(data) {
 }
 
 function handleRoomError(data) {
+  const wasJoining = pendingAction === 'join' || lobbyState === 'join' || (lobbyState === 'waiting' && state.players.length === 0);
   pendingAction = null;
-  const msg = data?.message || data?.error || 'Something went wrong';
+  const message = data?.message || data?.error || 'Something went wrong';
+  const msg = wasJoining && message === 'Room not found.'
+    ? 'Room not found. Check all six characters or ask the host to copy the invite link again.'
+    : message;
   // Failed auto-join from invite should not leave an empty waiting room
   if (lobbyState === 'waiting' && state.players.length === 0) {
     lobbyState = 'join';
@@ -843,9 +864,9 @@ async function emitJoinRoom(code, options = {}) {
   } else if (!validateName()) {
     return;
   }
-  const cleanCode = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  const cleanCode = parseRoomInvite(code, location.origin);
   if (!cleanCode) {
-    if (!silent) showError('Please enter a room code');
+    if (!silent) showError('Enter the six-character room code or a MonoTrade invite link.');
     return;
   }
 
@@ -892,7 +913,7 @@ function removeTable() {
   waitingChat = null;
 }
 function renderTable(card) {
-  if (lobbyState !== 'waiting' || !desktopTable.matches) return removeTable();
+  if (lobbyState !== 'waiting') return removeTable();
   if (!waitingChat) {
     waitingChat = document.createElement('section');
     waitingChat.className = 'pregame-chat';

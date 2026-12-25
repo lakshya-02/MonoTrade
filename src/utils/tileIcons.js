@@ -72,6 +72,7 @@ export function getTileIcon(space) {
     return `<svg class="board-svg-icon tile-art city-flag" data-country="${space.country}"
       viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
       ${art}
+      <rect class="flag-edge" x="0" y="0" width="${w}" height="${h}" fill="none" stroke="#fff8e7" stroke-opacity=".42" stroke-width="1" vector-effect="non-scaling-stroke"/>
     </svg>`;
   }
   if (space.type === 'tax') return taxCharacter(space.name === 'Luxury Tax');
