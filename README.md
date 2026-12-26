@@ -53,6 +53,16 @@ Open [localhost on port 5173](http://localhost:5173). Vite proxies the Socket.IO
 
 For Firefox and WebKit, run `npx playwright install firefox webkit` and set `PW_BROWSER` to `firefox` or `webkit` before running `npm run test:e2e`. Run each suite separately to isolate public matchmaking. Music playback tests require Web Audio.
 
+### Release verification (26 December 2026)
+
+- **103** unit and socket tests passed.
+- **98** applicable Chrome cases passed across the complete resumed suite; eight Apple-specific cases were run in WebKit instead.
+- **14** WebKit checks passed (including iPhone and iPad touch profiles), plus **7** focused Firefox cases. The Web Audio context interruption check is not supported by this Windows WebKit build.
+- The latest local production build passed two-browser private admission, dice, purchase, trade, chat, history and Back. A five-player match reached a unanimous winner after 32 rolls, six auctions and four bankruptcies.
+- An isolated 100-player test passed across 20 rooms and 20 reconnects. Redis recovery checks passed for cross-worker play, stale credentials, crash recovery and full disconnect recovery. The dependency audit reported zero known advisories.
+
+Browser-engine and device-profile testing is not the same as testing on physical macOS, iOS or Android hardware. Only ordinary gameplay is used for production smoke testing.
+
 ## Persistence
 
 The server decides rolls, turns, ownership and trades. Local rooms use memory by default. Set `REDIS_URL` in the server environment for persistence. Never expose this secret to the client or commit it. Use a separate database or `ROOM_NAMESPACE` for testing.
