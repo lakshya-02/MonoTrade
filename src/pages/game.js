@@ -1525,6 +1525,7 @@ function wireSocketEvents() {
           5000,
         );
         if (!isCurrent()) return;
+        SoundManager.playPawnArrival();
       }
 
       diceRollController?.transition(DICE_ROLL_STATES.RESOLVING_TILE, { playerId });
@@ -1574,7 +1575,7 @@ function wireSocketEvents() {
     closeCardDrawModal();
     const auction = data.gameState?.auction || data.auction || {};
     addEvent(`Auction opened for ${auction.property || 'Property'} - ${Math.round((auction.durationMs || 5000) / 1000)}s quick bidding.`, 'info');
-    SoundManager.playCardDraw();
+    SoundManager.playAuctionOpen();
     updateLocalState(data.gameState);
   });
 
@@ -1665,7 +1666,7 @@ function wireSocketEvents() {
     const { accepted } = data;
     addEvent(accepted ? '✅ Trade accepted and completed!' : '❌ Trade offer declined.', 'system');
     if (accepted) {
-      SoundManager.playPurchase();
+      SoundManager.playTradeAccepted();
       showToast('Trade completed!');
     } else {
       SoundManager.playButtonClick();

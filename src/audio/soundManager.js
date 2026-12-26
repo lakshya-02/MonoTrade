@@ -1,7 +1,9 @@
 // ─── Sound Manager ──────────────────────────────────────────────────────────
-// One Web Audio master mixes the existing instrumental loop and effect bus.
+// One Web Audio master mixes the original instrumental loop and effect bus.
 // AudioContext is lazily initialised on first user interaction.
 // ─────────────────────────────────────────────────────────────────────────────
+
+import { diceImpactTimes } from '../utils/dicePresentationTiming.js';
 
 let audioCtx = null;
 let masterGain = null;
@@ -12,10 +14,10 @@ let noiseBuffer = null;
 let musicEnabled = globalThis.localStorage?.getItem('monotrade_music') !== 'false';
 let volume = Math.min(100, Math.max(1, Number(globalThis.localStorage?.getItem('monotrade_volume')) || 80));
 
-const TRACK_URL = new URL('./evening-market.mp3', import.meta.url).href;
-// Existing 64s track decays to near silence at 63.4s. Skip only its inaudible
-// tail; the decoded buffer repeats without an MP3 element seek/codec gap.
-const TRACK_LOOP_END = 63.4;
+const TRACK_URL = new URL('./harbour-lanterns.mp3', import.meta.url).href;
+// Original 64-second score, rendered with a circular tail and edge taper.
+// End at the composed bar boundary rather than at MP3 encoder padding.
+const TRACK_LOOP_END = 64;
 const MUSIC_LEVEL = 0.82;
 const EFFECT_LEVEL = 0.62;
 const level = () => muted || document.hidden ? 0 : 0.85 * (volume / 100);
@@ -308,11 +310,9 @@ function knock(frequency, startTime, gain) {
 
 function diceRoll() {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Follow the throw, the two staggered impacts at 760/820ms, then the bounce.
-  const hits = reduced ? [0, .055] : [0, .053, .122, .207, .755, .815, .97, 1.03];
-  for (const t of hits) {
-    const impact = t > .7 && t < .9;
-    knock((impact ? 340 : 490) + Math.random() * 95, t, impact ? .45 : .24);
+  // Match the shared 500ms presentation, including staggered die contacts.
+  for (const { at, main } of diceImpactTimes(reduced)) {
+    knock((main ? 340 : 490) + Math.random() * 65, at, main ? .30 : .13);
   }
 }
 
@@ -350,6 +350,26 @@ function buildHouse() {
   playNoise({ duration: 0.04, filterType: 'bandpass', filterFreq: 1500, filterQ: 3, gain: 0.2, attack: 0.002, release: 0.02, startTime: 0.005 });
 }
 
+// Distinct, short original cues; keep frequent events below the music mix.
+function pawnArrival() {
+  knock(300, 0, .18);
+  playTone({ frequency: 520, type: 'sine', duration: .12, gain: .045, attack: .003, decay: .035, sustain: .2, release: .065, startTime: .018 });
+}
+
+function auctionOpen() {
+  knock(280, 0, .3);
+  playTone({ frequency: 587.33, type: 'triangle', duration: .21, gain: .15, attack: .005, decay: .05, sustain: .25, release: .12, startTime: .055 });
+  playTone({ frequency: 880, type: 'sine', duration: .24, gain: .075, attack: .008, decay: .05, sustain: .3, release: .15, startTime: .085 });
+}
+
+function tradeAccepted() {
+  // A two-way exchange: alternating knocks, followed by a gentle shared chord.
+  knock(390, 0, .18); knock(520, .09, .18);
+  for (const frequency of [392, 493.88, 587.33]) {
+    playTone({ frequency, type: 'triangle', duration: .34, gain: .09, attack: .014, decay: .07, sustain: .42, release: .19, startTime: .16 });
+  }
+}
+
 function chime(notes, spacing) {
   notes.forEach((frequency, i) => {
     const startTime = i * spacing;
@@ -382,6 +402,9 @@ function effect(play) {
 
 export const SoundManager = {
   playDiceRoll: effect(diceRoll),
+  playPawnArrival: effect(pawnArrival),
+  playAuctionOpen: effect(auctionOpen),
+  playTradeAccepted: effect(tradeAccepted),
   playPurchase: effect(purchase),
   playRentPaid: effect(rentPaid),
   playJail: effect(jail),

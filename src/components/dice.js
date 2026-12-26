@@ -1,3 +1,5 @@
+import { ROLL_DURATION_MS as ROLL_DURATION, SECOND_DIE_DELAY_MS as SECOND_DIE_DELAY } from '../utils/dicePresentationTiming.js';
+
 let rollCallback = null;
 let die1El = null;
 let die2El = null;
@@ -325,8 +327,6 @@ function renderResult(v1, v2) {
 // only one rounded, shaded face is painted throughout the roll. The compositor
 // moves the same visible die using transforms only; four discrete face changes
 // suggest turnover without any per-frame JS or fake authoritative result.
-const ROLL_DURATION = 500; // Presentation only; the server owns outcomes and roll readiness.
-const SECOND_DIE_DELAY = 24;
 const FACE_PHASES = [.15, .32, .49, .68]; // Reveal the result just before first contact.
 function rollTransform(x, lift, angle, sx = 1, sy = sx) {
   return `translate3d(${x}px, ${-lift}px, 0px) rotateZ(${angle}deg) scale(${sx}, ${sy})`;

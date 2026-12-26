@@ -7,7 +7,7 @@ const path = require('node:path');
 const fixture = 'http://monotrade-dice.test';
 const source = path.resolve(__dirname, '../src');
 const allowed = new Set([
-  'components/dice.js', 'utils/diceOrientationMap.js',
+  'components/dice.js', 'utils/diceOrientationMap.js', 'utils/dicePresentationTiming.js',
   'styles/index.css', 'styles/lobby.css', 'styles/game.css', 'styles/board.css',
   'styles/dice.css', 'styles/game-room.css', 'styles/tiles.css', 'styles/table-layout.css',
 ]);

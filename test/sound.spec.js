@@ -94,7 +94,7 @@ test('lobby video stays silent and the sound button mutes effects across reload'
   await expect(page.locator('.lobby-scene')).toHaveJSProperty('muted', true);
 });
 
-test('existing soundtrack unlocks on a nonbutton gesture, resumes the same position and obeys sound settings', async ({page}) => {
+test('original soundtrack unlocks on a nonbutton gesture, resumes the same position and obeys sound settings', async ({page}) => {
   test.setTimeout(60000);
   await observeAudio(page);
   await page.goto(url);
@@ -103,12 +103,13 @@ test('existing soundtrack unlocks on a nonbutton gesture, resumes the same posit
   await page.locator('.lobby-title').click();
   await expect.poll(() => playback(page).then(p => p.progress), {timeout:10000}).toBeGreaterThan(.08);
   const initial = await playback(page);
+  expect(await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('harbour-lanterns')) || window.audioProbe.media.some(m => m.src.includes('harbour-lanterns')))).toBe(true);
   expect(initial.active).toBe(1);
   expect(initial.starts).toBe(1);
   if (initial.kind === 'buffer') {
     expect(initial.contextState).toBe('running');
     expect(initial.duration).toBeCloseTo(64,1);
-    expect(initial.loopEnd).toBeCloseTo(63.4,1);
+    expect(initial.loopEnd).toBeCloseTo(64,1);
     expect(initial.effects).toBeCloseTo(.62,2);
     expect(initial.master).toBeCloseTo(.68,2);
   } else {
