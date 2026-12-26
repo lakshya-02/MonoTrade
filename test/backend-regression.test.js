@@ -52,12 +52,24 @@ test('real loopback sockets enforce lobby clock, membership, quorum, private cha
     await wait(socket,'connect');
     return socket;
   };
-  const badOrigin = connectSocket('http://127.0.0.1:' + server.address().port,{
-    path:'/api/socket',addTrailingSlash:false,transports:['websocket'],reconnection:false,
-    extraHeaders:{Origin:'https://unrelated.invalid'}
-  });
-  clients.push(badOrigin);
-  assert.ok(await wait(badOrigin,'connect_error'));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  for (const origin of ['https://unrelated.invalid', base + '/unexpected-path', 'null']) {
+    const badOrigin = connectSocket(base, {
+      path:'/api/socket',addTrailingSlash:false,transports:['websocket'],reconnection:false,
+      extraHeaders:{Origin: origin}
+    });
+    clients.push(badOrigin);
+    assert.ok(await wait(badOrigin,'connect_error'));
+  }
+  // A single oversized frame must close just its own disposable connection.
+  const large = await connect();
+  const anonymous = await request(large, 'create-room', {username:'Guest'}, 'room-created');
+  assert.ok(anonymous.player.id && anonymous.player.id !== large.id);
+  assert.equal(anonymous.player.socketId, undefined);
+  const closed = wait(large, 'disconnect');
+  large.emit('send-chat', {message: 'x'.repeat(16385)});
+  await closed;
+  assert.equal(large.connected, false);
   const [a,b,c,d,other,attacker] = await Promise.all(Array.from({length:6},connect));
   const ident = id => ({ playerId:id, username:id });
   const [lobbyHost,lobbyGuest] = await Promise.all([connect(),connect()]);

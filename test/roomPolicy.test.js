@@ -1,5 +1,8 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const { serialize } = require('node:v8');
+const { createHash } = require('node:crypto');
+const { decodeRoomSnapshot } = require('../server/roomRuntime');
 
 const {
   assignReconnectToken,
@@ -160,4 +163,37 @@ test('unconfirmed reconnect retries return the same replacement only during the 
   assert.ok(canReconnect(room,'host',replacement,121000));
   assert.ok(confirmReconnectToken(room,'host',replacement));
   assert.equal(canReconnect(room,'host',old,1001),false);
+});
+
+test('snapshots use digests and preserve a lost reconnect response across migration', () => {
+  const room = createRoom([{id:'host'}]);
+  const first = assignReconnectToken(room, 'host');
+  const second = rotateReconnectToken(room, 'host', first);
+  function restore(value) {
+    return decodeRoomSnapshot(serialize(value).toString('base64'));
+  }
+  function checkStored(value) {
+    const bytes = serialize(value);
+    for (const token of [first, second]) {
+      assert.ok(!bytes.includes(token) && !bytes.includes(Buffer.from(token, 'base64url')));
+    }
+    const expected = createHash('sha256').update(second).digest();
+    assert.ok(expected.equals(value.reconnectTokens.get('host')));
+    assert.ok(rotateReconnectToken(value, 'host', first) === second);
+    assert.equal(confirmReconnectToken(value, 'host', first), false);
+    assert.equal(confirmReconnectToken(value, 'host', second), true);
+    assert.equal(canReconnect(value, 'host', first), false);
+    assert.equal(canReconnect(value, 'host', second), true);
+    assert.equal(value.reconnectHandoffs.size, 0);
+  }
+  checkStored(restore(room));
+  // A pre-upgrade room may be mid-handoff when a worker restarts.
+  room.reconnectTokens.set('host', second);
+  room.reconnectHandoffs.set('host', { previous: first, expiresAt: Date.now() + 120000 });
+  checkStored(restore(room));
+  room.reconnectHandoffs.get('host').expiresAt = Date.now() - 1;
+  const expired = restore(room);
+  assert.equal(expired.reconnectHandoffs.size, 0);
+  assert.equal(canReconnect(expired, 'host', first), false);
+  assert.equal(canReconnect(expired, 'host', second), true);
 });

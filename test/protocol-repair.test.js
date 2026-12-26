@@ -76,10 +76,15 @@ test('real sockets: five seats, reconnect rotation, room boundaries, repeat comm
   const otherRoom = await request(outsider,'create-room',ident('outside'),'room-created');
   assert.notEqual(roomCode,otherRoom.roomCode);
   assert.match((await request(attacker,'join-room',{...ident('a'),roomCode},'room-error')).message,/reconnect/i);
+  const settingsResult = await request(b, 'update-lobby-settings', {
+    roomCode, settings: { startingMoney: 5000 }, commandId: 'guest-settings'
+  }, 'command-ack');
+  assert.equal(settingsResult.accepted, false);
   const gameStart = Promise.all([a,b,c,d,e].map(s=>wait(s,'game-started')));
   a.emit('start-game',{roomCode,commandId:'start-123'});
   const starts = await gameStart;
   assert.equal(starts[0].gameState.playerOrder.length,5);
+  assert.equal(starts[0].gameState.players.b.money,1500);
   assert.equal(starts[0].reconnectToken,credentials.get('a'));
   assert.ok(starts.every((reply,index)=>reply.reconnectToken === credentials.get(['a','b','c','d','e'][index])));
   // The room code does not authorize acting for its members.
@@ -139,6 +144,12 @@ test('real sockets: five seats, reconnect rotation, room boundaries, repeat comm
   const trade = await request(a,'propose-trade',{roomCode,toPlayerId:'b',offer:{money:40},request:{},commandId:'offer-123'},'trade-sent');
   assert.equal((await incoming).trade.id,trade.trade.id);
   assert.equal(trade.audience,'participants');
+  const spectator = await request(c, 'get-game-state', {}, 'game-state-update');
+  const visible = JSON.stringify(spectator);
+  assert.ok(!/"(?:tradeId|offer|request|trades|pendingTrades|reconnectToken|socketId)":/.test(visible));
+  assert.ok(!visible.includes('private-text'));
+  assert.ok([...credentials.values()].every(value => !visible.includes(value)));
+  assert.equal(spectator.commandReceipt, undefined);
   const duplicate = await request(a,'propose-trade',{roomCode,toPlayerId:'b',offer:{money:999},request:{},commandId:'offer-123'},'command-ack');
   assert.equal(duplicate.duplicate,true);
   assert.equal(duplicate.accepted,false);
@@ -163,8 +174,14 @@ test('real sockets: five seats, reconnect rotation, room boundaries, repeat comm
   assert.equal(leaked,0);
 
   // Simultaneous equivalent bids are serialized; invalid/replayed requests don't reset the clock.
-  const roll = await request(a,'roll-dice',{roomCode,requestId:'roll-123',commandId:'roll-command'},'dice-rolled');
+  const roll = await request(a,'roll-dice',{
+    roomCode,requestId:'roll-123',commandId:'roll-command',
+    dice:[6,6],money:50000,position:39,playerId:'b'
+  },'dice-rolled');
   assert.deepEqual(roll.dice,[2,3]);
+  assert.equal(roll.gameState.players.a.position,5);
+  assert.equal(roll.gameState.players.a.money,1460);
+  assert.equal(roll.gameState.players.b.position,0);
   assert.ok(roll.rollReadyAt > roll.serverTime && roll.rollReadyAt - roll.serverTime <= 600);
   assert.equal(roll.gameState.pendingAction.type,'buy-decision');
   const auction = await request(a,'decline-property',{roomCode,commandId:'auction-start'},'auction-started');

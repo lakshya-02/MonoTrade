@@ -1,8 +1,9 @@
 const { syncEndTurnDeadline } = require('./endTurnPolicy');
-const { randomInt, randomUUID } = require('node:crypto');
+const { generateKeySync, randomInt, randomUUID } = require('node:crypto');
 const { serialize, deserialize } = require('node:v8');
 const { GameEngine } = require('./gameEngine');
 const { getPublicRoomSummaries, canReconnect } = require('./roomPolicy');
+const { validToken, upgradeCredentials, wrapToken, unwrapToken } = require('./seatCredentials');
 const { DistributedAbuseGate } = require('./distributedAbuseGate');
 const { RoomPresence } = require('./roomPresence');
 const { MUTATING_COMMANDS: idempotentActions, validSequence, fingerprintCommandPayload } = require('./commandProtocol');
@@ -11,6 +12,7 @@ const { MUTATING_COMMANDS: idempotentActions, validSequence, fingerprintCommandP
 function decode(value) {
   if (!value) return;
   const room = deserialize(Buffer.from(value, 'base64'));
+  upgradeCredentials(room);
   if (room.engine) Object.setPrototypeOf(room.engine, GameEngine.prototype);
   return room;
 }
@@ -56,6 +58,9 @@ function installRoomRuntime(io, apply) {
   let discoveryInFlight = null;
   const roomBudgets = new Map();
   const local = new Map();
+  // Only the worker holding the admitting socket can open its reply. Redis
+  // notifications and room snapshots never carry usable seat credentials.
+  const admissions = new WeakMap();
   const timers = new Map();
   // The delivery receipt stores a hash, not chat text, and is never part of room state.
   const chatReceipts = new Map();
@@ -76,7 +81,7 @@ function installRoomRuntime(io, apply) {
   });
 
   function deliver({ code, clients, events, deadline, transient }) {
-    for (const [ids, event, payload] of events) {
+    for (const [ids, event, payload, wrappedToken] of events) {
       for (const id of ids) {
         const recipient = io.sockets.sockets.get(id);
         if (!recipient) continue;
@@ -86,7 +91,23 @@ function installRoomRuntime(io, apply) {
             && recipient.data.playerId === payload.playerId && !clients.includes(id)) {
           clearSocketBinding(recipient);
         }
-        recipient.emit(event, payload);
+        const admission = admissions.get(recipient);
+        if (wrappedToken || (event === 'game-started' && admission?.code === code)) {
+          // Older clients expect the same lobby bearer again at match start.
+          // Preserve that contract without reading a token from room state.
+          let reconnectToken;
+          try {
+            reconnectToken = unwrapToken(wrappedToken || admission.wrapped, admission.key);
+          } catch {
+            recipient.conn.close();
+            continue;
+          }
+          if (payload.gameState) admissions.delete(recipient);
+          else Object.assign(admission, { code, wrapped: wrappedToken });
+          recipient.emit(event, { ...payload, reconnectToken });
+        } else {
+          recipient.emit(event, payload);
+        }
       }
     }
     if (transient) return;
@@ -177,6 +198,7 @@ function installRoomRuntime(io, apply) {
   }
 
   function clearSocketBinding(socket) {
+    admissions.delete(socket);
     delete socket.data.roomCode;
     delete socket.data.playerId;
   }
@@ -187,8 +209,7 @@ function installRoomRuntime(io, apply) {
     await presence.ensureLease();
     // Deadlines/disconnects must settle even while client traffic is throttled.
     const budgeted = raw && action !== 'disconnect' && action !== 'deadline';
-    const reconnectProbe = Boolean(budgeted && action === 'join-room' &&
-      typeof data?.reconnectToken === 'string' && /^[A-Za-z0-9_-]{32}$/.test(data.reconnectToken));
+    const reconnectProbe = budgeted && action === 'join-room' && validToken(data?.reconnectToken);
     const admission = budgeted && !reconnectProbe &&
       (!raw.data.roomCode || ['create-room','join-room','quick-play'].includes(action));
     if ((admission || reconnectProbe) && !await distributedGate.allow(raw, reconnectProbe ? 'reconnect-probe' : action, null)) {
@@ -347,7 +368,8 @@ function installRoomRuntime(io, apply) {
         const safe = { ...payload };
         if (safe.player) safe.player = sanitizePlayer(safe.player);
         if (Array.isArray(safe.players)) safe.players = safe.players.map(sanitizePlayer);
-        if (audience === 'room') { delete safe.reconnectToken; delete safe.lastCommandSequence; }
+        delete safe.reconnectToken;
+        if (audience !== 'seat') delete safe.lastCommandSequence;
         return safe;
       };
       const to = (target, except) => ({
@@ -356,6 +378,11 @@ function installRoomRuntime(io, apply) {
           const audience = target === code ? 'room'
             : (name.startsWith('trade-') || (name === 'chat-message' && payload?.isPrivate)) ? 'participants' : 'seat';
           const safe = sanitize(payload, audience);
+          let wrappedToken;
+          if (audience === 'seat' && target === id && ['room-created','room-joined'].includes(name) && payload?.reconnectToken) {
+            if (!admissions.has(raw)) admissions.set(raw, { key: generateKeySync('aes', { length: 192 }) });
+            wrappedToken = wrapToken(payload.reconnectToken, admissions.get(raw).key);
+          }
           if (audience === 'seat' && ['room-created','room-joined','game-started'].includes(name) && safe) {
             const currentRoom = rooms.get(code);
             const destination = currentRoom?.players.find(player => player.socketId === target);
@@ -364,7 +391,7 @@ function installRoomRuntime(io, apply) {
           }
           events.push([ids, name, safe && typeof safe === 'object'
             ? { ...safe, roomCode: code, serverTime: safe.serverTime ?? safe.gameState?.serverTime ?? Date.now(), audience }
-            : safe]);
+            : safe, wrappedToken]);
         }
       });
       if (event === 'deadline') {
@@ -597,8 +624,8 @@ function installRoomRuntime(io, apply) {
         }
       }
       if (event === 'roll-dice' && data?.requestId !== undefined && !validId(data.requestId)) return seatError(socket, 'error', 'Invalid roll request.');
-      if (event === 'join-room' && data.reconnectToken !== undefined && data.reconnectToken !== null && (typeof data.reconnectToken !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(data.reconnectToken))) return seatError(socket, 'room-error', 'Invalid session token.');
-      if (event === 'confirm-reconnect-token' && (typeof data.token !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(data.token))) return seatError(socket, 'error', 'Invalid reconnect confirmation.');
+      if (event === 'join-room' && data.reconnectToken != null && !validToken(data.reconnectToken)) return seatError(socket, 'room-error', 'Invalid session token.');
+      if (event === 'confirm-reconnect-token' && !validToken(data.token)) return seatError(socket, 'error', 'Invalid reconnect confirmation.');
       if (event === 'send-chat' && (typeof data.message !== 'string' || (data.chatId !== undefined && !validId(data.chatId)) || (data.targetPlayerId !== undefined && data.targetPlayerId !== null && data.targetPlayerId !== 'everyone' && !validId(data.targetPlayerId)))) return rejectRequest(socket, event, data, 'error', 'Invalid chat request.');
       if (['build-house','sell-house','mortgage-property','unmortgage-property'].includes(event) && (!Number.isSafeInteger(data.position) || data.position < 0 || data.position >= 40)) return seatError(socket, 'error', 'Invalid property.');
       next();
@@ -608,7 +635,7 @@ function installRoomRuntime(io, apply) {
       if (event !== 'disconnect' && !socket.connected && socket.connected !== undefined) return;
       queued++;
       queue = queue.then(() => run(socket, event, data)).catch(error => {
-        console.error('Room command failed', event, error.name, error.message.slice(0,100));
+        console.error('Room command failed', event, error.name);
         if (event === 'send-chat' && validId(data?.chatId)) chatResult(socket, data.chatId, null, 'Delivery not confirmed. Your draft is kept.');
         else seatError(socket, 'error', 'Room temporarily unavailable. Please retry.');
       }).finally(() => { queued--; });

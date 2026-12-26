@@ -11,6 +11,13 @@ const { commandSocket: io } = require('./socketCommands');
 assert.ok(process.env.REDIS_URL, 'Set REDIS_URL to a test Redis instance');
 const namespace = 'monotrade-test-' + randomUUID();
 const redis = new Redis(process.env.REDIS_URL, { maxRetriesPerRequest: 2 });
+const observer = redis.duplicate();
+let publications = 0;
+let credentialPublished = false;
+observer.on('message', (_, message) => {
+  publications++;
+  credentialPublished ||= message.includes('"reconnectToken"');
+});
 const servers = new Set();
 const clients = new Set();
 
@@ -79,6 +86,7 @@ function snapshot(state) {
 }
 
 async function testRecovery() {
+  await observer.subscribe(namespace + ':events');
   const host = { playerId: 'host', username: 'River' };
   const guest = { playerId: 'guest', username: 'Pine' };
   let [a, b] = await Promise.all([startServer(), startServer()]);
@@ -93,6 +101,15 @@ async function testRecovery() {
   const started = Promise.all([wait(one, 'game-started'), wait(two, 'game-started')]);
   one.emit('start-game', { roomCode });
   const [hostGame, guestGame] = await started;
+  async function assertPrivateStorage(secrets) {
+    const snapshot = Buffer.from(await redis.hget(namespace + ':' + roomCode, 'room'), 'base64');
+    assert.ok(snapshot.length > 0);
+    assert.ok(secrets.every(token => token && !snapshot.includes(token)
+      && !snapshot.includes(Buffer.from(token, 'base64url'))));
+    assert.ok(publications > 0);
+    assert.equal(credentialPublished, false);
+  }
+  await assertPrivateStorage([hostGame.reconnectToken, guestGame.reconnectToken]);
   assert.deepEqual(snapshot(hostGame.gameState), snapshot(guestGame.gameState));
   assert.equal(hostGame.gameState.currentPlayerId, host.playerId);
   assert.equal(hostGame.gameState.players.host.money, 2000);
@@ -102,7 +119,7 @@ async function testRecovery() {
     assert.match(error.message, /reconnect|expired|session|token/i);
   }
   await rejectToken('invalid');
-  assert.equal(hostGame.reconnectToken, created.reconnectToken, "Starting the match must not invalidate the existing tab credential.");
+  assert.ok(hostGame.reconnectToken === created.reconnectToken, "Starting the match must not invalidate the existing tab credential.");
   intruder.disconnect();
 
   const rolls = Promise.all([wait(one, 'dice-rolled'), wait(two, 'dice-rolled'), wait(two, 'roll-rejected')]);
@@ -134,6 +151,7 @@ async function testRecovery() {
       request(socket, 'join-room', {
         ...[host, guest][i], roomCode, reconnectToken: tokens[i],
       }, 'room-joined')));
+    await assertPrivateStorage([...tokens, ...restored.map(reply => reply.reconnectToken)]);
     tokens = restored.map(({ gameState, reconnectToken }, i) => {
       assert.deepEqual(snapshot(gameState), expected);
       assert.ok(reconnectToken && reconnectToken !== tokens[i], 'Reconnect token must rotate');
@@ -185,6 +203,7 @@ async function testRecovery() {
 testRecovery().finally(async () => {
   for (const client of clients) client.disconnect();
   await crashServers();
+  observer.disconnect();
   redis.disconnect();
 }).catch(error => {
   console.error(error);

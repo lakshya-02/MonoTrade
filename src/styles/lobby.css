@@ -864,12 +864,12 @@ body.dark-theme .lobby-page .pregame-grid :is(#public-countdown,#host-status) {d
 body.dark-theme .lobby-page .pregame-grid #public-countdown[data-active=true] {background:#ff8882;color:#102e38;}
 /* Desktop admission table: keep roster, settings and room chat together
    in one viewport. The mobile layout keeps its natural scrolling flow. */
-@media(min-width:1101px) and (min-height:620px) {
+@media(min-width:1000px) and (min-height:600px) {
   body.dark-theme .lobby-stage:has(.pregame-grid) {
-    min-height:100%;padding:64px 16px 12px;gap:0;
+    min-height:100%;padding:64px 16px 12px;gap:0;justify-content:center;
   }
   body.dark-theme .lobby-card:has(.pregame-grid) {
-    width:min(1260px,100%);max-width:100%;padding:16px;gap:12px;
+    width:min(1140px,100%);max-width:100%;padding:16px;gap:12px;
     grid-template-columns:minmax(0,2.12fr) minmax(252px,1fr);
     grid-template-rows:auto minmax(0,1fr);
     align-items:stretch;border-radius:20px;
@@ -917,6 +917,14 @@ body.dark-theme .lobby-page .pregame-grid #public-countdown[data-active=true] {b
     min-height:40px;padding:5px 8px;font-size:13px;border-color:#527780;background:#194350;
   }
   .pregame-grid .room-fields {gap:7px}
+  .pregame-grid .room-fields:has(#setting-privacy.setting-options) {
+    grid-template-columns:minmax(0, .9fr) minmax(0, 1.1fr);
+  }
+  .pregame-grid .room-fields > :nth-child(n+3) {grid-column:1/-1}
+  .pregame-grid .room-controls:has(.room-settings-readonly-note) > h3 {grid-column:1}
+  body.dark-theme .lobby-page .pregame-grid :is(#public-countdown,#host-status) {
+    padding:9px 12px;font-size:15px;
+  }
   .pregame-grid .setting-options {gap:3px}
   .pregame-grid .setting-options legend {font-size:12px;line-height:1.2}
   .setting-buttons {gap:4px}
@@ -943,7 +951,7 @@ body.dark-theme .lobby-page .pregame-grid #public-countdown[data-active=true] {b
   .pregame-chat .chat-input-field {min-width:0}
   .pregame-chat .chat-recipient-select {min-width:0}
 }
-@media(min-width:1101px) and (min-height:620px) {
+@media(min-width:1000px) and (min-height:600px) {
   /* The roster/settings determine the card height; a busy chat scrolls
      inside its own column instead of growing the entire admission page. */
   .room-chat-slot {contain:size}

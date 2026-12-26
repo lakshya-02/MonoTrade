@@ -287,9 +287,32 @@ function setupPage() {
   sceneSync = syncScene;
   motion.onchange = portraitScene.onchange = syncScene;
   connection?.addEventListener?.('change', syncScene);
-  desktopTable.onchange = () => { if (lobbyState === 'waiting') refreshCard(); };
-
-  sceneCleanup = () => { motion.onchange = portraitScene.onchange = desktopTable.onchange = null; document.removeEventListener('visibilitychange', syncScene); lobbyPage.removeEventListener('click', retryScene, true); connection?.removeEventListener?.('change', syncScene); sceneSync = null; video.onplaying = video.onerror = null; video.pause(); video.removeAttribute('src'); video.load(); };
+  // A mobile keyboard can shrink the available viewport without blurring the
+  // existing draft. Keep the whole composer visible, not just the input.
+  let composerFrame = 0;
+  const keepFocusedComposerVisible = () => {
+    cancelAnimationFrame(composerFrame);
+    composerFrame = requestAnimationFrame(() => {
+      const input = document.getElementById('chat-input');
+      if (!input || document.activeElement !== input || !lobbyPage.contains(input)) return;
+      const row = input.closest('.chat-input-row');
+      if (!row) return;
+      const viewport = window.visualViewport;
+      const top = viewport?.offsetTop ?? 0;
+      const bottom = top + (viewport?.height ?? window.innerHeight);
+      const bounds = row.getBoundingClientRect();
+      if (bounds.top < top || bounds.bottom > bottom) {
+        row.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        const updated = row.getBoundingClientRect();
+        if (updated.bottom > bottom) lobbyPage.scrollTop += updated.bottom - bottom + 8;
+        else if (updated.top < top) lobbyPage.scrollTop -= top - updated.top + 8;
+      }
+    });
+  };
+  window.addEventListener('resize', keepFocusedComposerVisible);
+  window.visualViewport?.addEventListener('resize', keepFocusedComposerVisible);
+  window.visualViewport?.addEventListener('scroll', keepFocusedComposerVisible);
+  sceneCleanup = () => { cancelAnimationFrame(composerFrame); window.removeEventListener('resize', keepFocusedComposerVisible); window.visualViewport?.removeEventListener('resize', keepFocusedComposerVisible); window.visualViewport?.removeEventListener('scroll', keepFocusedComposerVisible); motion.onchange = portraitScene.onchange = null; document.removeEventListener('visibilitychange', syncScene); lobbyPage.removeEventListener('click', retryScene, true); connection?.removeEventListener?.('change', syncScene); sceneSync = null; video.onplaying = video.onerror = null; video.pause(); video.removeAttribute('src'); video.load(); };
   syncScene();
   const sound = document.getElementById('btn-sound');
   const updateSound = () => {
@@ -372,7 +395,7 @@ function buildWaitingState() {
         ${host ? options('setting-turn-timer','Turn timer',[30,60,90,120,99999],settings.turnTimer,timerLabel) : readOnly('setting-turn-timer','Turn timer',timerLabel(Number(settings.turnTimer)))}
         ${host ? options('setting-auction','Auction timer',settings.endTurnRuleVersion===1?[4,5]:[5,6,10,15],settings.auctionSeconds,timerLabel) : readOnly('setting-auction','Auction timer',timerLabel(Number(settings.auctionSeconds))+' per bid')}
       </div>
-      ${host ? '<small class="room-rule-note">Valid bids reset the timer within the 15-second auction limit.</small>' : readOnly('setting-solo-mode','Solo practice',settings.soloMode ? 'Enabled' : 'Off')}
+      ${host ? '<small class="room-rule-note">Bids reset the timer up to the 15-second limit.</small>' : readOnly('setting-solo-mode','Solo practice',settings.soloMode ? 'Enabled' : 'Off')}
       ${host && alone ? `<label class="solo" for="setting-solo-mode"><input type="checkbox" id="setting-solo-mode" ${settings.soloMode?'checked':''}> Solo practice</label><button id="btn-practice-bot">Practice vs Pip</button>` : ''}
       <div class="waiting-actions">
       ${host ? '<button class="primary" id="btn-start-game"></button><small>Only the host can start the private match.</small>' : `<strong role="status" id="${isPublic?'public-countdown':'host-status'}">${isPublic?'Waiting for another player…':'Waiting for host…'}</strong>`}
@@ -900,7 +923,6 @@ async function emitJoinRoom(code, options = {}) {
 /* ================================================================
    HELPERS
    ================================================================ */
-const desktopTable = matchMedia('(min-width: 1101px) and (min-height: 590px)');
 let waitingChat = null;
 function roomMessage(data) {
   if (data.roomCode && data.roomCode !== state.roomCode) return;

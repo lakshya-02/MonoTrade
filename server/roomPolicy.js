@@ -1,4 +1,5 @@
-const crypto = require('crypto');
+const crypto = require('node:crypto');
+const { tokenDigest, matchesToken, makeHandoff, unwrapToken } = require('./seatCredentials');
 
 const tokens = require('./tokens.json');
 const PLAYER_AVATARS = tokens.map(token => token.id);
@@ -16,7 +17,7 @@ function createReconnectToken() {
 function assignReconnectToken(room, playerId) {
   ensurePolicyState(room);
   const token = createReconnectToken();
-  room.reconnectTokens.set(playerId, token);
+  room.reconnectTokens.set(playerId, tokenDigest(token));
   room.reconnectHandoffs.delete(playerId);
   room.chatReceiptEpochs ||= new Map();
   if (!room.chatReceiptEpochs.has(playerId)) room.chatReceiptEpochs.set(playerId, crypto.randomUUID());
@@ -28,15 +29,9 @@ function canReconnect(room, playerId, token, now = Date.now()) {
   if (room.kickedPlayerIds.has(playerId)) return false;
   if (!room.players.some(player => player.id === playerId)) return false;
 
-  const expectedToken = room.reconnectTokens.get(playerId);
-  if (typeof expectedToken !== 'string' || typeof token !== 'string') return false;
-  const matches = expected => {
-    if (typeof expected !== 'string') return false;
-    const a = Buffer.from(expected), b = Buffer.from(token);
-    return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
-  };
+  const current = room.reconnectTokens.get(playerId);
   const handoff = room.reconnectHandoffs.get(playerId);
-  return matches(expectedToken) || Boolean(handoff?.expiresAt > now && matches(handoff.previous));
+  return matchesToken(current, token) || Boolean(current && handoff?.expiresAt > now && matchesToken(handoff.previous, token));
 }
 
 // A lost join response must not strand the legitimate reconnecting tab.
@@ -46,17 +41,20 @@ function rotateReconnectToken(room, playerId, presentedToken, now = Date.now()) 
   ensurePolicyState(room);
   const current = room.reconnectTokens.get(playerId);
   const handoff = room.reconnectHandoffs.get(playerId);
-  if (handoff?.previous === presentedToken && handoff.expiresAt > now) return current;
-  if (current !== presentedToken) return null;
+  if (handoff?.expiresAt > now && matchesToken(handoff.previous, presentedToken)) {
+    const retry = unwrapToken(handoff.wrapped, Buffer.from(presentedToken, 'base64url'));
+    return matchesToken(current, retry) ? retry : null;
+  }
+  if (!matchesToken(current, presentedToken)) return null;
   const token = createReconnectToken();
-  room.reconnectTokens.set(playerId, token);
-  room.reconnectHandoffs.set(playerId, { previous: current, expiresAt: now + 120000 });
+  room.reconnectTokens.set(playerId, tokenDigest(token));
+  room.reconnectHandoffs.set(playerId, makeHandoff(presentedToken, token, now + 120000));
   return token;
 }
 
 function confirmReconnectToken(room, playerId, token) {
   ensurePolicyState(room);
-  if (room.reconnectTokens.get(playerId) !== token) return false;
+  if (!matchesToken(room.reconnectTokens.get(playerId), token)) return false;
   room.reconnectHandoffs.delete(playerId);
   return true;
 }

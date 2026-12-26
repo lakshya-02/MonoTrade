@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const { Server } = require('socket.io');
+const { randomUUID } = require('node:crypto');
 const { GameEngine } = require('./gameEngine');
 const { practiceStep, answerPracticeTrade } = require('./practice');
 const { RollRequestGate } = require('./rollPolicy');
@@ -28,8 +29,10 @@ function allowSocketRequest(req, callback) {
   try {
     const parsed = new URL(origin);
     const configured = (process.env.ALLOWED_SOCKET_ORIGINS || '').split(',').map(item => item.trim()).filter(Boolean);
-    const validScheme = ['http:', 'https:'].includes(parsed.protocol);
-    return callback(null, validScheme && (parsed.host === req.headers.host || configured.includes(parsed.origin)));
+    const secureOnly = process.env.VERCEL_ENV === 'production' || req.socket.encrypted;
+    const validScheme = parsed.protocol === 'https:' || (!secureOnly && parsed.protocol === 'http:');
+    return callback(null, validScheme && origin === parsed.origin
+      && (parsed.host === req.headers.host || configured.includes(origin)));
   } catch {
     return callback(null, false);
   }
@@ -411,9 +414,6 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       io.to(player.socketId).emit('game-started', {
         roomCode,
         gameState,
-        // Match start is not a reconnect. Retain the already-issued credential so
-        // a refresh between committing start and delivering this event can reclaim.
-        reconnectToken: room.reconnectTokens?.get(player.id) || assignReconnectToken(room, player.id),
       });
     });
   }
@@ -443,7 +443,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     const isPublic = data.visibility === 'public';
     const username = playerName(data);
     const avatar = data.avatar || data.playerEmoji || '🚗';
-    const playerId = data.playerId || socket.id;
+    const playerId = data.playerId || randomUUID();
     const roomCode = codeForCreation;
 
     const player = {
@@ -493,7 +493,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     const code = data.code || data.roomCode;
     const username = playerName(data);
     const avatar = data.avatar || data.playerEmoji || '🚗';
-    const playerId = data.playerId || socket.id;
+    const playerId = data.playerId || membership?.playerId || randomUUID();
     const reconnectToken = data.reconnectToken || null;
     const current = membership;
     if (current && (current.roomCode !== code || current.playerId !== playerId)) {
@@ -526,6 +526,8 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
           return;
         }
 
+        const nextReconnectToken = rotateReconnectToken(room, playerId, reconnectToken);
+        if (!nextReconnectToken) return socket.emit('room-error', { message: 'Reconnect session expired.' });
         room.deadlines.delete('away:' + playerId);
         const playerObj = room.players.find((p) => p.id === playerId);
         if (playerObj) {
@@ -558,7 +560,6 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
           }
         }
         if (!room.deadlines.has('turn')) startTurnTimer(code);
-        const nextReconnectToken = rotateReconnectToken(room, playerId, reconnectToken);
 
         updatePublicCountdown(room);
         socket.emit('room-joined', {
@@ -593,6 +594,8 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
         return;
       }
 
+      const nextReconnectToken = rotateReconnectToken(room, playerId, reconnectToken);
+      if (!nextReconnectToken) return socket.emit('room-error', { message: 'Reconnect session expired.' });
       room.deadlines.delete('lobby:' + playerId);
       existingPlayer.socketId = socket.id;
       existingPlayer.connected = true;
@@ -606,7 +609,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
         roomCode: code,
         player: existingPlayer,
         players: room.players,
-        reconnectToken: rotateReconnectToken(room, playerId, reconnectToken),
+        reconnectToken: nextReconnectToken,
       });
 
       io.to(code).emit('player-status-changed', {
@@ -951,7 +954,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       return;
     }
 
-    if (practice) room.botId = require('node:crypto').randomUUID();
+    if (practice) room.botId = randomUUID();
     if (room.players.length > 1 || practice) settings.soloMode = false;
     startGame(room);
   });
@@ -1759,7 +1762,6 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
           if (currentRoom.players.length === 0) {
             clearTurnTimer(roomCode);
             rooms.delete(roomCode);
-            console.log(`[room] deleted empty room ${roomCode}`);
           }
         }
 

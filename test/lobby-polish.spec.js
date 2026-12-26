@@ -39,6 +39,17 @@ test('public waiting room left panel stays compact with visible roster and back'
   await expect(page.locator('.empty-seat')).toHaveCount(5);
   await expect(page.locator('.monopoly-board')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  for (const [width, height] of [[1270, 625], [1024, 600]]) {
+    await page.setViewportSize({ width, height });
+    const card = await page.locator('#lobby-card').boundingBox();
+    expect(card.width).toBeLessThanOrEqual(1140);
+    expect(card.height).toBeLessThan(500);
+    await expect(page.locator('#public-countdown')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#chat-send-btn')).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => page.locator('#lobby-page').evaluate(el =>
+      [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]
+    )).toEqual([0, 0]);
+  }
   await page.getByRole('button',{name:'Back to lobby'}).click();
   await expect(page.locator('#btn-public-rooms')).toBeVisible();
 });

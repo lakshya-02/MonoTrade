@@ -12,7 +12,7 @@ test('private match lobby fits one window including start, settings and chat at 
   await expect(page.locator('.pregame-grid')).toBeVisible();
   const roomCode=await page.locator('.lobby-room-code').innerText();
   async function expectDesktopFit(){
-    for(const [width,height] of [[1371,952],[1366,768],[1280,720]]){
+    for(const [width,height] of [[1371,952],[1366,768],[1280,720],[1270,625],[1024,600]]){
       await page.setViewportSize({width,height});
       await expect.poll(()=>page.evaluate(()=>{
         const lobby=document.querySelector('#lobby-page');

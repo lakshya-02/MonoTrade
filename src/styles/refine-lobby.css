@@ -245,7 +245,7 @@ body.dark-theme #lobby-page #lobby-card .setting-buttons button[aria-pressed="tr
 body.dark-theme #lobby-page #lobby-card .setting-buttons button:enabled:hover {
   border-color:var(--mt-gold);box-shadow:none;
 }
-@media(min-width:1101px) and (min-height:590px) {
+@media(min-width:1000px) and (min-height:600px) {
   body.dark-theme #lobby-page #lobby-card .setting-buttons button {font-size:.75rem;min-height:34px;padding-block:4px}
   body.dark-theme #lobby-page #lobby-card .room-controls .setting-options {gap:3px}
 }
@@ -331,7 +331,7 @@ body.dark-theme #lobby-page .pregame-chat #game-chat.chat-embedded.expanded .cha
 }
 #lobby-page .pregame-chat .chat-message-list {min-height:90px}
 #lobby-page .pregame-chat :is(.chat-input-row,.chat-recipient-row) {flex-shrink:0}
-@media(max-width:1100px), (max-height:619px) {
+@media(width < 1000px), (height < 600px) {
   body.dark-theme #lobby-page .lobby-stage:has(.pregame-grid) {justify-content:flex-start;height:auto}
   body.dark-theme #lobby-page #lobby-card:has(.pregame-grid) {grid-template-columns:minmax(0,1fr);height:auto;max-height:none;overflow:visible}
   #lobby-page .room-chat-slot {display:block;min-width:0;contain:none}
@@ -346,12 +346,14 @@ body.dark-theme #lobby-page .pregame-chat #game-chat.chat-embedded.expanded .cha
   #lobby-page .room-lobby-heading :is(.room-lobby-eyebrow,h2) {grid-column:1}
   #lobby-page .room-lobby-heading p {grid-column:1/-1}
 }
-@media(min-width:1101px) and (min-height:620px) {
+@media(min-width:1000px) and (min-height:600px) {
   #lobby-page .room-chat-jump {display:none}
+  body.dark-theme #lobby-page #lobby-card .room-controls .room-rule-note {font-size:12px}
+  #lobby-page .room-settings-readonly-note {grid-column:2;text-align:right}
   #lobby-page .room-lobby-heading {grid-template-columns:minmax(0,1fr)}
   #lobby-page .room-lobby-heading :is(.room-lobby-eyebrow,h2,p) {grid-column:1}
 }
-@media(min-width:1101px) and (min-height:620px) and (max-height:819px) {
+@media(min-width:1000px) and (600px <= height < 820px) {
   body.dark-theme #lobby-page #lobby-card:has(.pregame-grid) {padding:14px;gap:10px}
 }
 
@@ -388,6 +390,12 @@ body.dark-theme #lobby-page .lobby-stage:has(.pregame-grid) {
     padding-inline-end:max(10px,var(--lobby-safe-right));
   }
 }
-@media(min-width:1101px) and (620px <= height < 820px) {
-  body.dark-theme #lobby-page .lobby-stage:has(.pregame-grid) {padding-block-end:max(4px,var(--lobby-safe-bottom))}
+@media(min-width:1000px) and (600px <= height < 680px) {
+  #lobby-page:has(.pregame-grid) {--lobby-tools-top:8px}
+  body.dark-theme #lobby-page .lobby-stage:has(.pregame-grid) {padding-block-end:max(6px,var(--lobby-safe-bottom))}
+  body.dark-theme #lobby-page #lobby-card:has(.pregame-grid) {padding:10px;gap:8px}
+  #lobby-page .room-lobby-header {padding-bottom:8px}
+  #lobby-page .pregame-grid .room-controls {padding:9px;gap:5px}
+  #lobby-page .pregame-grid .room-fields {gap:4px 8px}
+  body.dark-theme #lobby-page #lobby-card .setting-buttons button {min-height:30px}
 }
