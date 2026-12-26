@@ -230,12 +230,15 @@ function settleDie(element, value) {
   element.dataset.settledFace = String(value);
   delete element.dataset.pendingFace;
   paintDieFace(element, value, true);
+  const wrapper = element.parentElement;
+  wrapper.setAttribute('aria-label', `${wrapper.dataset.dieLabel}: ${value}`);
 }
 
 function createSingleDie(label) {
   const wrapper = document.createElement('div');
   wrapper.className = 'die-perspective';
-  wrapper.setAttribute('aria-label', label);
+  wrapper.setAttribute('role', 'img');
+  wrapper.dataset.dieLabel = label;
 
   const cube = document.createElement('div');
   cube.className = 'die-cube';
@@ -244,8 +247,8 @@ function createSingleDie(label) {
     cube.appendChild(createFace(value));
   }
 
-  settleDie(cube, 1);
   wrapper.appendChild(cube);
+  settleDie(cube, 1);
   return { wrapper, cube };
 }
 

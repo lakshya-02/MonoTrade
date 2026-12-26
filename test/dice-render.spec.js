@@ -59,6 +59,8 @@ test('each authoritative die value has exactly one visible face and correct numb
       dice.showDiceResult(v, 7-v);
     }, value);
     await verifyRenderedValues(page, [value, 7-value]);
+    await expect(page.getByRole('img', { name: `First die: ${value}`, exact: true })).toBeVisible();
+    await expect(page.getByRole('img', { name: `Second die: ${7-value}`, exact: true })).toBeVisible();
     await expect(page.locator('.dice-result')).toContainText('Total: 7');
   }
 });

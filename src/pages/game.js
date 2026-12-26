@@ -1272,14 +1272,17 @@ export function render(container, roomCode) {
   }
   const leftSidebar = document.createElement('aside');
   leftSidebar.className = 'game-left-sidebar';
-  function layoutPanel() {
+  function layoutHeader() {
     if (portrait.matches) {
       centerArea.prepend(leftHeader);
       leftHeader.append(els.timerWrapper);
     } else {
-      drawerHeader.after(leftHeader);
+      if (compact.matches) drawerHeader.after(leftHeader);
       rightControlsRow.append(els.timerWrapper);
     }
+  }
+  function layoutPanel() {
+    layoutHeader();
     if (compact.matches) {
       page.append(backBtn);
       page.append(nav);
@@ -1298,7 +1301,7 @@ export function render(container, roomCode) {
   document.addEventListener('visibilitychange', syncScenePause, { signal: panelMediaController.signal });
   syncScenePause();
   compact.addEventListener('change', layoutPanel, { signal: panelMediaController.signal });
-  portrait.addEventListener('change', layoutPanel, { signal: panelMediaController.signal });
+  portrait.addEventListener('change', layoutHeader, { signal: panelMediaController.signal });
   layoutPanel();
   gameLayout.append(leftSidebar, centerArea, sidebar);
   page.prepend(gameLayout);

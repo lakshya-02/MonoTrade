@@ -17,8 +17,13 @@ body.game-active .game-page {
   /* No topbar anymore; kept at 0px so the many calc(100dvh - var(--topbar-height) - Npx)
      sizing formulas throughout this file stay correct without editing each one. */
   --topbar-height: 0px;
-  width: 100vw;
+  --game-safe-top: env(safe-area-inset-top, 0px);
+  --game-safe-right: env(safe-area-inset-right, 0px);
+  --game-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --game-safe-left: env(safe-area-inset-left, 0px);
+  width: 100%;
   height: 100dvh;
+  padding: var(--game-safe-top) var(--game-safe-right) var(--game-safe-bottom) var(--game-safe-left);
   display: grid;
   grid-template-rows: minmax(0, 1fr) !important;
   overflow: hidden;
@@ -1142,7 +1147,7 @@ body.game-active .game-layout {
   grid-template-areas: "left center right" !important;
   gap: 12px;
   padding: 12px;
-  height: calc(100dvh - var(--topbar-height));
+  height: 100%;
 }
 
 body.game-active .game-center-area {
@@ -1899,6 +1904,7 @@ body.game-active .dice-result {
 }
 
 @media (max-width: 1100px) {
+  body.game-active .game-page { padding-bottom: 0 }
   body.game-active .game-layout {
     grid-template-columns: minmax(0, 1fr) !important;
     grid-template-areas: "center";
@@ -2293,11 +2299,11 @@ body.game-active .sidebar-tab-btn[data-tab="players"] { display: none }
   body.game-active .game-layout {
     grid-template-columns: minmax(0,1fr) !important;
     grid-template-areas: "center" !important;
-    padding: 8px 8px calc(67px + env(safe-area-inset-bottom));
+    padding: 8px 8px calc(67px + var(--game-safe-bottom));
   }
   body.game-active .game-layout .game-sidebar {
-    inset: 8px 8px calc(68px + env(safe-area-inset-bottom)) auto !important;
-    width: min(385px, calc(100vw - 16px));
+    inset: calc(8px + var(--game-safe-top)) calc(8px + var(--game-safe-right)) calc(68px + var(--game-safe-bottom)) auto !important;
+    width: min(385px, calc(100% - 16px - var(--game-safe-left) - var(--game-safe-right)));
     background: #052825 !important;
     padding: 10px;
     box-shadow: 0 0 0 100vmax #00191680;
@@ -2316,10 +2322,10 @@ body.game-active .sidebar-tab-btn[data-tab="players"] { display: none }
   body.game-active .game-page > .sidebar-tab-header {
     position: fixed;
     z-index: 5001;
-    bottom: max(8px,env(safe-area-inset-bottom));
-    left: 50%;
+    bottom: calc(8px + var(--game-safe-bottom));
+    left: calc((100% + var(--game-safe-left) - var(--game-safe-right)) / 2);
     transform: translateX(-50%);
-    width: min(calc(100vw - 16px),460px);
+    width: min(calc(100% - 16px - var(--game-safe-left) - var(--game-safe-right)),460px);
     padding: 4px;
     background: #092e2b;
     border: 1px solid #ffffff26;
@@ -2408,7 +2414,7 @@ body.game-active .portfolio-empty-state { color: #bbd7cf }
   body.game-active .game-layout .game-center-area {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) minmax(66px, min(20dvh, 100dvh - 100vw - 164px));
-    padding: max(8px, env(safe-area-inset-top)) 0 0;
+    padding: 8px 0 0;
     gap: 12px;
   }
   body.game-active .game-center-area .left-sidebar-header {

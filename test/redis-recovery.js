@@ -5,10 +5,12 @@ const { randomUUID } = require('node:crypto');
 const { once } = require('node:events');
 const net = require('node:net');
 const { setTimeout: delay } = require('node:timers/promises');
+const Redis = require('ioredis');
 const { commandSocket: io } = require('./socketCommands');
 
 assert.ok(process.env.REDIS_URL, 'Set REDIS_URL to a test Redis instance');
 const namespace = 'monotrade-test-' + randomUUID();
+const redis = new Redis(process.env.REDIS_URL, { maxRetriesPerRequest: 2 });
 const servers = new Set();
 const clients = new Set();
 
@@ -110,9 +112,20 @@ async function testRecovery() {
   assert.equal(rejected.requestId, 'guest-roll');
   assert.equal(rolled.playerId, host.playerId);
   assert.deepEqual(observed.dice, rolled.dice);
-  const expected = snapshot(rolled.gameState);
+  let expected = snapshot(rolled.gameState);
   assert.deepEqual(snapshot(observed.gameState), expected);
   assert.deepEqual(expected.lastDiceRoll, rolled.dice);
+  if (expected.turnPhase === 'end-turn') {
+    // A ready end-turn has its own absolute deadline, even in an unlimited
+    // room. Finish it before waiting on worker leases so the recovery check
+    // compares a stable turn while retaining the authoritative dice result.
+    const changed = Promise.all([wait(one, 'turn-changed'), wait(two, 'turn-changed')]);
+    one.emit('end-turn', { roomCode });
+    const [first, second] = await changed;
+    expected = snapshot(first.gameState);
+    assert.deepEqual(snapshot(second.gameState), expected);
+    assert.deepEqual(expected.lastDiceRoll, rolled.dice);
+  }
 
   let tokens = [hostGame.reconnectToken, guestGame.reconnectToken];
   async function rejoinBoth() {
@@ -126,6 +139,9 @@ async function testRecovery() {
       assert.ok(reconnectToken && reconnectToken !== tokens[i], 'Reconnect token must rotate');
       return reconnectToken;
     });
+    for (const [index, socket] of [one, two].entries()) {
+      socket.emit('confirm-reconnect-token', { roomCode, token: tokens[index] });
+    }
     for (const socket of [one, two]) {
       const { gameState } = await request(socket, 'get-game-state', {}, 'game-state-update');
       assert.ok(Object.values(gameState.players).every(p => p.isConnected));
@@ -134,7 +150,22 @@ async function testRecovery() {
   }
 
   // Kill both processes without disconnect callbacks or a graceful persistence pass.
+  const leases = [];
+  let cursor = '0';
+  do {
+    const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', `${namespace}:{presence}:*`);
+    leases.push(...keys);
+    cursor = nextCursor;
+  } while (cursor !== '0');
+  assert.equal(leases.length, 2, 'Both room workers must hold a lease before the crash');
   await crashServers();
+  // The test must allow the real leases to expire. A live lease deliberately
+  // prevents another worker from reassigning the authenticated seat.
+  const expiryTimeout = Date.now() + 55000;
+  while ((await redis.mget(...leases)).some(value => value !== null)) {
+    assert.ok(Date.now() < expiryTimeout, 'Crashed worker leases did not expire');
+    await delay(250);
+  }
   [a, b] = await Promise.all([startServer(), startServer()]);
   await rejoinBoth();
   const replay = await connect(a);
@@ -154,6 +185,7 @@ async function testRecovery() {
 testRecovery().finally(async () => {
   for (const client of clients) client.disconnect();
   await crashServers();
+  redis.disconnect();
 }).catch(error => {
   console.error(error);
   process.exitCode = 1;

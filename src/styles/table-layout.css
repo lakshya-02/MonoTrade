@@ -182,7 +182,7 @@ body.dark-theme.game-active .portfolio-group-label {
 }
 /* Keep the actual player panel visible during compact landscape and zoomed
    desktop reflow. It moves back into the drawer when the Players tab opens. */
-@media (max-width:1100px) and (min-width:600px) and (min-aspect-ratio:3/5) {
+@media (max-width:1100px) and (min-width:600px) and (aspect-ratio > 3/5) {
   body.game-active .game-layout .game-center-area:has(> .sidebar-players) {
     grid-template-columns:minmax(0,1fr) clamp(150px,23vw,244px);
     grid-template-rows:minmax(0,1fr);
@@ -201,7 +201,7 @@ body.dark-theme.game-active .portfolio-group-label {
   }
   body.game-active .game-center-area > .sidebar-players .player-card {min-width:0;}
 }
-@media(max-width:599px) and (min-aspect-ratio:3/5) {
+@media(max-width:599px) and (aspect-ratio > 3/5) {
   body.game-active .game-layout .game-center-area:has(> .sidebar-players) {
     grid-template-columns:minmax(0,1fr);
     grid-template-rows:minmax(0,1fr) minmax(74px,min(21dvh,110px));
@@ -212,7 +212,7 @@ body.dark-theme.game-active .portfolio-group-label {
     max-height:100%;overflow:auto;padding:4px;
   }
 }
-@media (max-width:1100px) and (min-width:600px) and (min-aspect-ratio:3/5) {
+@media (max-width:1100px) and (min-width:600px) and (aspect-ratio > 3/5) {
   body.game-active .game-layout .game-center-area > .game-board-area {
     align-self:stretch;
     justify-self:stretch;
@@ -270,7 +270,7 @@ body.dark-theme .game-inspect-btn {display:none}
   body.dark-theme.game-active .game-center-area .sidebar-players .player-card {padding-block:8px}
   body.dark-theme.game-active .game-board-area .monopoly-board {--tracks:minmax(0,1.38fr) repeat(9,minmax(0,1fr)) minmax(0,1.38fr)}
 }
-@media(max-width:599px) and (min-aspect-ratio:3/5) {
+@media(max-width:599px) and (aspect-ratio > 3/5) {
   body.dark-theme .game-inspect-btn {top:8px;left:92px;min-height:40px}
 }
 @media(max-width:720px) and (max-aspect-ratio:3/5) {
@@ -301,7 +301,7 @@ body.dark-theme .game-inspect-btn {display:none}
   }
   body.dark-theme.game-active .game-center-area > .sidebar-players .player-card.is-turn {animation:none}
 }
-@media(max-width:1100px) and (min-width:600px) and (min-aspect-ratio:3/5) {
+@media(max-width:1100px) and (min-width:600px) and (aspect-ratio > 3/5) {
   body.dark-theme .game-inspect-btn {left:auto;right:8px;top:8px;}
 }
 @media(max-width:720px) and (max-aspect-ratio:3/5) {
@@ -664,12 +664,12 @@ body.dark-theme.game-active .board-inspector :is(p,.board-inspector-card small) 
 /* Compact navigation must never cover playable board spaces. Reserve one
    control row on short narrow screens, and place both buttons in the
    existing right-hand player rail on compact landscape/tablet widths. */
-@media(max-width:599px) and (min-aspect-ratio:3/5) {
+@media(max-width:599px) and (aspect-ratio > 3/5) {
   body.game-active .game-layout .game-center-area:has(> .sidebar-players) {
     padding-top:48px;
   }
 }
-@media(min-width:600px) and (max-width:1100px) and (min-aspect-ratio:3/5) {
+@media(min-width:600px) and (max-width:1100px) and (aspect-ratio > 3/5) {
   body.dark-theme.game-active .game-page :is(.game-back-btn,.game-inspect-btn) {
     --rail-half:calc(clamp(150px,23vw,244px) / 2);
     left:auto;top:8px;width:calc(var(--rail-half) - 4px);
@@ -690,6 +690,8 @@ body.dark-theme.game-active .board-inspector :is(p,.board-inspector-card small) 
 }
 @media(max-width:1100px) {
   body.dark-theme.game-active .game-page :is(.game-back-btn,.game-inspect-btn) {
+    margin-top:var(--game-safe-top);
+    margin-inline:var(--game-safe-left) var(--game-safe-right);
     transition:background-color .15s,border-color .15s,color .15s;
   }
 }
@@ -706,7 +708,7 @@ body.dark-theme.game-active .board-inspector :is(p,.board-inspector-card small) 
 }
 /* Narrow landscape rails: the active turn badge uses its own reserved
    bottom row rather than stealing the player's entire name width. */
-@media(min-width:600px) and (max-width:1100px) and (min-aspect-ratio:3/5) {
+@media(min-width:600px) and (max-width:1100px) and (aspect-ratio > 3/5) {
   body.dark-theme.game-active .game-center-area > .sidebar-players .player-card.is-turn {
     padding-bottom:27px;
   }
@@ -803,7 +805,7 @@ body.dark-theme.game-active .board-inspector :is(p,.board-inspector-card small) 
    grid axes let the board occupy the horizontal space previously left blank. */
 @media (min-width:1101px) and (min-height:590px) {
   body.game-active .game-page .game-layout {
-    grid-template-columns: minmax(218px,1fr) minmax(0,min(60vw,145dvh)) minmax(218px,1fr) !important;
+    grid-template-columns: minmax(218px,1fr) minmax(0,min(60vw,145dvh,calc(100% - 452px))) minmax(218px,1fr) !important;
     gap:8px; padding:8px;
   }
   body.game-active .game-page .game-layout :is(.game-left-sidebar,.game-sidebar) {

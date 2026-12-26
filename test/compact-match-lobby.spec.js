@@ -28,7 +28,15 @@ test('private match lobby fits one window including start, settings and chat at 
       }),{message:`Match lobby fits ${width}×${height}`}).toBe(true);
       await expect(page.locator('#chat-input')).toBeInViewport({ratio:1});
       await expect(page.locator('#btn-start-game')).toBeInViewport({ratio:1});
+      await expectUtilityClearance();
     }
+  }
+  async function expectUtilityClearance() {
+    await expect.poll(() => page.evaluate(() => {
+      const card = document.querySelector('#lobby-card').getBoundingClientRect();
+      const buttons = [...document.querySelectorAll('.lobby-tools button')].map(button => button.getBoundingClientRect());
+      return Math.round(card.top - Math.max(...buttons.map(button => button.bottom)));
+    })).toBeGreaterThanOrEqual(10);
   }
   await expectDesktopFit();
   await page.locator('#setting-auction [data-value="4"]').click();
@@ -46,6 +54,15 @@ test('private match lobby fits one window including start, settings and chat at 
     await expect(page.locator('#btn-start-game')).toBeEnabled();
     await expectDesktopFit();
     await page.setViewportSize({width:390,height:844});
+    await expectUtilityClearance();
+    await page.addStyleTag({content:'#lobby-page {--lobby-safe-top:32px;--lobby-safe-right:24px}'});
+    await expectUtilityClearance();
+    const sound = await page.locator('#btn-sound').evaluate(button => {
+      const bounds = button.getBoundingClientRect();
+      return { contentTop: bounds.top + button.closest('#lobby-page').scrollTop, right: bounds.right };
+    });
+    expect(sound.contentTop).toBeGreaterThanOrEqual(32);
+    expect(sound.right).toBeLessThanOrEqual(390 - 24);
     const pageSize=await page.locator('#lobby-page').evaluate(el=>({x:el.scrollWidth-el.clientWidth,y:el.scrollHeight-el.clientHeight}));
     expect(pageSize.x).toBe(0);
     expect(pageSize.y).toBeGreaterThan(0); // no tiny/crammed fixed desktop panel on phones

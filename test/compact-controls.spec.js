@@ -36,4 +36,15 @@ test('compact navigation never overlaps playable board and reduced-motion drawer
   await expect(page.locator('#chat-send-btn')).toBeInViewport({ratio:1});
   await page.keyboard.press('Escape');
   await expect(tab).toBeFocused();
+
+  await page.setViewportSize({width:390,height:650});
+  await tab.click();
+  const input=page.locator('#chat-input');
+  await input.fill('Draft during resize');
+  await page.setViewportSize({width:390,height:620});
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('Draft during resize');
+  await expect(page.locator('#chat-send-btn')).toBeInViewport({ratio:1});
+  await page.keyboard.press('Escape');
+  await expect(tab).toBeFocused();
 });
