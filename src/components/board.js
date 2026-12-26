@@ -35,6 +35,10 @@ function resolveBoardSpaces(gameState) {
 }
 
 const GROUP_HEX = GROUP_COLORS;
+const compactTileNames = {
+  'Go to jail': 'To jail', Pacific: 'Pac.', Alpine: 'Alp.',
+  Mumbai: 'Mumb.', Manaus: 'Manau.', Chicago: 'Chic.',
+};
 const arrowDirections = {
   ArrowUp: [-1, 0],
   ArrowDown: [1, 0],
@@ -99,7 +103,8 @@ function renderTileArtwork(content, space) {
 function setTileName(node, space) {
   const shortName = getShortTileName(space);
   const letters = Array.from(shortName);
-  const compactName = letters.length > 6 ? letters.slice(0, 5).join('') + '…' : shortName;
+  const abbreviated = letters.length > 7 ? letters.slice(0, 5).join('') + '…' : shortName;
+  const compactName = Object.hasOwn(compactTileNames, shortName) ? compactTileNames[shortName] : abbreviated;
   const wide = document.createElement('span');
   wide.className = 'tile-name-wide';
   wide.textContent = shortName;
@@ -237,6 +242,16 @@ function buildTile(space, edge) {
   tile.appendChild(tokenContainer);
 
   return { el: tile, tokenContainer, ownerGlow, housesEl };
+}
+
+function positionToken(token, tile, position, index = 0, total = 1) {
+  const width = tile.offsetWidth;
+  const height = tile.offsetHeight;
+  const { x, y } = getMarkerOffset(index, total, { width, height }, position);
+  token.style.left = `${tile.offsetLeft + width / 2}px`;
+  token.style.top = `${tile.offsetTop + height / 2}px`;
+  token.style.setProperty('--token-dx', `${x}px`);
+  token.style.setProperty('--token-dy', `${y}px`);
 }
 
 function bindTileNavigation(board, tiles) {
@@ -391,6 +406,8 @@ export function updateBoard(gameState) {
 
   const players = gameState.players || [];
   const currentTurn = gameState.currentTurnPlayerId;
+  const spaces = resolveBoardSpaces(gameState);
+  const activePlayer = players.find(p => p.id === currentTurn);
 
   // Update center turn status texts
   if (centerEl) {
@@ -398,7 +415,6 @@ export function updateBoard(gameState) {
     if (statusEl) {
       const currentTurnId = gameState.currentTurnPlayerId;
       const myId = gameState.myPlayerId;
-      const activePlayer = players.find(p => p.id === currentTurnId);
       
       if (activePlayer) {
         if (currentTurnId === myId) {
@@ -454,9 +470,10 @@ export function updateBoard(gameState) {
         // Reset and set class/styles depending on token type
         token.className = 'player-token player-token-svg';
         token.style.setProperty('--token-color', pcolor);
+        token.toggleAttribute('data-shared-space', total > 1);
         if (total > 1) {
-          const scale = total === 6 ? .28 : total === 5 ? .34 : .42;
-          token.style.setProperty('--marker-size', Math.min(32, tileSize * scale) + 'px');
+          const scale = total >= 5 ? .30 : total === 2 ? .49 : .44;
+          token.style.setProperty('--marker-size', `${Math.max(15, Math.min(32, tileSize * scale))}px`);
         } else {
           token.style.removeProperty('--marker-size');
         }
@@ -464,26 +481,27 @@ export function updateBoard(gameState) {
 
         const tokenArt = getTokenSvg(avatarStr, pcolor);
         if (token.artwork !== tokenArt) {
-          token.replaceChildren(artwork(tokenArt));
+          const seat = document.createElement('span');
+          seat.className = 'pawn-seat';
+          seat.setAttribute('aria-hidden', 'true');
+          token.replaceChildren(artwork(tokenArt), seat);
+          token.seatBadge = seat;
           token.artwork = tokenArt;
         }
+        token.seatBadge.textContent = player.matchSeat ?? '';
 
         token.title = player.username || player.name || 'Player';
         token.tabIndex = 0;
         token.setAttribute('role', 'img');
         token.setAttribute(
           'aria-label',
-          `${player.username || player.name || 'Player'}, ${getTokenType(avatarStr)} token on ${resolveBoardSpaces(gameState)[pos]?.name || `space ${pos}`}`,
+          `${player.username || player.name || 'Player'}, ${getTokenType(avatarStr)} token on ${spaces[pos]?.name || `space ${pos}`}`,
         );
 
         token.classList.toggle('current-player', player.id === currentTurn);
 
-        const { x, y } = getMarkerOffset(idx, total, tileSize, pos);
         token.classList.toggle('in-jail', !!player.inJail);
-        token.style.left = `${tile.offsetLeft + tile.offsetWidth / 2}px`;
-        token.style.top = `${tile.offsetTop + tile.offsetHeight / 2}px`;
-        token.style.setProperty('--token-dx', `${x}px`);
-        token.style.setProperty('--token-dy', `${y}px`);
+        positionToken(token, tile, pos, idx, total);
         // A server snapshot (or a viewport reflow) is a snap, not a move.
         token.removeAttribute('data-moving-position');
         clearLanding(token);
@@ -504,11 +522,10 @@ export function updateBoard(gameState) {
   // Update ownership glows & houses
   const ownedProperties = gameState.ownedProperties || {};
   // ownedProperties format: { position: { ownerId, houses } }
-  const spaces = resolveBoardSpaces(gameState);
-
   for (let pos = 0; pos < 40; pos++) {
     const ref = tileRefs[pos];
     if (!ref) continue;
+    ref.el.classList.toggle('current-pawn-space', !!activePlayer && !activePlayer.isBankrupt && (activePlayer.position ?? 0) === pos);
 
     // Keep tile labels/icons in sync with the authoritative server board map
     if (spaces[pos]) {
@@ -583,7 +600,7 @@ export function updateBoard(gameState) {
       ref.ownerGlow.style.setProperty('--owner-color', ownerColor);
       const ownerName = owner?.name || owner?.username || 'Another player';
       const ownerAvatar = getPlayerAvatar(owner);
-      const ownerBadgeKey = JSON.stringify([propData.ownerId, ownerName, ownerColor, ownerAvatar]);
+      const ownerBadgeKey = JSON.stringify([propData.ownerId, ownerName, ownerColor, ownerAvatar, owner?.matchSeat]);
       // A dark, labelled mini-pawn distinguishes ownership from the moving
       // tokens and the property group's color. Only refresh it on identity changes.
       if (ref.ownerBadgeKey !== ownerBadgeKey) {
@@ -592,12 +609,12 @@ export function updateBoard(gameState) {
         badge.append(artwork(getTokenSvg(ownerAvatar, ownerColor, {
           className: 'tile-owner-token', label: `${ownerName} token`,
         })));
-        const initials = document.createElement('span');
-        initials.className = 'tile-owner-initials';
+        const label = document.createElement('span');
+        label.className = 'tile-owner-label';
         const parts = ownerName.trim().split(/\s+/).filter(Boolean);
         const characters = parts.length > 1 ? parts.map(part => Array.from(part)[0]) : Array.from(parts[0] || '?');
-        initials.textContent = characters.slice(0, 2).join('').toUpperCase();
-        badge.append(initials);
+        label.textContent = owner?.matchSeat ?? characters.slice(0, 2).join('').toUpperCase();
+        badge.append(label);
         ref.ownerGlow.replaceChildren(badge);
         ref.ownerBadgeKey = ownerBadgeKey;
       }
@@ -667,10 +684,7 @@ export function animateTokenMove(playerId, fromPos, toPos, gameState, teleportTo
     const moveTokenTo = (position, track = true) => {
       const tile = tileRefs[position]?.el;
       if (!tile) return;
-      token.style.left = `${tile.offsetLeft + tile.offsetWidth * 0.5}px`;
-      token.style.top = `${tile.offsetTop + tile.offsetHeight * 0.5}px`;
-      token.style.setProperty('--token-dx', '0px');
-      token.style.setProperty('--token-dy', '0px');
+      positionToken(token, tile, position);
       if (track) token.setAttribute('data-moving-position', String(position));
     };
 

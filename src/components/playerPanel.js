@@ -53,6 +53,11 @@ function buildCard(player, isSelf, board) {
   const avatarEl = document.createElement('div');
   avatarEl.className = 'pc-avatar';
   avatarEl.innerHTML = getTokenSvg(getPlayerAvatar(player), pcolor);
+  const seatBadge = document.createElement('span');
+  seatBadge.className = 'pawn-seat';
+  seatBadge.setAttribute('aria-hidden', 'true');
+  seatBadge.textContent = player.matchSeat ?? '';
+  avatarEl.appendChild(seatBadge);
   topRow.appendChild(avatarEl);
 
   const infoEl = document.createElement('div');
@@ -88,7 +93,7 @@ function buildCard(player, isSelf, board) {
 
   return {
     card, moneyEl, propsEl, turnBadge, nameEl,
-    pcolor, avatarEl, disconnDot,
+    pcolor, avatarEl, disconnDot, seatBadge,
   };
 }
 
@@ -218,6 +223,8 @@ export function updatePlayerPanel(gameState) {
 
     // Update properties
     renderPropertyDots(refs.propsEl, p.properties || [], board);
+
+    refs.seatBadge.textContent = p.matchSeat ?? '';
 
     // Turn
     const isTurn = p.id === currentTurn;

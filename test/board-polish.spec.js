@@ -21,7 +21,7 @@ async function applyOwnerFixture(page, index, mortgaged=false) {
     copy.ownedProperties=index<0?{}:Object.fromEntries([6,16,26,31].map(pos=>[pos,{ownerId:owner.id,houses:pos===31&&mortgaged?0:1}]));
     copy.mortgagedProperties=mortgaged?[31]:[];
     updateBoard(copy);
-    return index<0?null:{name:owner.name,token:document.querySelector(`.player-token[aria-label^="${owner.name},"] image`)?.getAttribute('href')};
+    return index<0?null:{name:owner.name,seat:owner.matchSeat,token:document.querySelector(`.player-token[aria-label^="${owner.name},"] image`)?.getAttribute('href')};
   },{index,mortgaged});
 }
 
@@ -56,7 +56,7 @@ test('ownership shows the same selected pawn, dark badge and color cue; transfer
   const owner=await applyOwnerFixture(page,0);
   await expect(badge).toBeVisible();
   await expect(badge.locator('image')).toHaveAttribute('href',owner.token);
-  await expect(badge.locator('.tile-owner-initials')).not.toHaveText('');
+  await expect(badge.locator('.tile-owner-label')).toHaveText(String(owner.seat));
   await expect(property.locator('.tile-owner-glow')).toHaveCSS('border-top-style','solid');
   await expect(property.locator('.tile-color-band')).toBeVisible();
   await expect(property).toHaveAccessibleName(new RegExp('Owned by '+owner.name));
@@ -74,6 +74,7 @@ test('ownership shows the same selected pawn, dark badge and color cue; transfer
   }
   const recipient=await applyOwnerFixture(page,1,true);
   await expect(badge.locator('image')).toHaveAttribute('href',recipient.token);
+  await expect(badge.locator('.tile-owner-label')).toHaveText(String(recipient.seat));
   await expect(property).toHaveAccessibleName('Nice, France ($300) · Owned by '+recipient.name+' · Mortgaged');
   await expect(property.locator('.tile-houses .house-dot')).toHaveCount(0);
   await applyOwnerFixture(page,-1);
@@ -85,7 +86,40 @@ test('ownership shows the same selected pawn, dark badge and color cue; transfer
   await expect(page.getByRole('dialog',{name:'Inspect spaces'}).locator('.board-inspector-card')).toHaveCount(40);
 });
 
-for (const viewport of [{width:1917,height:962},{width:1440,height:900},{width:390,height:844}]) {
+test('small portrait and short landscape keep tile captions, matching pawn numbers and readable dice',async({page})=>{
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  await practice(page,{width:320,height:568});
+  const board=page.getByRole('group',{name:'Game board'});
+  const badges=board.locator('.player-token .pawn-seat');
+  const roster=page.locator('.sidebar-players:visible .pawn-seat');
+  const dice=board.locator('.die-face.display-face');
+  const go=tile(page,0);
+  for(const viewport of [{width:320,height:568},{width:844,height:390}]) {
+    await page.setViewportSize(viewport);
+    await expect(go.locator('.tile-name')).toBeVisible();
+    await expect(go).toHaveClass(/current-pawn-space/);
+    await expect(tile(page,1).locator('.tile-name-compact')).toHaveText('Cusco');
+    await expect(tile(page,1).locator('.tile-name-compact')).toBeVisible();
+    await expect(tile(page,28).locator('.tile-name-compact')).toBeVisible();
+    expect((await badges.allTextContents()).sort()).toEqual(['1','2']);
+    await expect(roster).toHaveText(['1','2']);
+    const goBounds=await go.boundingBox();
+    for(const badge of await badges.all()) {
+      const pawn=await badge.boundingBox();
+      expect(pawn.y).toBeGreaterThan(goBounds.y+goBounds.height);
+      expect(pawn.width).toBeGreaterThanOrEqual(10);
+    }
+    for(const die of await dice.all()) {
+      expect((await die.boundingBox()).width).toBeGreaterThan(45);
+      expect((await die.locator('.die-dot.visible').boundingBox()).width).toBeGreaterThan(7);
+    }
+  }
+  await board.getByRole('button',{name:'Roll',exact:true}).click();
+  await expect(board.locator('.dice-total')).toHaveText(/^(?:[2-9]|1[0-2])$/);
+  await expect(badges).toHaveCount(2);
+});
+
+for (const viewport of [{width:1917,height:962},{width:1440,height:900},{width:390,height:844},{width:320,height:568}]) {
   test(`native-proportion national flags and all priced spaces share an edge baseline at ${viewport.width}px`,async({page})=>{
     await practice(page,viewport);
     const board=page.locator('.monopoly-board');

@@ -62,7 +62,7 @@ function injectStyles() {
       --die-face-fill: radial-gradient(ellipse at 26% 18%, #fffefa 0%, #f7f3e9 62%, #dedbd0 100%);
       --die-rim: #c9c5b8;
       --die-pip: #15313a;
-      --die-pip-shadow: inset 0 1px 2px #071c22, 0 .5px 0 #ffffffa0;
+      --die-pip-shadow: inset 0 1px 1px #071c22, 0 1px 0 #ffffffbd;
       width: 60px;
       height: 60px;
       perspective: 600px;
@@ -105,8 +105,8 @@ function injectStyles() {
 
     .die-dot {
       display: none;
-      width: 9px;
-      height: 9px;
+      width: 10px;
+      height: 10px;
       align-self: center;
       justify-self: center;
       border-radius: 50%;
@@ -301,7 +301,10 @@ function renderResult(v1, v2) {
   if (!resultEl) return;
   const total = v1 + v2;
   resultEl.replaceChildren();
-  resultEl.append(`Total: ${total}`);
+  const value = document.createElement('strong');
+  value.className = 'dice-total';
+  value.textContent = total;
+  resultEl.append('Total: ', value);
 
   if (v1 === v2) {
     const doubles = document.createElement('span');

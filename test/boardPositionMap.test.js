@@ -27,14 +27,19 @@ test('board positions map to the four edges and movement wraps at Start', async 
 
   const sorted = sortPlayersForMarkers([{ id: 'z' }, { id: 'a' }, { id: 'm' }]);
   assert.deepEqual(sorted.map(player => player.id), ['a', 'm', 'z']);
-  for (const [pos, x, y] of [[1,0,58], [11,-58,0], [21,0,-58], [31,58,0]]) {
-    const marker = getMarkerOffset(0, 1, 100, pos);
+  const withSeats = sortPlayersForMarkers([{ id: 'a', matchSeat: 2 }, { id: 'z', matchSeat: 1 }]);
+  assert.deepEqual(withSeats.map(player => player.id), ['z', 'a']);
+  const rect = { width: 100, height: 80 };
+  for (const [pos, x, y] of [[0,68,58], [1,0,58], [11,-68,0], [21,0,-58], [31,68,0]]) {
+    const marker = getMarkerOffset(0, 1, rect, pos);
     assert.ok(Math.hypot(marker.x - x, marker.y - y) < 0.01);
   }
+  assert.equal(getMarkerOffset(0, 2, rect, 11).x, getMarkerOffset(1, 2, rect, 11).x);
+  assert.ok(getMarkerOffset(0, 2, rect, 11).y < getMarkerOffset(1, 2, rect, 11).y);
   for (let count = 1; count <= 6; count++) {
-    const offsets = Array.from({ length: count }, (_, i) => getMarkerOffset(i, count, 40, 0));
+    const offsets = Array.from({ length: count }, (_, i) => getMarkerOffset(i, count, rect, 0));
     assert.equal(new Set(offsets.map(({ x, y }) => [x, y].join(','))).size, count);
-    for (const { x, y } of offsets) assert.ok(Math.abs(x) <= 13 && Math.abs(y) <= 13);
+    for (const { x, y } of offsets) assert.ok(x >= rect.width / 2 && y > rect.height / 2);
   }
 });
 test('roll movement follows dice steps but obeys forced-jail and card destinations', async () => {

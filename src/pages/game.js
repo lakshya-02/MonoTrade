@@ -665,11 +665,14 @@ function updateLocalState(serverState, { deferBoard = false, deferOverlays = fal
   // Transform players object map to array
   if (serverState.players) {
     const serverPlayers = Object.values(serverState.players);
+    const matchOrder = serverState.playerOrder || serverPlayers.map(player => player.id);
     gameState.players = serverPlayers.map((p, idx) => {
       const colorIndex = getPlayerColorIndex(p, idx);
       const avatarIndex = PLAYER_AVATARS.indexOf(p.avatar);
+      const seatIndex = matchOrder.indexOf(p.id);
       return {
         ...p,
+        matchSeat: (seatIndex === -1 ? idx : seatIndex) + 1,
         colorIndex: colorIndex !== -1 ? colorIndex : 0,
         avatarIndex: avatarIndex !== -1 ? avatarIndex : 0
       };

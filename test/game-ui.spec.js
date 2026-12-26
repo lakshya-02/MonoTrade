@@ -67,10 +67,11 @@ test.describe('Monotrade gameplay UI', () => {
     const first = await page.locator('.board-tile[data-pos="1"]').boundingBox();
     expect(first.y).toBeCloseTo(go.y, 0);
     expect(first.x).toBeGreaterThan(go.x);
-    const pawn = await page.locator('.player-token').boundingBox();
-    expect(pawn.x + pawn.width / 2).toBeGreaterThan(go.x);
-    expect(pawn.x + pawn.width / 2).toBeLessThan(go.x + go.width);
-    expect(pawn.y + pawn.height / 2).toBeLessThan(go.y + go.height);
+    const token = page.locator('.player-token');
+    await expect(token).toHaveAccessibleName(/token on GO/);
+    const pawn = await token.boundingBox();
+    expect(pawn.x + pawn.width / 2).toBeGreaterThan(go.x + go.width);
+    expect(pawn.y + pawn.height / 2).toBeGreaterThan(go.y + go.height);
     const images = page.locator('.board-tile image, .player-token image');
     await expect(images).toHaveCount(17);
     await expect(page.locator('.board-tile svg.tax-character')).toHaveCount(2);
@@ -128,9 +129,9 @@ test.describe('Monotrade gameplay UI', () => {
       await expect.poll(() => page.evaluate(() => {
         const go = document.querySelector('.board-tile[data-pos="0"]').getBoundingClientRect();
         const token = document.querySelector('.player-token').getBoundingClientRect();
-        return token.width > 0 && token.left + token.width/2 >= go.left &&
-          token.right - token.width/2 <= go.right && token.top + token.height/2 >= go.top &&
-          token.bottom - token.height/2 <= go.bottom;
+        const center = document.querySelector('.board-center').getBoundingClientRect();
+        return token.width > 0 && token.left + token.width / 2 >= go.right &&
+          token.top + token.height / 2 >= go.bottom && token.right <= center.right && token.bottom <= center.bottom;
       })).toBe(true);
       const layout = await page.evaluate(() => {
         const board = document.querySelector('.monopoly-board');

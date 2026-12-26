@@ -27,26 +27,29 @@ const stacks = [
   [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
 ];
 
-export function getMarkerOffset(index, total, tileSize, position) {
+export function getMarkerOffset(index, total, { width, height }, position) {
   const [x, y] = stacks[total][index];
-  const radius = tileSize * (total >= 5 ? .30 : .23);
-  // Straddle the inner border so the price and city remain readable.
-  if (position % 10 !== 0 && total <= 2) {
-    const inset = tileSize * .58;
-    switch (positionToGrid(position).edge) {
-      case 'top': return { x: x * radius, y: inset };
-      case 'bottom': return { x: x * radius, y: -inset };
-      case 'left': return { x: inset, y: x * radius };
-      case 'right': return { x: -inset, y: x * radius };
-    }
-  }
-  return { x: x * radius, y: y * radius };
+  const tileSize = Math.min(width, height);
+  const crowded = total >= 5;
+  const radius = crowded ? Math.max(16, tileSize * .34) : Math.min(18, Math.max(8, tileSize * .31));
+  const clearance = crowded ? radius + 10 : (total <= 2 ? Math.min(18, tileSize * .45) : tileSize * .45);
+  const { row, col } = positionToGrid(position);
+  const inwardX = Number(col === 0) - Number(col === 10);
+  const inwardY = Number(row === 0) - Number(row === 10);
+  // Keep the pawns inside the playfield. A pair on a side runs parallel to its edge.
+  const [stackX, stackY] = total === 2 && inwardX && !inwardY ? [y, x] : [x, y];
+  return {
+    x: stackX * radius * (crowded ? .5 : 1) + inwardX * (width / 2 + clearance),
+    y: stackY * radius + inwardY * (height / 2 + clearance),
+  };
 }
 
 export function sortPlayersForMarkers(players = []) {
-  return players.toSorted((first, second) =>
-    String(first.id).localeCompare(String(second.id)),
-  );
+  return players.toSorted((first, second) => {
+    const firstSeat = first.matchSeat ?? Number.MAX_SAFE_INTEGER;
+    const secondSeat = second.matchSeat ?? Number.MAX_SAFE_INTEGER;
+    return firstSeat - secondSeat || String(first.id).localeCompare(String(second.id));
+  });
 }
 
 export function getMovementPath(fromPosition, toPosition) {

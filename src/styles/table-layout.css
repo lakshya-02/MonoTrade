@@ -451,13 +451,21 @@ body.dark-theme.game-active .game-board-area .monopoly-board .dice-row {
   gap:clamp(24px,5cqi,52px);height:clamp(70px,14cqi,116px);
   min-height:0;margin:0;transform-style:flat;
 }
+body.dark-theme.game-active .game-board-area .monopoly-board .dice-row::before {
+  display:block;inset:-2px -12px -3px;border-radius:clamp(12px,3cqi,20px);
+  background:linear-gradient(160deg,#16293e,#101c2d);
+  border:1px solid #54779280;
+  box-shadow:inset 0 2px 5px #050d1966;
+  pointer-events:none;
+}
 body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective {
   position:relative;isolation:auto;transform-style:flat;
-  transform:rotate(-5deg) scale(1.14);filter:none;perspective:600px;
+  --die-angle:-4deg;--die-scale:1.14;
+  transform:rotate(var(--die-angle)) scale(var(--die-scale));filter:none;perspective:600px;
   width:60px;height:60px;
 }
 body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:nth-child(2) {
-  transform:rotate(5deg) scale(1.14);
+  --die-angle:4deg;
 }
 body.dark-theme.game-active .game-board-area .monopoly-board .die-cube .die-face {
   background:var(--die-face-fill);border:1px solid var(--die-rim);border-radius:8px;
@@ -467,23 +475,23 @@ body.dark-theme.game-active .game-board-area .monopoly-board .die-cube .die-dot 
   background:var(--die-pip);box-shadow:var(--die-pip-shadow);
 }
 body.dark-theme.game-active .game-board-area .monopoly-board .die-cube .die-face.display-face {
-  box-shadow:0 2px 0 #b9b5a8,0 4px 0 #9e9b8f,0 8px 8px #061d244d,
+  box-shadow:0 2px 0 #c1baac,0 4px 0 #999181,0 7px 8px #050d1970,
     inset 0 1px 2px #fff,inset 0 -1px 2px #bbb7aa;
 }
+body.dark-theme.game-active .game-board-area .monopoly-board .dice-total {
+  font-weight:800;color:var(--mt-gold);font-variant-numeric:tabular-nums;
+}
 @container (max-width:760px) {
-  body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective {transform:rotate(-5deg) scale(.98)}
-  body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:nth-child(2) {transform:rotate(5deg) scale(.98)}
+  body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective {--die-scale:.98}
 }
 @container (max-width:530px) {
   body.dark-theme.game-active .game-board-area .monopoly-board .dice-row {
     gap:clamp(0px,3cqi,14px);height:clamp(46px,15cqi,72px);margin:0;
   }
-  body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective {transform:rotate(-5deg) scale(.70)}
-  body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:nth-child(2) {transform:rotate(5deg) scale(.70)}
+  body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective {--die-scale:.80}
 }
 @container (max-width:320px) {
-  body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective {transform:rotate(-5deg) scale(.61)}
-  body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective:nth-child(2) {transform:rotate(5deg) scale(.61)}
+  body.dark-theme.game-active .game-board-area .monopoly-board .die-perspective {--die-scale:.74}
 }
 /* Full-width room settings, with native selects and a consistent visual affordance. */
 body.dark-theme #lobby-page:has(.room-table) :is(.room-invite button,.room-controls select,.room-roster .lobby-emoji-btn,.waiting-actions button,.lobby-back-btn,.chat-recipient-select,.chat-input-field,.chat-send-btn),

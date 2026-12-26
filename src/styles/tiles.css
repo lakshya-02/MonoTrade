@@ -221,9 +221,6 @@ body.dark-theme.game-active .game-board-area .monopoly-board {
     .board-tile .tile-owner-glow.owned {font-size:6px;padding:1px;}
   }
 }
-@container (max-width: 320px) {
-  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property] .tile-name { display:none }
-}
 
 body.dark-theme.game-active .board-inspect-hint {
   color:#bdb5d2;
@@ -376,17 +373,10 @@ body.dark-theme.game-active .game-board-area .monopoly-board {
     }
     .tile-owner-badge {padding:0 1px;gap:0;font-size:6px;border-radius:3px}
     .tile-owner-token {width:clamp(10px,2.8cqi,13px);height:clamp(10px,2.8cqi,13px)}
-    .tile-owner-initials {display:none}
   }
 }
 @media (max-width:720px) and (max-aspect-ratio:3/5) {
   body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type]:not(.corner):is([data-edge=left],[data-edge=right]) .tile-content {width:71%;height:135%}
-}
-@container (max-width:320px) {
-  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type=property] {
-    .tile-name {display:none}
-    &:has(.tile-owner-glow.owned) .tile-icon {visibility:hidden}
-  }
 }
 /* The full-size inspector retains the same group stripe and dark table palette. */
 body.dark-theme.game-active dialog.game-dialog.board-inspector[open],
@@ -436,9 +426,6 @@ body.dark-theme.game-active .game-board-area .monopoly-board {
     &[data-edge=bottom] .tile-price {top:auto;bottom:.95cqi}
   }
 }
-@container (max-width:320px) {
-  body.dark-theme.game-active .game-board-area .monopoly-board .board-tile[data-type]:has(.tile-price) .tile-name {display:none}
-}
 /* Keep city legibility on narrow boards: reserve the inside
    edge for the owner marker rather than allowing it to cover the caption. */
 @container (max-width:530px) {
@@ -451,10 +438,6 @@ body.dark-theme.game-active .game-board-area .monopoly-board {
         .tile-icon {top:61%}
       }
     }
-    .board-tile[data-edge=top] .tile-owner-badge {bottom:-2.6cqi}
-    .board-tile[data-edge=bottom] .tile-owner-badge {top:-2.6cqi}
-    .board-tile[data-edge=left] .tile-owner-badge {right:-2.6cqi}
-    .board-tile[data-edge=right] .tile-owner-badge {left:-2.6cqi}
   }
 }
 
