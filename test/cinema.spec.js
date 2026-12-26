@@ -1,6 +1,6 @@
 const {test,expect}=require('@playwright/test');
 const url=process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
-test('cinematic scene chooses portrait and landscape assets and stops off-home',async({page})=>{
+test('cinematic scene fits both orientations, plays through room setup and stops in a match',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto(url);
@@ -24,10 +24,15 @@ test('cinematic scene chooses portrait and landscape assets and stops off-home',
   await expect(video).toHaveAttribute('src','/lobby-portrait.mp4?v=2');
   await page.locator('#username-input').fill('Cinematic QA');
   await page.locator('#btn-private-rooms').click();
+  await expect(video).toHaveClass(/ready/);
   await page.locator('#btn-create-private').click();
   await expect(page.locator('.room-roster')).toBeVisible();
-  await expect(video).toHaveJSProperty('paused',true);
-  await expect(video).not.toHaveClass(/ready/);
+  await expect(video).toHaveClass(/ready/);
+  await expect(video).toHaveJSProperty('paused',false);
+  await page.getByRole('button',{name:'Back to lobby'}).click();
+  await page.locator('#btn-practice').click();
+  await expect(page.locator('.player-token')).toHaveCount(2);
+  await expect(video).toHaveCount(0);
 });
 test('fresh reduced-motion home does not request either video and retains a still composition',async({page})=>{
   const movies=[];

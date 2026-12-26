@@ -12,6 +12,7 @@ import {
 import {
   getMarkerOffset,
   getMovementPath,
+  normalizeBoardPosition,
   positionToGrid,
   sortPlayersForMarkers,
 } from '../utils/boardPositionMap.js';
@@ -34,6 +35,12 @@ function resolveBoardSpaces(gameState) {
 }
 
 const GROUP_HEX = GROUP_COLORS;
+const arrowDirections = {
+  ArrowUp: [-1, 0],
+  ArrowDown: [1, 0],
+  ArrowLeft: [0, -1],
+  ArrowRight: [0, 1],
+};
 
 let boardEl = null;
 let tileRefs = {};   // position -> { el, tokenContainer, ownerGlow, housesEl }
@@ -232,6 +239,31 @@ function buildTile(space, edge) {
   return { el: tile, tokenContainer, ownerGlow, housesEl };
 }
 
+function bindTileNavigation(board, tiles) {
+  let tabStop = tiles[0].el;
+  board.addEventListener('focusin', event => {
+    if (!event.target.matches('.board-tile') || event.target === tabStop) return;
+    tabStop.tabIndex = -1;
+    tabStop = event.target;
+    tabStop.tabIndex = 0;
+  });
+  board.addEventListener('keydown', event => {
+    const direction = arrowDirections[event.key];
+    if (!Array.isArray(direction) || !event.target.matches('.board-tile') ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+    event.preventDefault();
+    const position = Number(event.target.dataset.pos);
+    const { row, col } = positionToGrid(position);
+    const [rowOffset, colOffset] = direction;
+    const adjacent = [position - 1, position + 1].map(normalizeBoardPosition).find(neighbor => {
+      const next = positionToGrid(neighbor);
+      return next.row === row + rowOffset && next.col === col + colOffset;
+    });
+    if (adjacent !== undefined) tiles[adjacent].el.focus({ preventScroll: true });
+  });
+}
+
 /**
  * Create the board and append to container.
  * @param {HTMLElement} container
@@ -247,6 +279,9 @@ export function createBoard(container, gameState, clickCallback) {
 
   boardEl = document.createElement('div');
   boardEl.className = 'monopoly-board';
+  boardEl.setAttribute('role', 'group');
+  boardEl.setAttribute('aria-label', 'Game board');
+  boardEl.setAttribute('aria-describedby', 'board-keyboard-hint');
   boardEl.style.setProperty('--board-pad', '0px');
   boardEl.style.setProperty('--board-gap', '2px');
 
@@ -255,6 +290,7 @@ export function createBoard(container, gameState, clickCallback) {
     const space = spaces[pos] || DEFAULT_BOARD[pos];
     const { row, col, edge } = positionToGrid(pos);
     const { el, tokenContainer, ownerGlow, housesEl } = buildTile(space, edge);
+    el.tabIndex = pos === 0 ? 0 : -1;
 
     el.style.gridRow = `${row + 1}`;
     el.style.gridColumn = `${col + 1}`;
@@ -272,6 +308,7 @@ export function createBoard(container, gameState, clickCallback) {
     tileRefs[pos] = { el, tokenContainer, ownerGlow, housesEl, space };
     boardEl.appendChild(el);
   }
+  bindTileNavigation(boardEl, tileRefs);
 
   // Center area
   centerEl = document.createElement('div');
@@ -314,7 +351,11 @@ export function createBoard(container, gameState, clickCallback) {
 
   const boardWrapper = document.createElement('div');
   boardWrapper.className = 'monopoly-board-wrapper';
-  boardWrapper.appendChild(boardEl);
+  const keyboardHint = document.createElement('p');
+  keyboardHint.id = 'board-keyboard-hint';
+  keyboardHint.hidden = true;
+  keyboardHint.textContent = 'Use the arrow keys to move around the board. Press Enter to inspect a space.';
+  boardWrapper.append(keyboardHint, boardEl);
   container.appendChild(boardWrapper);
 
   // CSS owns the dimensions. JS only publishes resolved size and re-snaps tokens.

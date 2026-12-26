@@ -1,6 +1,32 @@
 const {test,expect}=require('@playwright/test');
 const baseURL=process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
 
+test('keyboard players can inspect tiles and leave the board in one Tab', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(baseURL);
+  await page.locator('#btn-practice').click();
+  const board = page.getByRole('group', { name: 'Game board' });
+  await expect(board).toHaveAccessibleDescription(/arrow keys to move around the board/i);
+  const tile = position => board.locator(`.board-tile[data-pos="${position}"]`);
+  await expect(board.locator('.board-tile[tabindex="0"]')).toHaveCount(1);
+  await tile(0).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(tile(39)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(tile(0)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(tile(1)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.prop-card')).toContainText('Cusco');
+  await page.keyboard.press('Escape');
+  await expect(tile(1)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(board.locator('.board-tile:focus')).toHaveCount(0);
+  await page.keyboard.press('Shift+Tab');
+  await expect(tile(1)).toBeFocused();
+});
+
 test('review scene supports keyboard property inspection, mobile deed and non-color ownership', async ({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.goto(baseURL);
