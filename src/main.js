@@ -100,6 +100,32 @@ export function clearReconnectToken(roomCode) {
   sessionStorage.setItem('monopoly_reconnect_tokens', JSON.stringify(tokens));
 }
 
+let seatRecovery;
+
+function stopSeatRecovery() {
+  clearTimeout(seatRecovery?.timer);
+  seatRecovery = null;
+}
+
+export function requestSeatReconnect(roomCode) {
+  const token = getReconnectToken(roomCode);
+  if (!token || roomCode !== state.roomCode || !state.socket?.connected) return false;
+  const now = Date.now();
+  const socketId = state.socket.id;
+  if (seatRecovery?.roomCode !== roomCode || seatRecovery.socketId !== socketId) {
+    stopSeatRecovery();
+    seatRecovery = { roomCode, socketId, until: now + 90000, lastAttempt: -Infinity };
+  }
+  if (now - seatRecovery.lastAttempt < 4000 || now >= seatRecovery.until) return true;
+
+  seatRecovery.lastAttempt = now;
+  const { id: playerId, name: username, emoji: avatar } = state.currentPlayer;
+  state.socket.emit('join-room', { roomCode, playerId, username, avatar, reconnectToken: token });
+  clearTimeout(seatRecovery.timer);
+  seatRecovery.timer = setTimeout(() => requestSeatReconnect(roomCode), 4000);
+  return true;
+}
+
 /* ------------------------------------------------------------------ */
 /*  Socket Initialisation                                              */
 /* ------------------------------------------------------------------ */
@@ -128,6 +154,7 @@ function initSocket() {
   for (const event of ['room-created','room-joined','game-started']) {
     state.socket.on(event, data => {
       if (!data?.roomCode) return;
+      if (seatRecovery?.roomCode === data.roomCode) stopSeatRecovery();
       state.authenticatedRoom = { roomCode: data.roomCode, socketId: state.socket.id };
       // Retries are safe only on a socket whose room handshake advertises receipts.
       state.chatReceiptProtocol = data.chatReceiptProtocol === 1 ? { roomCode: data.roomCode, socketId: state.socket.id } : null;
@@ -182,6 +209,7 @@ function initSocket() {
     }
   });
   state.socket.on('disconnect', () => {
+    stopSeatRecovery();
     state.chatReceiptProtocol = null;
     state.authenticatedRoom = null;
     for (const id of pendingById.keys()) forgetMutation(id);
@@ -231,6 +259,30 @@ function initSocket() {
   state.socket.on('connect_error', (err) => {
     console.error('[socket] connection error:', err.message);
   });
+
+  state.socket.on('room-error', data => {
+    if (seatRecovery && !data?.message?.startsWith('Reconnect denied')) stopSeatRecovery();
+  });
+
+  let lastResume = -Infinity;
+  function resumeConnection() {
+    if (document.hidden || navigator.onLine === false || Date.now() - lastResume < 1500) return;
+    lastResume = Date.now();
+    const { socket, roomCode, authenticatedRoom } = state;
+    if (!socket.connected) {
+      socket.connect();
+    } else if (roomCode && authenticatedRoom?.socketId === socket.id && authenticatedRoom.roomCode === roomCode) {
+      // Engine.IO checks the wall-clock heartbeat on emit, even after suspension.
+      if (state.gameStarted) emit('get-game-state', { roomCode });
+    } else if (roomCode) {
+      if (seatRecovery && Date.now() >= seatRecovery.until) stopSeatRecovery();
+      requestSeatReconnect(roomCode);
+    }
+  }
+  document.addEventListener('visibilitychange', resumeConnection);
+  document.addEventListener('resume', resumeConnection);
+  window.addEventListener('pageshow', resumeConnection);
+  window.addEventListener('online', resumeConnection);
 }
 
 /* ------------------------------------------------------------------ */

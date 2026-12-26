@@ -8,6 +8,7 @@ const { practiceStep, answerPracticeTrade } = require('./practice');
 const { RollRequestGate } = require('./rollPolicy');
 const { isEndTurnReady } = require('./endTurnPolicy');
 const {
+  SEAT_RECOVERY_MS,
   assignReconnectToken,
   rotateReconnectToken,
   confirmReconnectToken,
@@ -47,6 +48,7 @@ app.get('*', (req, res) => {
 });
 
 const { installRoomRuntime } = require('./roomRuntime');
+const OFFLINE_TURN_MS = 15000;
 
 // Commands run synchronously on one snapshot. Only a successful commit sends events.
 function applyCommand(rooms, socket, io, event, args, codeForCreation) {
@@ -87,27 +89,29 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
 
   /**
    * Start (or restart) the turn timer for a room. If a timer is already running
-   * it is cleared first. On timeout the current player's missedTurns counter is
-   * incremented; two consecutive misses result in bankruptcy. The turn is then
-   * ended automatically and the timer restarted for the next player.
+   * it is cleared first. A missed turn advances play without forfeiting a
+   * solvent player's seat. Unresolved debt is settled separately.
    */
   function startTurnTimer(roomCode) {
     // Clear any existing timer first
     clearTurnTimer(roomCode);
 
     const room = rooms.get(roomCode);
-    if (!room || !room.engine || room.engine.gameOver || room.engine.auction) return;
+    if (!room || !room.engine || room.paused || room.engine.gameOver || room.engine.auction) return;
     schedulePractice(room);
 
     const turnTimerSetting = room.settings?.turnTimer !== undefined ? Number(room.settings.turnTimer) : 90;
 
     // If Unlimited (>= 3600), we don't start the auto-end timer
+    const current = room.engine.getCurrentPlayer();
+    const offline = current && !current.isConnected;
+    if (offline && room.engine.pendingAction?.type === 'must-liquidate') return;
     if (turnTimerSetting >= 3600) {
-      room.engine.turnExpiresAt = null;
-      return;
+      if (!offline) return;
+      room.offlineTurnFor = current.id;
     }
 
-    const timeoutMs = turnTimerSetting * 1000;
+    const timeoutMs = room.offlineTurnFor ? OFFLINE_TURN_MS : turnTimerSetting * 1000;
     room.engine.turnExpiresAt = Date.now() + timeoutMs;
 
     room.deadlines.set('turn', room.engine.turnExpiresAt);
@@ -158,13 +162,13 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     currentPlayer.missedTurns++;
 
     const debt = engine.pendingAction?.type === 'must-liquidate' ? engine.pendingAction : null;
-    if (debt && currentPlayer.missedTurns < 2) {
-      startTurnTimer(roomCode);
-      io.to(roomCode).emit('game-state-update', { gameState: engine.getState() });
-      return;
-    }
-    if (currentPlayer.missedTurns >= 2) {
-      // Bankrupt the player after 2 consecutive missed turns
+    if (debt) {
+      if (!currentPlayer.isConnected || !debt.missedDeadlines) {
+        if (currentPlayer.isConnected) debt.missedDeadlines = 1;
+        startTurnTimer(roomCode);
+        io.to(roomCode).emit('game-state-update', { gameState: engine.getState() });
+        return;
+      }
       engine.bankruptPlayer(currentPlayer.id, debt?.creditorId ?? null);
       cancelVotesForMembershipChange(currentRoom, currentPlayer.id);
       cancelPendingTradesForPlayer(currentRoom, currentPlayer.id, io);
@@ -209,6 +213,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
   function clearTurnTimer(code) {
     const room = rooms.get(code);
     room?.deadlines.delete('turn');
+    if (room) delete room.offlineTurnFor;
     if (room?.engine) room.engine.turnExpiresAt = null;
   }
 
@@ -247,9 +252,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
   }
 
   /**
-   * Handle in-game disconnect timeouts (60 seconds).
-   * Declares player bankrupt, returns their properties to the bank,
-   * advances the turn if it was their turn, and alerts clients.
+   * Finalize a seat only after its in-match recovery window has elapsed.
    */
   function handleGameDisconnectTimeout(roomCode, playerId) {
     const room = rooms.get(roomCode);
@@ -305,6 +308,13 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       }
     }
     if (payload.accepted) io.to(room.code).emit('game-state-update', { gameState: room.engine.getState() });
+  }
+
+  function pendingTradesFor(room, playerId) {
+    if (room.engine.gameOver) return {};
+    const pendingTrades = [...room.engine.trades.values()].filter(trade => trade.status === 'pending'
+      && trade.endsAt > Date.now() && (trade.fromId === playerId || trade.toId === playerId));
+    return pendingTrades.length ? { pendingTrades } : {};
   }
 
   function cancelPendingTradesForPlayer(room, playerId, io) {
@@ -520,12 +530,6 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
           return;
         }
 
-        // Mounting the board on the lobby socket only needs a fresh snapshot.
-        if (current) {
-          socket.emit('game-state-update', { gameState: room.engine.getState(), rollReadyAt: rollRequestGate.readyAt(code, playerId) });
-          return;
-        }
-
         const nextReconnectToken = rotateReconnectToken(room, playerId, reconnectToken);
         if (!nextReconnectToken) return socket.emit('room-error', { message: 'Reconnect session expired.' });
         room.deadlines.delete('away:' + playerId);
@@ -538,19 +542,25 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
         const enginePlayer = room.engine.players.get(playerId);
         if (enginePlayer) {
           enginePlayer.disconnectExpiresAt = null;
+          delete enginePlayer.recoveryRemainingMs;
         }
 
-        room.engine.handleReconnect(playerId);
+        if (!current) room.engine.handleReconnect(playerId);
         // A previously disconnected voter can change quorum; compare at command end.
         schedulePractice(room);
         if (room.paused) {
           room.paused = false;
           for (const p of room.players) {
-            if (!p.connected) {
-              const due = Date.now() + 60000;
+            const seat = room.engine.players.get(p.id);
+            if (!p.connected && seat && !seat.isBankrupt) {
+              const due = Date.now() + (seat.recoveryRemainingMs ?? SEAT_RECOVERY_MS);
               room.deadlines.set('away:' + p.id, due);
-              room.engine.players.get(p.id).disconnectExpiresAt = due;
+              seat.disconnectExpiresAt = due;
+              delete seat.recoveryRemainingMs;
             }
+          }
+          for (const trade of room.engine.trades.values()) {
+            if (trade.status === 'pending') room.deadlines.set('trade:' + trade.id, trade.endsAt);
           }
           if (room.engine.auction) {
             room.engine.auction.hardEndsAt ??= room.engine.auction.endsAt;
@@ -559,7 +569,13 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
             scheduleAuctionTimer(code);
           }
         }
-        if (!room.deadlines.has('turn')) startTurnTimer(code);
+        if (!room.deadlines.has('turn') || room.offlineTurnFor === playerId) startTurnTimer(code);
+        if (Number.isFinite(room.pausedTurnRemainingMs) && room.deadlines.has('turn')) {
+          const due = Date.now() + room.pausedTurnRemainingMs;
+          room.deadlines.set('turn', due);
+          room.engine.turnExpiresAt = due;
+        }
+        delete room.pausedTurnRemainingMs;
 
         updatePublicCountdown(room);
         socket.emit('room-joined', {
@@ -573,9 +589,10 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
           gameState: room.engine.getState(),
           rollReadyAt: rollRequestGate.readyAt(code, playerId),
           reconnectToken: nextReconnectToken,
+          ...pendingTradesFor(room, playerId),
         });
 
-        socket.to(code).emit('player-reconnected', {
+        if (!current) socket.to(code).emit('player-reconnected', {
           playerId,
           gameState: room.engine.getState(),
         });
@@ -1480,7 +1497,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       return;
     }
 
-    if (!room.players.some(player => player.id === playerId && player.socketId === socket.id)) {
+    if (!room.players.some(player => player.id === playerId && player.socketId === socket.id && player.connected !== false)) {
       return;
     }
     if (room.gameStarted && room.engine) {
@@ -1488,39 +1505,33 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
       const engine = room.engine;
       engine.handleDisconnect(playerId);
       cancelVotesForMembershipChange(room, playerId);
-      cancelPendingTradesForPlayer(room, playerId, io);
-
-      // Store countdown expiration time in engine state (60 seconds)
       const enginePlayer = engine.players.get(playerId);
-      if (enginePlayer) {
-        enginePlayer.disconnectExpiresAt = Date.now() + 60000;
-      }
-
-      io.to(roomCode).emit('player-disconnected', {
-        playerId,
-        gameState: engine.getState(),
-      });
-
+      const now = Date.now();
+      if (enginePlayer && !enginePlayer.isBankrupt) enginePlayer.disconnectExpiresAt = now + SEAT_RECOVERY_MS;
       room.players.find(p => p.id === playerId).connected = false;
       if (room.players.every(p => !p.connected || engine.players.get(p.id)?.isBankrupt)) {
         room.paused = true;
+        const remaining = room.deadlines.get('turn') - now;
+        if (remaining > 0 && !room.offlineTurnFor) room.pausedTurnRemainingMs = remaining;
+        for (const seat of engine.players.values()) {
+          if (Number.isFinite(seat.disconnectExpiresAt)) {
+            seat.recoveryRemainingMs = Math.max(0, seat.disconnectExpiresAt - now);
+            seat.disconnectExpiresAt = null;
+          }
+        }
         room.deadlines.clear();
         room.voteKicks.clear();
         clearTurnTimer(roomCode);
       } else {
-        room.deadlines.set('away:' + playerId, enginePlayer.disconnectExpiresAt);
+        if (enginePlayer?.disconnectExpiresAt) room.deadlines.set('away:' + playerId, enginePlayer.disconnectExpiresAt);
+        if (engine.getCurrentPlayer()?.id === playerId && !engine.auction && !isEndTurnReady(engine)) {
+          if (engine.pendingAction?.type === 'must-liquidate') clearTurnTimer(roomCode);
+          else if (!room.deadlines.has('turn')) startTurnTimer(roomCode);
+        }
       }
-
-      const postState = engine.getState();
-
-      const pendingDebtForPlayer = postState.pendingAction?.type === 'must-liquidate'
-        && postState.pendingAction.playerId === playerId;
-      if (pendingDebtForPlayer) {
-        clearTurnTimer(roomCode);
-        io.to(roomCode).emit('game-state-update', { gameState: engine.getState() });
-      }
+      io.to(roomCode).emit('player-disconnected', { playerId, gameState: engine.getState() });
     } else {
-      // Handle lobby disconnection with a grace period of 30 seconds
+      // Public matches can start without seats that are still offline.
       const playerIndex = room.players.findIndex((p) => p.id === playerId);
       if (playerIndex !== -1) {
         const player = room.players[playerIndex];
@@ -1533,7 +1544,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
           players: room.players,
         });
 
-        room.deadlines.set('lobby:' + playerId, Date.now() + 30000);
+        room.deadlines.set('lobby:' + playerId, Date.now() + SEAT_RECOVERY_MS);
       }
     }
 
@@ -1552,6 +1563,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
     socket.emit('game-state-update', {
       gameState: ctx.engine.getGameState(),
       rollReadyAt: rollRequestGate.readyAt(ctx.roomCode, ctx.playerId),
+      ...pendingTradesFor(ctx.room, ctx.playerId),
       ...(valid ? { commandReceipt: { commandId, found: Boolean(receipt),
         ...(receipt ? { commandSeq: receipt.sequence, accepted: receipt.accepted, reason: receipt.reason } : {})
       }} : {})

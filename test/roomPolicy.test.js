@@ -159,8 +159,9 @@ test('unconfirmed reconnect retries return the same replacement only during the 
   assert.notEqual(old,replacement);
   assert.ok(canReconnect(room,'host',old,1001));
   assert.equal(rotateReconnectToken(room,'host',old,1001),replacement);
-  assert.equal(canReconnect(room,'host',old,121000),false);
-  assert.ok(canReconnect(room,'host',replacement,121000));
+  assert.ok(canReconnect(room,'host',old,301000));
+  assert.equal(canReconnect(room,'host',old,601000),false);
+  assert.ok(canReconnect(room,'host',replacement,601000));
   assert.ok(confirmReconnectToken(room,'host',replacement));
   assert.equal(canReconnect(room,'host',old,1001),false);
 });

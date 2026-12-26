@@ -1,0 +1,109 @@
+const { test, expect } = require('@playwright/test');
+const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
+
+async function startMatch(host, guest) {
+  await host.goto(baseURL);
+  await host.locator('#username-input').fill('Recovery Host');
+  await host.locator('#btn-private-rooms').click();
+  await host.locator('#btn-create-private').click();
+  await expect(host.locator('#btn-leave-lobby')).toBeVisible();
+  const room = await host.evaluate(() => window.state.roomCode);
+  await guest.goto(baseURL + '/#lobby/' + room);
+  await guest.locator('#username-input').fill('Recovery Guest');
+  await guest.locator('#btn-join-submit').click();
+  await expect(host.locator('#player-list .lobby-player-card-3d')).toHaveCount(2);
+  await host.locator('#btn-start-game').click();
+  await expect(host.locator('.player-token')).toHaveCount(2);
+  await expect(guest.locator('.player-token')).toHaveCount(2);
+  return room;
+}
+
+const readSeat = page => page.evaluate(() => {
+  const { myPlayerId, players } = window.gameState;
+  const { money, position, properties } = players.find(player => player.id === myPlayerId);
+  return { myPlayerId, count: players.length, money, position, properties };
+});
+
+test('hidden tab keeps its seat and the foreground can recover after a lost reconnect reply', async ({ browser }) => {
+  test.setTimeout(45000);
+  const host = await browser.newPage();
+  const guestContext = await browser.newContext();
+  const guest = await guestContext.newPage();
+  try {
+    const room = await startMatch(host, guest);
+    const seat = await readSeat(guest);
+    const isPresent = () => host.evaluate(id => window.gameState.players.find(player => player.id === id).isConnected, seat.myPlayerId);
+    const originalSocket = await guest.evaluate(() => {
+      const socket = window.state.socket;
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      return socket.id;
+    });
+    const other = await guest.context().newPage();
+    await other.goto('about:blank');
+    await other.bringToFront();
+    expect(await isPresent()).toBe(true);
+    expect(await guest.evaluate(() => window.state.socket.id)).toBe(originalSocket);
+    await guest.bringToFront();
+    await guest.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+      const socket = window.state.socket;
+      const receive = socket.onevent;
+      socket.onevent = function(packet) {
+        if (packet.data?.[0] === 'room-joined') {
+          socket.onevent = receive;
+          return;
+        }
+        receive.call(this, packet);
+      };
+    });
+    await guest.context().setOffline(true);
+    await guest.evaluate(() => window.state.socket.io.engine.close());
+    await expect.poll(isPresent).toBe(false);
+    await guest.context().setOffline(false);
+    await expect.poll(() => guest.evaluate(() => window.state.authenticatedRoom?.socketId ?? null), { timeout: 16000 })
+      .not.toBeNull();
+    expect(await guest.evaluate(() => window.state.socket.id)).not.toBe(originalSocket);
+    expect(await readSeat(guest)).toEqual(seat);
+    await expect.poll(isPresent).toBe(true);
+
+    await guest.reload();
+    await expect(guest.locator('.player-token')).toHaveCount(2);
+    await expect.poll(() => readSeat(guest)).toEqual(seat);
+    expect(await guest.evaluate(() => window.state.authenticatedRoom.roomCode)).toBe(room);
+  } finally {
+    await Promise.all([host.close(), guestContext.close()]);
+  }
+});
+
+test('Chromium resumes a frozen guest and restores its pending trade', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Chrome DevTools Protocol lifecycle emulation');
+  const host = await browser.newPage();
+  const guest = await browser.newPage();
+  try {
+    await startMatch(host, guest);
+    const seat = await readSeat(guest);
+    const cdp = await guest.context().newCDPSession(guest);
+    await host.locator('.topbar-trade-btn').click();
+    await host.locator('.trade-player-card').click();
+    await host.locator('#trade-offer-money').fill('75');
+    await host.locator('#trade-request-money').fill('25');
+    await host.locator('#trade-send-btn').click();
+    await expect(guest.locator('#trade-proposal-overlay')).toBeVisible();
+    await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
+    try {
+      await guest.context().setOffline(true);
+      expect(await host.evaluate(id => window.gameState.players.find(player => player.id === id).isConnected, seat.myPlayerId)).toBe(true);
+    } finally {
+      await cdp.send('Page.setWebLifecycleState', { state: 'active' });
+    }
+    await guest.evaluate(() => window.state.socket.io.engine.close());
+    await guest.context().setOffline(false);
+    await expect(guest.locator('#trade-proposal-overlay')).toBeVisible();
+    await guest.locator('#trade-accept-btn').click();
+    await expect.poll(async () => (await readSeat(guest)).money).toBe(seat.money + 50);
+  } finally {
+    await Promise.all([host.close(), guest.close()]);
+  }
+});

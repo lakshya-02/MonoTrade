@@ -3,6 +3,7 @@ const { tokenDigest, matchesToken, makeHandoff, unwrapToken } = require('./seatC
 
 const tokens = require('./tokens.json');
 const PLAYER_AVATARS = tokens.map(token => token.id);
+const SEAT_RECOVERY_MS = 10 * 60 * 1000;
 
 function ensurePolicyState(room) {
   if (!room.kickedPlayerIds) room.kickedPlayerIds = new Set();
@@ -35,7 +36,7 @@ function canReconnect(room, playerId, token, now = Date.now()) {
 }
 
 // A lost join response must not strand the legitimate reconnecting tab.
-// Retry the prior token only inside a short unconfirmed handoff and never
+// Retry the prior token only inside the unconfirmed recovery window and never
 // replace the replacement token. Runtime verifies any active socket first.
 function rotateReconnectToken(room, playerId, presentedToken, now = Date.now()) {
   ensurePolicyState(room);
@@ -48,7 +49,7 @@ function rotateReconnectToken(room, playerId, presentedToken, now = Date.now()) 
   if (!matchesToken(current, presentedToken)) return null;
   const token = createReconnectToken();
   room.reconnectTokens.set(playerId, tokenDigest(token));
-  room.reconnectHandoffs.set(playerId, makeHandoff(presentedToken, token, now + 120000));
+  room.reconnectHandoffs.set(playerId, makeHandoff(presentedToken, token, now + SEAT_RECOVERY_MS));
   return token;
 }
 
@@ -171,6 +172,7 @@ function roomSettings(input = {}, isPublic = false, occupied = 1, taxRuleVersion
 }
 
 module.exports = {
+  SEAT_RECOVERY_MS,
   roomSettings,
   createPlayerIdentity,
   assignReconnectToken,

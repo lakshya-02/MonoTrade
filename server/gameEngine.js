@@ -1346,6 +1346,7 @@ class GameEngine {
     // Handle disconnected players
     const nextPlayer = this.getCurrentPlayer();
     if (!nextPlayer.isConnected && activePlayers.some(id => this.players.get(id).isConnected)) {
+      nextPlayer.missedTurns = (nextPlayer.missedTurns || 0) + 1;
       this.turnPhase = 'waiting';
       return this.endTurn();
     }
@@ -1527,6 +1528,9 @@ class GameEngine {
     if (player) {
       player.isConnected = true;
       player.missedTurns = 0;
+      if (this.pendingAction?.type === 'must-liquidate' && this.pendingAction.playerId === playerId) {
+        delete this.pendingAction.missedDeadlines;
+      }
       this.addLog(`${player.name} reconnected.`, 'system');
     }
   }

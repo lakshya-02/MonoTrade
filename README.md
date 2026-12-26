@@ -49,11 +49,20 @@ Open [localhost on port 5173](http://localhost:5173). Vite proxies the Socket.IO
 | `node test/five-player.js` | One private game through victory on localhost port 3000. Pass a deployment URL to test a server you operate. Five clients compare snapshots through a timeout, reconnect, auction and trade. Accepted cash transfers accelerate debt so four players can declare bankruptcy. |
 | `npm run build` | Production bundle including audio and artwork |
 | `npm audit` | Dependency advisories including development tooling |
-| `node test/redis-recovery.js` | Cross-server play and forced restarts. Set `REDIS_URL` to a disposable test Redis database first. |
+| `node test/redis-recovery.js` | Cross-worker play, competing reconnects, and forced worker restarts. Set `REDIS_SERVER_EXECUTABLE` to run and restart a disposable Redis process, or set `REDIS_URL` to a disposable Redis database to test worker restarts alone. |
 
 For Firefox and WebKit, run `npx playwright install firefox webkit` and set `PW_BROWSER` to `firefox` or `webkit` before running `npm run test:e2e`. Run each suite separately to isolate public matchmaking. Music playback tests require Web Audio.
 
-### Release verification (26 December 2026)
+### Reconnection release verification
+
+- 104 unit and socket checks passed, including three skipped turns with the seat intact, recovery after 60 seconds, and the unlimited-turn deadline check. The production build and dependency audit passed. The audit found zero known vulnerabilities.
+- Chromium, Firefox and WebKit passed the lost join reply, stale live socket and refresh checks. Chromium also passed pending trade recovery. The local production build passed two-player admission, dice, deed purchase, trade, chat, activity history and Back, plus three Public → Back → Private → Practice cycles.
+- Two-session local Chromium checks recovered after simulated outages of 1, 5, 30 and 60 seconds and switches between Wi-Fi and cellular emulation profiles. Headed tab and window checks also used DevTools page freezes lasting 30 seconds, two minutes and five minutes. In the baseline, the 60-second interruption triggered a Socket.IO ping timeout. The minimize harness did not deliver a visibility event, so the timed freezes are lifecycle emulation.
+- Disposable Redis checks passed across workers, including simultaneous attempts for one seat, stale credential rejection, abrupt worker loss, a persisted Redis process restart and recovery with everyone offline.
+
+Network interruptions and device profiles were emulated. Physical Wi-Fi transitions and physical iOS and Android devices were outside these checks.
+
+### Previous release verification (26 December 2026)
 
 - **103** unit and socket tests passed.
 - **98** applicable Chrome cases passed across the complete resumed suite; eight Apple-specific cases were run in WebKit instead.
@@ -67,11 +76,16 @@ Browser-engine and device-profile testing is not the same as testing on physical
 
 The server decides rolls, turns, ownership and trades. Local rooms use memory by default. Set `REDIS_URL` in the server environment for persistence. Never expose this secret to the client or commit it. Use a separate database or `ROOM_NAMESPACE` for testing.
 
-In production, Redis saves versioned snapshots and publishes updates to connected servers. A match expires after seven days without a write. Keep the original browser tab open for its reconnect credentials. A player can refresh the tab to return. If the other players continue playing, the disconnected seat has a 60-second grace period. When all active humans disconnect, the match pauses. Waiting rooms allow 30 seconds to reconnect.
+Redis saves versioned snapshots of meaningful game actions and publishes committed updates in order. The original tab can refresh or return from suspension and authenticate with its tab-scoped credential. The server sends that seat the current board, balances, ownership, turn and auction state, plus any unexpired trades involving the seat. A match expires after seven days without a write.
+
+- Presence follows the Socket.IO connection. Switching tabs or minimizing a window has no direct effect on the seat. Foreground, page restore and network-online events wake recovery if the transport was suspended. Once the transport connects, the tab retries admission for up to 90 seconds on that socket while waiting for a reply or an old connection to clear.
+- A disconnected seat has **10 minutes while the match has an active human player**. The server skips missed turns, including three or more during this window, and preserves a solvent connected seat through ordinary turn timeouts. Unresolved debt continues to use the liquidation rules. Surrender, bankruptcy and valid removal are final.
+- When every active human goes offline, the server pauses play and the seat recovery clocks. Ordinary turn time resumes with the recorded remainder. Ready-to-end, auction and trade deadlines keep their original timestamps and settle under server rules when play resumes.
+- Waiting seats can reconnect for 10 minutes. Public rooms still start after a full minute with quorum and admit the players connected when that match starts.
 
 ## Security model
 
-- Passwordless guest seats use random 192-bit room-scoped reconnect credentials. The server stores SHA-256 digests, performs timing-safe comparison and rotates reconnect credentials. A bounded encrypted handoff allows retry of a lost join response without storing a usable bearer in room snapshots or Redis worker notifications.
+- Passwordless guest seats use random 192-bit room-scoped reconnect credentials. The server stores SHA-256 digests, performs timing-safe comparison and rotates reconnect credentials. An encrypted handoff lets the tab retry an unconfirmed join for up to 10 minutes. Confirming the replacement immediately retires the previous credential. Room snapshots and Redis worker notifications contain no usable bearer.
 - Browser WebSocket admission checks allowed origins and requires secure origins in production; non-browser clients still need valid membership for game actions.
 - Server authority and command receipts reject invalid, repeated or out-of-turn mutations. Host actions, private chat and trades are restricted to the correct participants, and revoked seats cannot reuse their credentials.
 - Payload sizes, command admission and room-abuse budgets are bounded. These application-level protections are not a guarantee against network-level DDoS; deployment-level capacity and monitoring remain separate concerns.

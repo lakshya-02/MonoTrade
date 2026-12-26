@@ -3,7 +3,7 @@
 // and coordinates other modular board components and modals.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { clearReconnectToken, getReconnectToken, saveReconnectToken, returnToLobby, state as globalState } from '../main.js';
+import { clearReconnectToken, requestSeatReconnect, saveReconnectToken, returnToLobby, state as globalState } from '../main.js';
 import { transport } from '../network/transport.js';
 import { createBoard, updateBoard, animateTokenMove, cancelTokenMovement, destroyBoard } from '../components/board.js';
 import {
@@ -104,7 +104,6 @@ let diceRollController = null;
 let gameRenderGeneration = 0;
 let activeRollPresentation = null;
 let synchronized = false;
-let joinRetryTimer = null;
 let joinRetryCount = 0;
 let nextRollReadyAt = 0;
 let rollCooldownTimer = null;
@@ -222,6 +221,7 @@ function requestGameJoin() {
     transport.emit('get-game-state');
     return;
   }
+  if (requestSeatReconnect(gameState.roomCode)) return;
   transport.emit('join-room', {
     roomCode: gameState.roomCode,
     code: gameState.roomCode,
@@ -229,8 +229,7 @@ function requestGameJoin() {
     username: globalState.currentPlayer.name,
     playerEmoji: globalState.currentPlayer.emoji,
     avatar: globalState.currentPlayer.emoji,
-    playerId: globalState.currentPlayer.id,
-    reconnectToken: getReconnectToken(gameState.roomCode)
+    playerId: globalState.currentPlayer.id
   });
 }
 
@@ -243,15 +242,9 @@ function isRoomRecoveryError(message) {
 }
 
 function recoverOrRetry(message) {
-  // Refresh may open the replacement socket before the old socket closes.
-  if (!synchronized && message.startsWith('Reconnect denied') && joinRetryCount < 4) {
-    const generation = gameRenderGeneration;
-    joinRetryCount += 1;
-    clearTimeout(joinRetryTimer);
-    joinRetryTimer = setTimeout(() => {
-      if (generation === gameRenderGeneration && !synchronized) requestGameJoin();
-    }, 700 * joinRetryCount);
-    return;
+  if (!synchronized && message.startsWith('Reconnect denied')) {
+    // The transport continues retrying while the old socket clears its heartbeat.
+    if (++joinRetryCount !== 3) return;
   }
   showRoomRecovery(message);
 }
@@ -625,10 +618,17 @@ function rememberSnapshot(snapshot) {
   renderActivityHistory(snapshot);
 }
 
+function restorePendingTrades(trades = []) {
+  for (const trade of trades) {
+    const restored = { ...trade, endsAt: trade.endsAt + clockOffset };
+    if (trade.toId === gameState.myPlayerId) showTradeProposal(restored, getPlayer(trade.fromId), gameState);
+    else showPendingTradeProposal(restored, getPlayer(trade.toId), gameState);
+  }
+}
+
 function updateLocalState(serverState, { deferBoard = false, deferOverlays = false } = {}) {
   if (!serverState || (serverState.roomCode && serverState.roomCode !== gameState.roomCode)) return;
   synchronized = true;
-  clearTimeout(joinRetryTimer);
   joinRetryCount = 0;
   document.querySelector('.game-recovery-dialog[open]')?.close();
   if (serverState !== latestSnapshot) {
@@ -884,7 +884,6 @@ export function render(container, roomCode) {
   Object.assign(gameState, initialGameState());
   synchronized = false;
   clearRollCooldown();
-  clearTimeout(joinRetryTimer);
   joinRetryCount = 0;
   els = {};
   lastPanelSec = 0;
@@ -1381,7 +1380,6 @@ function wireSocketEvents() {
     synchronized = false;
     clearRollCooldown();
     joinRetryCount = 0;
-    clearTimeout(joinRetryTimer);
     closeCardDrawModal();
     // Invalidate any in-flight roll before rejoining with a fresh snapshot.
     gameRenderGeneration += 1;
@@ -1414,6 +1412,7 @@ function wireSocketEvents() {
         });
       }
       updateLocalState(data.gameState);
+      restorePendingTrades(data.pendingTrades);
       addEvent(`Reconnected to game successfully!`, 'system');
       showToast('Reconnected successfully!');
     }
@@ -1753,7 +1752,9 @@ function wireSocketEvents() {
   transport.on('game-state-update', (data) => {
     if ('rollReadyAt' in data) syncRollCooldown(data.rollReadyAt, data.serverTime ?? data.gameState?.serverTime);
     const snapshot = data.gameState || data;
+    const firstSnapshot = !synchronized;
     updateLocalState(snapshot);
+    if (firstSnapshot && synchronized) restorePendingTrades(data.pendingTrades);
     if (!document.querySelector('#board-center-recent-event > div')) {
       addEvent(`Game started with ${gameState.players.length} ${gameState.players.length === 1 ? 'player' : 'players'}`, 'system');
     }
@@ -1872,7 +1873,6 @@ export function renderGame(roomCode) {
 export function destroyGame() {
   synchronized = false;
   clearRollCooldown();
-  clearTimeout(joinRetryTimer);
   panelMediaController?.abort();
   document.querySelectorAll('dialog.game-dialog').forEach(dialog => dialog.close());
   gameRenderGeneration += 1;

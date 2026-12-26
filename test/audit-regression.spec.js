@@ -122,6 +122,12 @@ test('server sequence survives refreshed local state and ordinary copied invite 
     await expect(clone.getByRole('dialog',{name:'Unable to reconnect'})).toBeVisible({timeout:12000});
     await expect(clone.locator('.game-recovery-message')).toContainText('still connected');
     await expect(page.locator('.dice-roll-btn')).toBeEnabled();
+    // The same conflict occurs when a refresh opens before the old socket
+    // closes. Recovery must keep trying after the warning.
+    await page.close();
+    await expect(clone.getByRole('dialog',{name:'Unable to reconnect'})).toHaveCount(0, {timeout:15000});
+    await expect(clone.locator('.dice-roll-btn')).toBeEnabled();
+    expect(await clone.evaluate(() => window.gameState.myPlayerId)).toBe(after.playerId);
   } finally { await context.close(); }
 });
 

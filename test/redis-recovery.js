@@ -2,30 +2,57 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
+const { mkdtempSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
 const { once } = require('node:events');
 const net = require('node:net');
 const { setTimeout: delay } = require('node:timers/promises');
 const Redis = require('ioredis');
 const { commandSocket: io } = require('./socketCommands');
 
-assert.ok(process.env.REDIS_URL, 'Set REDIS_URL to a test Redis instance');
+const redisExecutable = process.env.REDIS_SERVER_EXECUTABLE;
+assert.ok(redisExecutable || process.env.REDIS_URL, 'Set REDIS_SERVER_EXECUTABLE or a disposable REDIS_URL');
 const namespace = 'monotrade-test-' + randomUUID();
-const redis = new Redis(process.env.REDIS_URL, { maxRetriesPerRequest: 2 });
-const observer = redis.duplicate();
+let redis, observer, redisProcess, redisFolder, redisPort;
 let publications = 0;
 let credentialPublished = false;
-observer.on('message', (_, message) => {
-  publications++;
-  credentialPublished ||= message.includes('"reconnectToken"');
-});
 const servers = new Set();
 const clients = new Set();
 
-async function startServer() {
+async function reservePort() {
   const listener = net.createServer().listen(0, '127.0.0.1');
   await once(listener, 'listening');
   const { port } = listener.address();
   await new Promise(resolve => listener.close(resolve));
+  return port;
+}
+
+async function startRedis() {
+  redisFolder ||= mkdtempSync(join(tmpdir(), 'monotrade-redis-'));
+  redisPort ||= await reservePort();
+  process.env.REDIS_URL = 'redis://127.0.0.1:' + redisPort;
+  redisProcess = spawn(redisExecutable, ['--bind', '127.0.0.1', '--port', String(redisPort),
+    '--dir', redisFolder, '--dbfilename', 'recovery.rdb', '--save', '', '--appendonly', 'no'],
+  { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((resolve, reject) => {
+    redisProcess.stdout.on('data', data => {
+      if (data.toString().includes('Ready to accept connections')) resolve();
+    });
+    redisProcess.once('error', reject);
+    redisProcess.once('exit', code => reject(Error('Redis exited: ' + code)));
+  });
+}
+
+async function stopRedis() {
+  if (!redisProcess || redisProcess.exitCode !== null || redisProcess.signalCode !== null) return;
+  const exit = once(redisProcess, 'exit');
+  redisProcess.kill('SIGKILL');
+  await exit;
+}
+
+async function startServer() {
+  const port = await reservePort();
   const child = spawn(process.execPath, [require.resolve('../server/index.js')], {
     env: { ...process.env, VERCEL: '', PORT: String(port), ROOM_NAMESPACE: namespace },
     windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'],
@@ -68,9 +95,20 @@ async function connect(url) {
 }
 
 function request(socket, event, data, response) {
-  const pending = wait(socket, response);
-  socket.emit(event, data);
-  return pending;
+  return new Promise((resolve, reject) => {
+    const failures = ['error', 'room-error'].filter(name => name !== response);
+    const finish = () => {
+      clearTimeout(timer);
+      socket.off(response, receive);
+      for (const name of failures) socket.off(name, failed);
+    };
+    const receive = payload => { finish(); resolve(payload); };
+    const failed = payload => { finish(); reject(Error(event + ': ' + payload.message)); };
+    const timer = setTimeout(() => { finish(); reject(Error('Timed out waiting for ' + response)); }, 12000);
+    socket.once(response, receive);
+    for (const name of failures) socket.once(name, failed);
+    socket.emit(event, data);
+  });
 }
 
 // Reconnects change the connection flags, activity log and clocks.
@@ -86,6 +124,13 @@ function snapshot(state) {
 }
 
 async function testRecovery() {
+  if (redisExecutable) await startRedis();
+  redis = new Redis(process.env.REDIS_URL, { maxRetriesPerRequest: 2 });
+  observer = redis.duplicate();
+  observer.on('message', (_, message) => {
+    publications++;
+    credentialPublished ||= message.includes('"reconnectToken"');
+  });
   await observer.subscribe(namespace + ':events');
   const host = { playerId: 'host', username: 'River' };
   const guest = { playerId: 'guest', username: 'Pine' };
@@ -177,6 +222,12 @@ async function testRecovery() {
   } while (cursor !== '0');
   assert.equal(leases.length, 2, 'Both room workers must hold a lease before the crash');
   await crashServers();
+  if (redisExecutable) {
+    await redis.save();
+    await stopRedis();
+    await startRedis();
+    assert.ok(await redis.hget(namespace + ':' + roomCode, 'version'), 'Redis restored the saved room after restart');
+  }
   // The test must allow the real leases to expire. A live lease deliberately
   // prevents another worker from reassigning the authenticated seat.
   const expiryTimeout = Date.now() + 55000;
@@ -186,6 +237,7 @@ async function testRecovery() {
   }
   [a, b] = await Promise.all([startServer(), startServer()]);
   await rejoinBoth();
+  const contenders = await Promise.all([connect(a), connect(b)]);
   const replay = await connect(a);
   const stale = await request(replay, 'join-room', { ...host, roomCode, reconnectToken: hostGame.reconnectToken }, 'room-error');
   assert.match(stale.message, /reconnect|expired|session/i);
@@ -193,18 +245,41 @@ async function testRecovery() {
   const offline = wait(two, 'player-disconnected');
   one.disconnect();
   assert.equal((await offline).playerId, host.playerId);
+  // Both workers receive the same still-valid credential at once. CAS admits
+  // one socket and the other must never get a successful authorization.
+  const simultaneous = await Promise.all(contenders.map(socket => {
+    const result = new Promise((resolve, reject) => {
+      const watchdog = setTimeout(() => reject(Error('No simultaneous reconnect result')), 12000);
+      for (const reply of ['room-joined', 'room-error']) {
+        socket.once(reply, data => { clearTimeout(watchdog); resolve({ reply, data }); });
+      }
+    });
+    socket.emit('join-room', { ...host, roomCode, reconnectToken: tokens[0] });
+    return result;
+  }));
+  assert.deepEqual(simultaneous.map(result => result.reply).sort(), ['room-error', 'room-joined']);
+  const winner = simultaneous.find(result => result.reply === 'room-joined').data;
+  assert.equal(winner.gameState.playerOrder.length, 2);
+  tokens[0] = winner.reconnectToken;
+  const lastOffline = wait(two, 'player-disconnected');
+  contenders.forEach(socket => socket.disconnect());
+  await lastOffline;
   two.disconnect();
   // No observer is left to acknowledge the last disconnect.
-  await delay(500);
+  // Let the verified seat's reconnect bucket refill after the racing probes.
+  await delay(2500);
   await rejoinBoth();
-  console.log('Cross-server play, stale token rejection, crash recovery and full disconnect recovery passed');
+  console.log('Cross-worker play, simultaneous admission, stale token rejection, worker crash and full disconnect recovery passed'
+    + (redisExecutable ? ', including a persisted Redis process restart' : ''));
 }
 
 testRecovery().finally(async () => {
   for (const client of clients) client.disconnect();
   await crashServers();
-  observer.disconnect();
-  redis.disconnect();
+  observer?.disconnect();
+  redis?.disconnect();
+  await stopRedis();
+  if (redisFolder) rmSync(redisFolder, { recursive: true, force: true });
 }).catch(error => {
   console.error(error);
   process.exitCode = 1;

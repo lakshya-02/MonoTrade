@@ -7,7 +7,7 @@ test('cinematic scene fits both orientations, plays through room setup and stops
   const video=page.locator('.lobby-scene');
   await expect(video).toHaveAttribute('src','/lobby-portrait.mp4?v=2');
   await expect(video).toHaveJSProperty('muted',true);
-  await expect(video).toHaveJSProperty('playsInline',true);
+  await expect(video).toHaveAttribute('playsinline','');
   await expect(video).toHaveClass(/ready/,{timeout:15000});
   await expect.poll(()=>video.evaluate(v=>v.currentTime)).toBeGreaterThan(0);
   await expect.poll(()=>video.evaluate(v=>v.videoWidth/v.videoHeight)).toBeCloseTo(9/16,2);

@@ -2,7 +2,7 @@ const { syncEndTurnDeadline } = require('./endTurnPolicy');
 const { generateKeySync, randomInt, randomUUID } = require('node:crypto');
 const { serialize, deserialize } = require('node:v8');
 const { GameEngine } = require('./gameEngine');
-const { getPublicRoomSummaries, canReconnect } = require('./roomPolicy');
+const { getPublicRoomSummaries, canReconnect, SEAT_RECOVERY_MS } = require('./roomPolicy');
 const { validToken, upgradeCredentials, wrapToken, unwrapToken } = require('./seatCredentials');
 const { DistributedAbuseGate } = require('./distributedAbuseGate');
 const { RoomPresence } = require('./roomPresence');
@@ -14,6 +14,17 @@ function decode(value) {
   const room = deserialize(Buffer.from(value, 'base64'));
   upgradeCredentials(room);
   if (room.engine) Object.setPrototypeOf(room.engine, GameEngine.prototype);
+  if (!room.seatRecoveryVersion) {
+    for (const [key, due] of room.deadlines || []) {
+      if (!key.startsWith('away:') && !key.startsWith('lobby:')) continue;
+      const inMatch = key.startsWith('away:');
+      const extended = due + SEAT_RECOVERY_MS - (inMatch ? 60000 : 30000);
+      room.deadlines.set(key, extended);
+      const player = inMatch && room.engine?.players.get(key.slice(5));
+      if (player) player.disconnectExpiresAt = extended;
+    }
+    room.seatRecoveryVersion = 1;
+  }
   return room;
 }
 
@@ -114,7 +125,7 @@ function installRoomRuntime(io, apply) {
     clearTimeout(timers.get(code));
     timers.delete(code);
     if (!redis && local.has(code) && !clients.some(id => io.sockets.sockets.has(id))) {
-      const ttl = local.get(code).gameStarted ? 604800000 : 30000;
+      const ttl = local.get(code).gameStarted ? 604800000 : SEAT_RECOVERY_MS;
       timers.set(code, setTimeout(() => {
         local.delete(code);
         timers.delete(code);
@@ -464,7 +475,17 @@ function installRoomRuntime(io, apply) {
         events.push([[id], 'command-ack', { roomCode: code, action: event, commandId, commandSeq: input.commandSeq, accepted, reason, duplicate: false, serverTime: Date.now(), audience: 'seat' }]);
       }
       if (event === 'get-game-state') {
-        for (const [,name,payload] of events) raw?.emit(name,payload);
+        // Send the snapshot through the same ordered channel as game updates.
+        // A concurrent commit invalidates the read and the next attempt reloads.
+        if (redis) {
+          const packet = { code, events, transient: true };
+          const published = await redis.eval("if (redis.call('hget', KEYS[1], 'version') or '') ~= ARGV[1] then return 0 end redis.call('publish', KEYS[2], ARGV[2]) return 1",
+            2, prefix + code, channel, version, JSON.stringify(packet));
+          if (!published) continue;
+        } else {
+          if (local.get(code)?.version !== before?.version) continue;
+          deliver({ code, events, transient: true });
+        }
         return;
       }
       if (event === 'send-chat') {
@@ -523,6 +544,7 @@ function installRoomRuntime(io, apply) {
       const packet = { code, clients: clients(), events, deadline };
       if (room) {
         room.version = randomUUID();
+        room.seatRecoveryVersion = 1;
         room.createdAt ??= Date.now();
       }
       if (redis) {
@@ -631,10 +653,19 @@ function installRoomRuntime(io, apply) {
       next();
     });
     let queue = Promise.resolve();
+    async function retryDisconnect(until) {
+      try {
+        await run(socket, 'disconnect');
+      } catch {
+        if (Date.now() < until) setTimeout(() => retryDisconnect(until), 2000).unref();
+        else console.error('Room disconnect could not be persisted');
+      }
+    }
     const enqueue = (event, data) => {
       if (event !== 'disconnect' && !socket.connected && socket.connected !== undefined) return;
       queued++;
-      queue = queue.then(() => run(socket, event, data)).catch(error => {
+      queue = queue.then(() => event === 'disconnect' && redis
+        ? retryDisconnect(Date.now() + 90000) : run(socket, event, data)).catch(error => {
         console.error('Room command failed', event, error.name);
         if (event === 'send-chat' && validId(data?.chatId)) chatResult(socket, data.chatId, null, 'Delivery not confirmed. Your draft is kept.');
         else seatError(socket, 'error', 'Room temporarily unavailable. Please retry.');

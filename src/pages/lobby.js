@@ -8,7 +8,7 @@
  *   4. waiting   – room info, player list, Start Game (host)
  */
 
-import { clearReconnectToken, getReconnectToken, saveReconnectToken, state, navigate, leaveWaitingRoom } from '../main.js';
+import { clearReconnectToken, requestSeatReconnect, saveReconnectToken, state, navigate, leaveWaitingRoom } from '../main.js';
 import { PLAYER_COLORS, PLAYER_AVATARS as AVATARS, getTokenSvg, getTokenType } from '../utils/playerIdentity.js';
 import { createChat, addChatMessage, toggleChat, updateChatRecipients } from '../components/chat.js';
 import { SoundManager } from '../audio/soundManager.js';
@@ -904,6 +904,7 @@ async function emitJoinRoom(code, options = {}) {
     await waitForSocket();
     state.roomCode = cleanCode;
     joinTargetCode = cleanCode;
+    if (requestSeatReconnect(cleanCode)) return;
     state.socket.emit('join-room', {
       roomCode: cleanCode,
       code: cleanCode,
@@ -911,8 +912,7 @@ async function emitJoinRoom(code, options = {}) {
       username: state.currentPlayer.name,
       playerEmoji: state.currentPlayer.emoji,
       avatar: state.currentPlayer.emoji,
-      playerId: state.currentPlayer.id,
-      reconnectToken: getReconnectToken(cleanCode)
+      playerId: state.currentPlayer.id
     });
   } catch (err) {
     pendingAction = null;
