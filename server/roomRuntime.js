@@ -273,6 +273,7 @@ function installRoomRuntime(io, apply) {
       }
       const before = await read(code);
       if (event === 'create-room' && before) continue;
+      let handoff = false;
       if (reconnectProbe) {
         // Possession of a token-shaped string is not authentication. Require
         // the current room's existing non-kicked seat and exact stored token.
@@ -281,7 +282,12 @@ function installRoomRuntime(io, apply) {
           return seatError(raw, 'room-error', 'Reconnect session expired. Please rejoin from a fresh invite.');
         }
         const existing = before.players.find(player => player.id === input.playerId);
-        if (!current && existing?.socketId !== id && await presence.isConnected(existing)) {
+        const live = await presence.isConnected(existing);
+        if (input.previousSocketId !== undefined) {
+          handoff = !current && before.gameStarted && live && existing.socketId === input.previousSocketId;
+          if (!handoff) return seatError(raw, 'room-error', 'Connection handoff expired.');
+        }
+        if (!handoff && !current && existing?.socketId !== id && live) {
           return seatError(raw, 'room-error', 'Reconnect denied: this seat is still connected.');
         }
         if (!reconnectCharged) {
@@ -326,7 +332,7 @@ function installRoomRuntime(io, apply) {
         if (event !== 'disconnect') rejectRequest(raw, action, data, 'room-error', 'This seat is no longer active here.');
         return;
       }
-      if (event === 'join-room' && !current) {
+      if (event === 'join-room' && !current && !handoff) {
         const existing = before?.players.find(player => player.id === input.playerId);
         if (existing?.connected && existing.socketId !== id && io.sockets.sockets.has(existing.socketId)) {
           return seatError(raw, 'room-error', 'Reconnect denied: this seat is still connected.');
@@ -398,7 +404,10 @@ function installRoomRuntime(io, apply) {
             const currentRoom = rooms.get(code);
             const destination = currentRoom?.players.find(player => player.socketId === target);
             safe.lastCommandSequence = destination ? (currentRoom.commandSequences?.get(destination.id) || 0) : 0;
-            if (destination) safe.chatReceiptProtocol = 1;
+            if (destination) {
+              safe.chatReceiptProtocol = 1;
+              if (currentRoom.gameStarted && process.env.VERCEL === '1') safe.connectionLifetimeMs = 300000;
+            }
           }
           events.push([ids, name, safe && typeof safe === 'object'
             ? { ...safe, roomCode: code, serverTime: safe.serverTime ?? safe.gameState?.serverTime ?? Date.now(), audience }
@@ -424,7 +433,7 @@ function installRoomRuntime(io, apply) {
           apply(rooms, { id: lostId, emit: to(lostId).emit, to: target => to(target, lostId) }, { to }, 'disconnect', [undefined], code);
         }
       } else {
-        apply(rooms, { id, emit: to(id).emit, to: target => to(target, id) }, { to }, event, [input], code);
+        apply(rooms, { id, emit: to(id).emit, to: target => to(target, id) }, { to }, event, [event === 'join-room' ? { ...input, handoff } : input], code);
       }
       let room = rooms.get(code);
       if (['create-room','join-room'].includes(event) && raw && room) presence.markConnected(room,id);
@@ -647,6 +656,7 @@ function installRoomRuntime(io, apply) {
       }
       if (event === 'roll-dice' && data?.requestId !== undefined && !validId(data.requestId)) return seatError(socket, 'error', 'Invalid roll request.');
       if (event === 'join-room' && data.reconnectToken != null && !validToken(data.reconnectToken)) return seatError(socket, 'room-error', 'Invalid session token.');
+      if (event === 'join-room' && data.previousSocketId !== undefined && (!validId(data.previousSocketId) || !validToken(data.reconnectToken))) return seatError(socket, 'room-error', 'Invalid connection handoff.');
       if (event === 'confirm-reconnect-token' && !validToken(data.token)) return seatError(socket, 'error', 'Invalid reconnect confirmation.');
       if (event === 'send-chat' && (typeof data.message !== 'string' || (data.chatId !== undefined && !validId(data.chatId)) || (data.targetPlayerId !== undefined && data.targetPlayerId !== null && data.targetPlayerId !== 'everyone' && !validId(data.targetPlayerId)))) return rejectRequest(socket, event, data, 'error', 'Invalid chat request.');
       if (['build-house','sell-house','mortgage-property','unmortgage-property'].includes(event) && (!Number.isSafeInteger(data.position) || data.position < 0 || data.position >= 40)) return seatError(socket, 'error', 'Invalid property.');

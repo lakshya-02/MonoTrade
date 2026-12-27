@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
 
-async function startMatch(host, guest) {
+async function startMatch(host, guest, beforeStart = async () => {}) {
   await host.goto(baseURL);
   await host.locator('#username-input').fill('Recovery Host');
   await host.locator('#btn-private-rooms').click();
@@ -12,6 +12,7 @@ async function startMatch(host, guest) {
   await guest.locator('#username-input').fill('Recovery Guest');
   await guest.locator('#btn-join-submit').click();
   await expect(host.locator('#player-list .lobby-player-card-3d')).toHaveCount(2);
+  await beforeStart();
   await host.locator('#btn-start-game').click();
   await expect(host.locator('.player-token')).toHaveCount(2);
   await expect(guest.locator('.player-token')).toHaveCount(2);
@@ -153,6 +154,44 @@ test('Chromium resumes a frozen guest and restores its pending trade', async ({ 
     await expect(guest.locator('#trade-proposal-overlay')).toBeVisible();
     await guest.locator('#trade-accept-btn').click();
     await expect.poll(async () => (await readSeat(guest)).money).toBe(seat.money + 50);
+  } finally {
+    await Promise.all([host.close(), guest.close()]);
+  }
+});
+
+test('scheduled socket handoff preserves both live seats and the turn deadline', async ({ browser }) => {
+  const host = await browser.newPage();
+  const guest = await browser.newPage();
+  try {
+    const room = await startMatch(host, guest, () => guest.evaluate(() => {
+      const socket = window.state.socket;
+      const receive = socket.onevent;
+      window.rolloverDisconnects = 0;
+      socket.on('disconnect', () => window.rolloverDisconnects++);
+      socket.onevent = function(packet) {
+        if (packet.data[0] === 'game-started') {
+          packet.data[1].connectionLifetimeMs = 6000;
+          socket.onevent = receive;
+        }
+        receive.call(this, packet);
+      };
+    }));
+    const before = await readSeat(guest);
+    const previousSocketId = await guest.evaluate(() => window.state.socket.id);
+    const deadline = await host.evaluate(() => window.gameState.turnExpiresAt);
+    await host.evaluate(() => {
+      window.offlineEvents = 0;
+      window.state.socket.on('player-disconnected', () => window.offlineEvents++);
+    });
+    await expect.poll(() => guest.evaluate(() => window.state.authenticatedRoom?.socketId)).not.toBe(previousSocketId);
+    expect(await guest.evaluate(() => window.state.authenticatedRoom.roomCode)).toBe(room);
+    expect(await readSeat(guest)).toEqual(before);
+    expect(await host.evaluate(() => window.gameState.turnExpiresAt)).toBe(deadline);
+    expect(await host.evaluate(() => window.offlineEvents)).toBe(0);
+    expect(await guest.evaluate(() => window.rolloverDisconnects)).toBe(0);
+    await guest.locator('#chat-input').fill('Chat after handoff');
+    await guest.locator('#chat-input').press('Enter');
+    await expect(host.getByText('Chat after handoff', { exact: true })).toBeVisible();
   } finally {
     await Promise.all([host.close(), guest.close()]);
   }

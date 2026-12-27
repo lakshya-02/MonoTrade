@@ -547,9 +547,9 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
           delete enginePlayer.recoveryRemainingMs;
         }
 
-        if (!current) room.engine.handleReconnect(playerId);
+        if (!current && !data.handoff) room.engine.handleReconnect(playerId);
         // A previously disconnected voter can change quorum; compare at command end.
-        schedulePractice(room);
+        if (!data.handoff) schedulePractice(room);
         if (room.paused) {
           room.paused = false;
           for (const p of room.players) {
@@ -571,7 +571,7 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
             scheduleAuctionTimer(code);
           }
         }
-        if (!room.deadlines.has('turn') || room.offlineTurnFor === playerId) startTurnTimer(code);
+        if (!data.handoff && (!room.deadlines.has('turn') || room.offlineTurnFor === playerId)) startTurnTimer(code);
         if (Number.isFinite(room.pausedTurnRemainingMs) && room.deadlines.has('turn')) {
           const due = Date.now() + room.pausedTurnRemainingMs;
           room.deadlines.set('turn', due);
@@ -591,10 +591,11 @@ function applyCommand(rooms, socket, io, event, args, codeForCreation) {
           gameState: room.engine.getState(),
           rollReadyAt: rollRequestGate.readyAt(code, playerId),
           reconnectToken: nextReconnectToken,
+          handoff: data.handoff || undefined,
           ...pendingTradesFor(room, playerId),
         });
 
-        if (!current) socket.to(code).emit('player-reconnected', {
+        if (!current && !data.handoff) socket.to(code).emit('player-reconnected', {
           playerId,
           gameState: room.engine.getState(),
         });

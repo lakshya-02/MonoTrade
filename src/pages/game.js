@@ -1406,7 +1406,7 @@ function wireSocketEvents() {
     }
     if (data.gameState) {
       syncRollCooldown(data.rollReadyAt, data.serverTime ?? data.gameState.serverTime);
-      if (data.gameState.actionLog) {
+      if (!data.handoff && data.gameState.actionLog) {
         clearEvents();
         data.gameState.actionLog.forEach(log => {
           addEvent(log.message, log.type || 'info');
@@ -1414,8 +1414,10 @@ function wireSocketEvents() {
       }
       updateLocalState(data.gameState);
       restorePendingTrades(data.pendingTrades);
-      addEvent(`Reconnected to game successfully!`, 'system');
-      showToast('Reconnected successfully!');
+      if (!data.handoff) {
+        addEvent(`Reconnected to game successfully!`, 'system');
+        showToast('Reconnected successfully!');
+      }
     }
   });
 

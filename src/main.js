@@ -15,7 +15,7 @@ import './styles/refine-lobby.css';
 import './styles/refine-board.css';
 import './styles/refine-chat.css';
 import './styles/refine-settings.css';
-import { io } from 'socket.io-client';
+import { createRoomSocket } from './network/roomSocket.js';
 import { renderLobby, destroyLobby } from './pages/lobby.js';
 
 /* ------------------------------------------------------------------ */
@@ -155,14 +155,7 @@ export function requestBoardSnapshot(retry = false) {
 function initSocket() {
   if (state.socket) return;
 
-  state.socket = io({
-    path: '/api/socket',
-    addTrailingSlash: false,
-    transports: ['websocket'],
-    timeout: 10000,
-    reconnectionDelayMax: 4000,
-    reconnectionDelay: 500
-  });
+  state.socket = createRoomSocket();
 
   // Attach a stable mutation identifier; server still validates membership and rules.
   const mutations = new Set([
@@ -175,11 +168,61 @@ function initSocket() {
   const emit = state.socket.emit.bind(state.socket);
   const pending = new Map();
   const pendingById = new Map();
+  let connectedAt = Date.now();
+  let rolloverTimer;
+  let rolloverAt;
+  let rolloverRunning = false;
+  let waitingSends;
+  const hasInFlightCommand = () => [...pendingById.values()].some(entry => !entry.uncertain);
+
+  function scheduleRollover(at) {
+    clearTimeout(rolloverTimer);
+    rolloverAt = at;
+    rolloverTimer = setTimeout(rollover, Math.max(0, at - Date.now()));
+  }
+
+  async function rollover() {
+    if (rolloverRunning || !rolloverAt || Date.now() < rolloverAt) return;
+    const { socket, roomCode, authenticatedRoom } = state;
+    const socketId = socket.id;
+    const reconnectToken = getReconnectToken(roomCode);
+    const stillCurrent = () => socket.connected && state.roomCode === roomCode && state.authenticatedRoom === authenticatedRoom;
+    if (!state.gameStarted || !stillCurrent() || authenticatedRoom?.socketId !== socketId || !reconnectToken) return;
+    if (hasInFlightCommand()) return scheduleRollover(Date.now() + 1000);
+    rolloverRunning = true;
+    const { id: playerId, name: username, emoji: avatar } = state.currentPlayer;
+    const handedOff = await socket.handoff({ roomCode, playerId, username, avatar, reconnectToken }, stillCurrent, () => {
+      if (hasInFlightCommand()) return false;
+      waitingSends = [];
+      return true;
+    });
+    const sends = waitingSends;
+    waitingSends = undefined;
+    rolloverRunning = false;
+    if (handedOff) {
+      for (const args of sends || []) socket.emit(...args);
+    } else if (stillCurrent()) {
+      if (sends) {
+        // The replacement may have committed even if its reply was lost.
+        socket.io.engine.close();
+      } else {
+        scheduleRollover(Date.now() + 2000);
+      }
+    }
+  }
+
   for (const event of ['room-created','room-joined','game-started']) {
     state.socket.on(event, data => {
       if (!data?.roomCode) return;
       if (seatRecovery?.roomCode === data.roomCode) stopSeatRecovery();
       state.authenticatedRoom = { roomCode: data.roomCode, socketId: state.socket.id };
+      if (data.handoff) connectedAt = Date.now();
+      if (data.connectionLifetimeMs) {
+        // Leave time for a fresh handshake and stagger the two ends of a match.
+        const lead = Math.min(60000, data.connectionLifetimeMs / 5);
+        scheduleRollover(connectedAt + data.connectionLifetimeMs - lead - Math.random() * lead / 6);
+        rollover();
+      }
       // Retries are safe only on a socket whose room handshake advertises receipts.
       state.chatReceiptProtocol = data.chatReceiptProtocol === 1 ? { roomCode: data.roomCode, socketId: state.socket.id } : null;
       saveCommandSequence(data.roomCode, data.lastCommandSequence || 0);
@@ -235,6 +278,9 @@ function initSocket() {
   });
   state.socket.on('disconnect', () => {
     clearTimeout(snapshotTimer);
+    clearTimeout(rolloverTimer);
+    rolloverAt = undefined;
+    waitingSends = undefined;
     // An expired heartbeat can queue a packet just before the disconnect event.
     state.socket.sendBuffer.length = 0;
     stopSeatRecovery();
@@ -243,6 +289,11 @@ function initSocket() {
     for (const id of pendingById.keys()) forgetMutation(id);
   });
   state.socket.emit = function(event, data, ...rest) {
+    if (waitingSends && (mutations.has(event) || event === 'send-chat' || event === 'leave-room')) {
+      // These commands have never been sent. Keep their order during the switch.
+      if (waitingSends.length < 16) waitingSends.push([event, data, ...rest]);
+      return state.socket;
+    }
     if (event === 'send-chat') {
       if (!state.socket.connected || !state.roomCode) return state.socket;
       return emit(event, { ...(data || {}), roomCode: state.roomCode }, ...rest);
@@ -277,6 +328,7 @@ function initSocket() {
   };
 
   state.socket.on('connect', () => {
+    connectedAt = Date.now();
     console.log('[socket] connected:', state.socket.id, 'Player ID:', state.currentPlayer.id);
   });
 
@@ -299,6 +351,7 @@ function initSocket() {
     if (event.type === 'change' && state.socket.connected && !seatRecovery) return;
     if (event.type !== 'online' && Date.now() - lastResume < 1500) return;
     lastResume = Date.now();
+    rollover();
     const { socket, roomCode, authenticatedRoom } = state;
     if (!socket.connected) {
       socket.connect();
