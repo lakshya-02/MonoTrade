@@ -1,12 +1,16 @@
 # MonoTrade
 
-[Play MonoTrade](https://monotrade-pink.vercel.app) · [Vercel deployments](https://vercel.com/lakshya-02s-projects/monotrade/deployments) · [Git connection](https://vercel.com/lakshya-02s-projects/monotrade/settings/git)
+[Play MonoTrade](https://monotrade-pink.vercel.app) · [Watch the 28-second gameplay trailer](https://monotrade-pink.vercel.app/monotrade-gameplay.mp4)
 
-MonoTrade is a real-time, browser-based multiplayer property-trading game for 2–6 players, plus solo practice against Pip. Build city sets, trade with friends, manage cash, bid at auctions and compete to be the final solvent player. The board is designed to remain playable on compact laptops and touch screens.
+MonoTrade is a real-time property trading game for 2–6 players. Play in your browser with friends or practice against Pip. Bid at auctions, trade cities and collect rent to be the last player standing.
 
-<img src="docs/board-final.png" width="900" alt="MonoTrade midnight tabletop with city properties, player pawns, illuminated skyline and central ivory dice">
+<a href="https://monotrade-pink.vercel.app/monotrade-gameplay.mp4"><img src="docs/monotrade-cover.jpg" width="900" alt="Watch the MonoTrade gameplay trailer. Who gets Delhi? Two players, one auction."></a>
+
+Mira could buy Delhi for $100. She sends it to auction instead. Watch how the bidding ends and what Leo offers her next.
 
 ## Play
+
+<img src="docs/board-final.png" width="900" alt="MonoTrade midnight tabletop with city properties, player pawns, illuminated skyline and central ivory dice">
 
 - **Public Room** automatically finds an eligible public room or creates one. The 60-second countdown starts when two players are connected and cancels if quorum is lost.
 - **Private Room** opens a separate create/join flow. Private lobbies have an invite code, visible roster and host controls for capacity, starting cash, turn length and auctions.
@@ -100,6 +104,8 @@ The updated skyline, atmospheric lighting, property shading and game cues preser
 ## Deploy and manage access
 
 The Vercel project **monotrade** tracks **lakshya-02/MonoTrade** on GitHub. The production branch is **main**. The project uses the repository root, Vite, the dist output directory and the Node entry point in `api/socket.js`. Production requires the server-side `REDIS_URL` supplied by the connected Redis store.
+
+[Vercel deployments](https://vercel.com/lakshya-02s-projects/monotrade/deployments) · [Git connection](https://vercel.com/lakshya-02s-projects/monotrade/settings/git)
 
 1. **Automatic deployment** — Push a tested commit to main. Check its GitHub deployment status and confirm the commit SHA in Vercel before testing the live game.
 2. **Manual deployment** — Open Deployments, choose a production build and select Redeploy. To deploy a local checkout, sign in with the Vercel CLI, run `npx vercel link`, choose the existing monotrade project and run `npx vercel deploy --prod`. Local deployments can include uncommitted changes.
