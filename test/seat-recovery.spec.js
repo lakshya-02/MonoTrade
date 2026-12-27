@@ -167,6 +167,15 @@ test('scheduled socket handoff preserves both live seats and the turn deadline',
       const socket = window.state.socket;
       const receive = socket.onevent;
       window.rolloverDisconnects = 0;
+      const schedule = window.setTimeout;
+      let wokeEarly = false;
+      window.setTimeout = (callback, delay, ...args) => {
+        if (callback.name === 'rollover' && delay > 500 && !wokeEarly) {
+          wokeEarly = true;
+          return schedule(callback, delay - 350, ...args);
+        }
+        return schedule(callback, delay, ...args);
+      };
       socket.on('disconnect', () => window.rolloverDisconnects++);
       socket.onevent = function(packet) {
         if (packet.data[0] === 'game-started') {

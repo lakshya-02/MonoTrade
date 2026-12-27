@@ -178,11 +178,12 @@ function initSocket() {
   function scheduleRollover(at) {
     clearTimeout(rolloverTimer);
     rolloverAt = at;
-    rolloverTimer = setTimeout(rollover, Math.max(0, at - Date.now()));
+    rolloverTimer = setTimeout(rollover, Math.max(0, Math.ceil(at - Date.now())));
   }
 
   async function rollover() {
-    if (rolloverRunning || !rolloverAt || Date.now() < rolloverAt) return;
+    if (rolloverRunning || !rolloverAt) return;
+    if (Date.now() < rolloverAt) return scheduleRollover(rolloverAt);
     const { socket, roomCode, authenticatedRoom } = state;
     const socketId = socket.id;
     const reconnectToken = getReconnectToken(roomCode);
