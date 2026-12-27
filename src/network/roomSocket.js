@@ -43,7 +43,7 @@ export function createRoomSocket() {
     get active() { return active.active; },
     get io() { return active.io; },
     get sendBuffer() { return active.sendBuffer; },
-    get onevent() { return active.onevent; },
+    get onevent() { return active.onevent.bind(active); },
     set onevent(handler) { active.onevent = handler; },
     emit(...args) { active.emit(...args); return socket; },
     connect() { active.connect(); return socket; },
@@ -69,6 +69,7 @@ export function createRoomSocket() {
       callback.original = listener;
       return socket.on(event, callback);
     },
+    listeners(event) { return [...(listeners.get(event) || [])]; },
     onAny(listener) { incoming.add(listener); return socket; },
     onAnyOutgoing(listener) { outgoing.add(listener); return socket; },
 
