@@ -168,10 +168,10 @@ test('scheduled socket handoff preserves both live seats and the turn deadline',
       const receive = socket.onevent;
       window.rolloverDisconnects = 0;
       const schedule = window.setTimeout;
-      let wokeEarly = false;
+      window.rolloverWokeEarly = false;
       window.setTimeout = (callback, delay, ...args) => {
-        if (callback.name === 'rollover' && delay > 500 && !wokeEarly) {
-          wokeEarly = true;
+        if (callback.name === 'rollover' && delay > 500 && !window.rolloverWokeEarly) {
+          window.rolloverWokeEarly = true;
           return schedule(callback, delay - 350, ...args);
         }
         return schedule(callback, delay, ...args);
@@ -192,7 +192,9 @@ test('scheduled socket handoff preserves both live seats and the turn deadline',
       window.offlineEvents = 0;
       window.state.socket.on('player-disconnected', () => window.offlineEvents++);
     });
-    await expect.poll(() => guest.evaluate(() => window.state.authenticatedRoom?.socketId)).not.toBe(previousSocketId);
+    await expect.poll(() => guest.evaluate(() => window.state.authenticatedRoom?.socketId), { timeout: 12000 })
+      .not.toBe(previousSocketId);
+    expect(await guest.evaluate(() => window.rolloverWokeEarly)).toBe(true);
     expect(await guest.evaluate(() => window.state.authenticatedRoom.roomCode)).toBe(room);
     expect(await readSeat(guest)).toEqual(before);
     expect(await host.evaluate(() => window.gameState.turnExpiresAt)).toBe(deadline);
