@@ -24,6 +24,56 @@ const readSeat = page => page.evaluate(() => {
   return { myPlayerId, count: players.length, money, position, properties };
 });
 
+test('a lost initial board snapshot retries the read without starting a second match', async ({ page }) => {
+  await page.goto(baseURL);
+  await page.locator('#username-input').fill('Lost snapshot');
+  await page.evaluate(() => {
+    const socket = window.state.socket;
+    const receive = socket.onevent;
+    window.sent = [];
+    socket.onAnyOutgoing(event => window.sent.push(event));
+    socket.onevent = function(packet) {
+      if (packet.data[0] === 'game-state-update') {
+        socket.onevent = receive;
+        return;
+      }
+      receive.call(this, packet);
+    };
+  });
+  await page.locator('#btn-practice').click();
+  await expect(page.locator('.dice-roll-btn')).toBeEnabled({timeout: 12000});
+  const sent = await page.evaluate(() => window.sent);
+  expect(sent.filter(name => name === 'start-game')).toHaveLength(1);
+  expect(sent.filter(name => name === 'get-game-state').length).toBeGreaterThanOrEqual(2);
+});
+
+test('a short network outage restores the authenticated seat without a reload', async ({ browser }) => {
+  const host = await browser.newPage();
+  const guest = await browser.newPage();
+  try {
+    const room = await startMatch(host, guest);
+    const before = await readSeat(guest);
+    const original = await guest.evaluate(() => window.state.socket.id);
+    await guest.context().setOffline(true);
+    // Engine.IO ignores browser offline events on localhost. Close the transport
+    // there so the test also exercises real reconnects on the dev server.
+    await guest.evaluate(() => {
+      if (location.hostname === 'localhost') window.state.socket.io.engine.close();
+    });
+    await expect.poll(() => host.evaluate(id =>
+      window.gameState.players.find(player => player.id === id)?.isConnected, before.myPlayerId)).toBe(false);
+    await guest.context().setOffline(false);
+    await expect.poll(() => guest.evaluate(() => window.state.authenticatedRoom?.roomCode),
+      { timeout: 12000 }).toBe(room);
+    expect(await guest.evaluate(() => window.state.socket.id)).not.toBe(original);
+    expect(await readSeat(guest)).toEqual(before);
+    await expect.poll(() => host.evaluate(id =>
+      window.gameState.players.find(player => player.id === id)?.isConnected, before.myPlayerId)).toBe(true);
+  } finally {
+    await Promise.all([host.close(), guest.close()]);
+  }
+});
+
 test('hidden tab keeps its seat and the foreground can recover after a lost reconnect reply', async ({ browser }) => {
   test.setTimeout(45000);
   const host = await browser.newPage();
@@ -93,11 +143,11 @@ test('Chromium resumes a frozen guest and restores its pending trade', async ({ 
     await expect(guest.locator('#trade-proposal-overlay')).toBeVisible();
     await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
     try {
-      await guest.context().setOffline(true);
       expect(await host.evaluate(id => window.gameState.players.find(player => player.id === id).isConnected, seat.myPlayerId)).toBe(true);
     } finally {
       await cdp.send('Page.setWebLifecycleState', { state: 'active' });
     }
+    await guest.context().setOffline(true);
     await guest.evaluate(() => window.state.socket.io.engine.close());
     await guest.context().setOffline(false);
     await expect(guest.locator('#trade-proposal-overlay')).toBeVisible();

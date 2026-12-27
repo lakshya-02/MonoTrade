@@ -3,7 +3,7 @@
 // and coordinates other modular board components and modals.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { clearReconnectToken, requestSeatReconnect, saveReconnectToken, returnToLobby, state as globalState } from '../main.js';
+import { clearReconnectToken, requestBoardSnapshot, requestSeatReconnect, saveReconnectToken, returnToLobby, state as globalState } from '../main.js';
 import { transport } from '../network/transport.js';
 import { createBoard, updateBoard, animateTokenMove, cancelTokenMovement, destroyBoard } from '../components/board.js';
 import {
@@ -218,7 +218,7 @@ function requestGameJoin() {
   if (!gameState.roomCode) return;
   const admitted = globalState.authenticatedRoom;
   if (admitted?.roomCode === gameState.roomCode && admitted.socketId === globalState.socket?.id) {
-    transport.emit('get-game-state');
+    requestBoardSnapshot();
     return;
   }
   if (requestSeatReconnect(gameState.roomCode)) return;
@@ -266,10 +266,11 @@ function showRoomRecovery(message) {
   document.querySelector('.game-recovery-dialog[open]')?.close();
   const dialog = document.createElement('dialog');
   dialog.className = 'game-dialog info-modal-overlay game-recovery-dialog';
+  const retrying = message.startsWith('Reconnect denied');
   dialog.innerHTML = `<section class="info-modal-card">
-    <h2 id="recovery-title">Unable to reconnect</h2>
+    <h2 id="recovery-title">${retrying ? 'Reconnecting to your seat' : 'Unable to reconnect'}</h2>
     <p class="game-recovery-message"></p>
-    <p>Return to the lobby to join an available room or start a new game.</p>
+    <p>${retrying ? 'Waiting for the previous connection to close. This game will resume automatically.' : 'Return to the lobby to join an available room or start a new game.'}</p>
     <button class="info-modal-close" type="button">Back to Lobby</button>
   </section>`;
   dialog.querySelector('.game-recovery-message').textContent = message;
@@ -1438,6 +1439,9 @@ function wireSocketEvents() {
   });
 
   transport.on('room-error', (err) => {
+    if (!synchronized && err.message?.startsWith('Reconnect denied')) {
+      return recoverOrRetry(err.message);
+    }
     showToast(`Error: ${err.message || 'Unable to rejoin room'}`);
     addEvent(`Error: ${err.message || 'Unable to rejoin room'}`, 'system');
     if (isRoomRecoveryError(err.message)) recoverOrRetry(err.message);

@@ -111,21 +111,16 @@ function waitForSocket(timeoutMs = 6000) {
       cleanup();
       resolve();
     };
-    const onError = () => {
-      cleanup();
-      reject(new Error('Unable to reach game server'));
-    };
     const timer = setTimeout(() => {
       cleanup();
-      reject(new Error('Connection timed out. Is the server running?'));
+      reject(new Error('Still connecting. Check your connection and try again.'));
     }, timeoutMs);
     const cleanup = () => {
       clearTimeout(timer);
       state.socket.off('connect', onConnect);
-      state.socket.off('connect_error', onError);
     };
     state.socket.on('connect', onConnect);
-    state.socket.on('connect_error', onError);
+    if (!state.socket.active) state.socket.connect();
   });
 }
 
@@ -261,7 +256,7 @@ function setupPage() {
   const portraitScene = matchMedia('(max-width: 760px) and (orientation: portrait)');
   const connection = navigator.connection;
   const canPlayScene = () => motion.matches
-    && !document.hidden && !connection?.saveData;
+    && !document.hidden && !connection?.saveData && !['slow-2g', '2g'].includes(connection?.effectiveType);
   video.muted = video.defaultMuted = true;
   const syncScene = () => {
     if (!canPlayScene()) {
@@ -270,7 +265,7 @@ function setupPage() {
       return;
     }
     const path = portraitScene.matches ? '/lobby-portrait.mp4?v=2' : '/lobby.mp4?v=2';
-    if (video.getAttribute('src') !== path) {
+    if (video.getAttribute('src') !== path || video.error) {
       video.classList.remove('ready');
       video.src = path;
     }
@@ -864,6 +859,7 @@ async function emitCreateRoom(mode) {
 
   try {
     await waitForSocket();
+    if (pendingAction !== mode || !socketListenersAttached) return;
     state.socket.emit(mode === 'public' ? 'quick-play' : 'create-room', {
       visibility: mode === 'public' ? 'public' : 'private',
       // Send both naming styles so older/newer server handlers always work
@@ -902,6 +898,7 @@ async function emitJoinRoom(code, options = {}) {
 
   try {
     await waitForSocket();
+    if (!socketListenersAttached || (silent ? state.roomCode !== cleanCode : pendingAction !== 'join')) return;
     state.roomCode = cleanCode;
     joinTargetCode = cleanCode;
     if (requestSeatReconnect(cleanCode)) return;

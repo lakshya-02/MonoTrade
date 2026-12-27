@@ -57,7 +57,11 @@
   <g fill="#183b49" opacity=".44"><path d="M49 421l10 8v88h-10Zm65-29 10 8v117h-10Zm66 15 10 6v104h-10Zm521 17 9 7v86h-9Zm79-50 10 8v135h-10Zm61 45 10 7v91h-10Z"/></g>
   <!-- River and a quiet suspension bridge connect the two sides of town. -->
   <path d="M0 515H900V600H0Z" fill="url(#water)" opacity=".8"/>
-  <g opacity=".54" stroke="#9dbeb8" fill="none" stroke-width="2"><path d="M180 548H720M285 548v-58m330 58v-58M180 548q105-110 105-58 165 106 330 0 0-52 105 58"/><path d="M331 515v33m47-14v14m48-5v5m48-5v5m48-14v14m47-33v33" stroke-width="1"/></g>
+  <g opacity=".54" stroke="#9dbeb8" fill="none" stroke-width="2">
+    <path d="M180 548H720M285 548v-58m330 58v-58M180 548Q241 538 285 490Q450 584 615 490Q659 538 720 548"/>
+    <path d="M210 540V548M240 526V548M264 510V548M318 507V548M351 520V548M384 529.5V548M417 535V548M450 537V548M483 535V548M516 529.5V548M549 520V548M582 507V548M636 510V548M660 526V548M690 540V548" stroke-width="1"/>
+  </g>
+  <path d="M198 546H702" stroke="#f2c778" stroke-opacity=".64" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 20"/>
   <path d="M279 548v19h13v-19m317 0v19h13v-19" fill="url(#pier)"/><path d="M178 550H722" stroke="#173846" stroke-width="3" opacity=".6"/><g fill="#f2c778" opacity=".65"><circle cx="285" cy="491" r="2"/><circle cx="615" cy="491" r="2"/><circle cx="180" cy="548" r="1.4"/><circle cx="720" cy="548" r="1.4"/></g><path class="bridge-light" d="M182 548H718" stroke="#f2c778" stroke-width="1.4" opacity=".28" stroke-linecap="round"/>
   <g class="bridge-traffic" opacity=".55"><path d="M210 545h10" stroke="#f2c778" stroke-width="2.3" stroke-linecap="round"/><circle cx="208" cy="545" r="1.1" fill="#ffc2b4"/></g>
   <g class="bridge-traffic return" opacity=".45"><path d="M678 551h8" stroke="#b8c8d9" stroke-width="1.8" stroke-linecap="round"/><circle cx="688" cy="551" r="1" fill="#f2c778"/></g>

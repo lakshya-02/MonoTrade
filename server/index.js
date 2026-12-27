@@ -40,6 +40,8 @@ function allowSocketRequest(req, callback) {
 }
 const io = new Server(server, {
   path: '/api/socket', addTrailingSlash: false, serveClient: false,
+  // Leave more time for delayed pongs while keeping the 45s heartbeat budget.
+  pingInterval: 15000, pingTimeout: 30000,
   transports: ['websocket'], maxHttpBufferSize: 16384, allowRequest: allowSocketRequest,
 });
 app.use(express.static(path.join(__dirname, '..', 'dist')));

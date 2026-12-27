@@ -8,7 +8,7 @@ const bands = (a,b,c,w=30,h=20) => rect(a,0,0,w,h/3)+rect(b,0,h/3,w,h/3)+rect(c,
 function star(x,y,r) {
   const points=Array.from({length:10},(_,i)=>{
     const a=-Math.PI/2+i*Math.PI/5, rr=i%2?r*.42:r;
-    return [x+Math.cos(a)*rr,y+Math.sin(a)*rr].join(',');
+    return [(x+Math.cos(a)*rr).toFixed(3),(y+Math.sin(a)*rr).toFixed(3)].join(',');
   }).join(' ');
   return `<polygon fill="#fff" points="${points}"/>`;
 }
